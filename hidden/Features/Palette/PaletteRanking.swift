@@ -16,9 +16,10 @@ struct PaletteCandidate: Equatable {
     let isRunning: Bool
 
     /// Hidden or always hidden, and still running: the apps a user can look for here.
+    /// Force-hidden apps stay out: nothing can bring them back from the palette.
     /// A stale catalog can still list an app that quit since the last read.
     var isFindable: Bool {
-        return section != .visible && isRunning
+        return (section == .hidden || section == .alwaysHidden) && isRunning
     }
 }
 

@@ -157,6 +157,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // and a read only edits it (PinnedSectionResolver). Off, sections come from
     // positions as in v1.11.2.
     private let pinnedSections: MenuBarSectionMemory
+    private let systemSections: MenuBarSystemSectionMemory
     private let ignoredDrags: () -> Set<String>
     private let pinsSections: () -> Bool
 
@@ -191,6 +192,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
          sectionMemory: MenuBarSectionMemory = InMemorySectionMemory(),
          workspaceNotifications: NotificationCenter? = nil,
          pinnedSections: MenuBarSectionMemory = InMemorySectionMemory(),
+         systemSections: MenuBarSystemSectionMemory = InMemorySystemSections(),
          pinsSections: @escaping () -> Bool = { false },
          ignoredDrags: @escaping () -> Set<String> = { [] },
          agentLaunches: NotificationCenter? = nil) {
@@ -198,6 +200,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         self.ignoredDrags = ignoredDrags
         self.agentLaunches = agentLaunches
         self.pinnedSections = pinnedSections
+        self.systemSections = systemSections
         self.pinsSections = pinsSections
         self.pausesHidingForUnkeepableItems = pausesHidingForUnkeepableItems
         self.inventory = inventory
@@ -359,7 +362,27 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private var hidesAlwaysHiddenSection: Bool {
         let hasSection = alwaysHiddenEnabled
             || (pinsSections() && pinnedSections.sections.values.contains(.alwaysHidden))
+            || systemSections.sections.values.contains(.alwaysHidden)
         return hasSection && alwaysHiddenSeparatorHidden
+    }
+
+    // Force-hide must keep a restriction even on a full expand, or those icons return.
+    private var hasForcedHidden: Bool {
+        (pinsSections() && pinnedSections.sections.values.contains(.forcedHidden))
+            || systemSections.sections.values.contains(.forcedHidden)
+    }
+
+    private func systemAllowList(for bar: MenuBarEngineState) -> [Int] {
+        let barState: SystemItemAllowList.BarState
+        switch bar {
+        case .collapsed:
+            barState = .collapsed
+        case .expanded:
+            barState = .expanded(showAlwaysHidden: !hidesAlwaysHiddenSection)
+        case .calibrating, .unavailable:
+            barState = .collapsed
+        }
+        return SystemItemAllowList.allowed(overrides: systemSections.allowListOverrides, bar: barState)
     }
 
     // Pinned sections hide the always-hidden section again at every collapse,
@@ -400,7 +423,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // to revealing then; the strict list needs none.
     private func applyExpandedPresentation() {
         let presenting = holdsPresentationList
-        guard hidesAlwaysHiddenSection || presenting, visibility.isAvailable, runsFromApplicationsFolder() else {
+        guard hidesAlwaysHiddenSection || presenting || hasForcedHidden,
+              visibility.isAvailable, runsFromApplicationsFolder() else {
             return revealAll()
         }
         guard inventory.isAuthorized else {
@@ -426,6 +450,19 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func revealAll() {
         releaseAssertion()
         setSeparatorsVisible(true)
+    }
+
+    /// Shows every section including always-hidden, but keeps force-hidden out.
+    private func revealMaximally() {
+        guard hasForcedHidden else { return revealAll() }
+        let hold = NativeHold(
+            systemItems: SystemItemAllowList.allowed(
+                overrides: systemSections.allowListOverrides,
+                bar: .expanded(showAlwaysHidden: true)),
+            bundles: layout?.bundles(in: [.visible, .hidden, .alwaysHidden]) ?? [])
+        activate(hold, keepingHeldOnFailure: true) { [weak self] succeeded in
+            self?.setSeparatorsVisible(succeeded)
+        }
     }
 
     // The sections as the user arranged them. Read fresh only from an
@@ -609,7 +646,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if let expandBar = expandBarForCapture { expandBar() } else { expand() }
         }
         if state == .expanded {
-            revealAll()
+            revealMaximally()
         }
     }
 
@@ -856,23 +893,25 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // restriction at once. A collapse or expand in flight applies them when it
     // lands. Apps no read listed yet keep the section they were given.
     func pinnedSectionsDidChange() {
-        guard pinsSections() else { return }
-        let table = pinnedSections.sections
-        // An app removed from the table must not come back through an earlier
-        // read: an overflowing read borrows from the last complete one, and the
-        // resolver would add the app to the table again. A launched app stays.
-        let listed = { [launchedSinceRead] (bundle: String) in table[bundle] != nil || launchedSinceRead.contains(bundle) }
-        if var complete = lastCompleteLayout {
-            complete.sections = complete.sections.filter { listed($0.key) }
-            lastCompleteLayout = complete
+        if pinsSections() {
+            let table = pinnedSections.sections
+            // An app removed from the table must not come back through an earlier
+            // read: an overflowing read borrows from the last complete one, and the
+            // resolver would add the app to the table again. A launched app stays.
+            let listed = { [launchedSinceRead] (bundle: String) in table[bundle] != nil || launchedSinceRead.contains(bundle) }
+            if var complete = lastCompleteLayout {
+                complete.sections = complete.sections.filter { listed($0.key) }
+                lastCompleteLayout = complete
+            }
+            if var layout = layout {
+                layout.sections = layout.sections.filter { listed($0.key) }
+                for bundle in layout.sections.keys {
+                    if let pinned = table[bundle] { layout.sections[bundle] = pinned }
+                }
+                self.layout = layout
+                NSLog("NativeVisibility: pinned sections changed; visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
+            }
         }
-        guard var layout = layout else { return }
-        layout.sections = layout.sections.filter { listed($0.key) }
-        for bundle in layout.sections.keys {
-            if let pinned = table[bundle] { layout.sections[bundle] = pinned }
-        }
-        self.layout = layout
-        NSLog("NativeVisibility: pinned sections changed; visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
         switch state {
         case .collapsed:
             reconcileHold()
@@ -950,22 +989,34 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     private func baseHold(whenBar bar: MenuBarEngineState, layout: MenuBarLayout?) -> NativeHold? {
         let presenting = holdsPresentationList
+        // Presentation keeps every non-force-hidden system token (backlog: narrow to clock+battery).
+        let presentationSystem = SystemItemAllowList.allowed(
+            overrides: systemSections.allowListOverrides.mapValues { $0 == .forcedHidden ? .forcedHidden : .visible },
+            bar: .expanded(showAlwaysHidden: true))
+        let systemItems = presenting ? presentationSystem : systemAllowList(for: bar)
         switch bar {
         case .collapsed:
             if presenting {
-                return NativeHold(systemItems: Self.presentationSystemItems, bundles: [])
+                return NativeHold(systemItems: presentationSystem, bundles: [])
             }
-            return layout.map { NativeHold(systemItems: Self.systemItemsToKeep, bundles: $0.bundles(in: [.visible])) }
+            return layout.map { NativeHold(systemItems: systemItems, bundles: $0.bundles(in: [.visible])) }
         case .expanded:
-            let shown = layout?.bundles(in: [.visible, .hidden])
+            let sections: Set<MenuBarSection> = hidesAlwaysHiddenSection
+                ? [.visible, .hidden]
+                : [.visible, .hidden, .alwaysHidden]
+            let shown = layout?.bundles(in: sections)
             if presenting {
                 // The sensitive apps stay hidden, also when the user put one in
                 // the visible section.
                 let sensitive = sensitiveApps()
-                guard let shown = shown else { return NativeHold(systemItems: Self.presentationSystemItems, bundles: []) }
-                return NativeHold(systemItems: Self.presentationSystemItems, bundles: shown.filter { !sensitive.contains($0) })
+                guard let shown = shown else { return NativeHold(systemItems: presentationSystem, bundles: []) }
+                return NativeHold(systemItems: presentationSystem, bundles: shown.filter { !sensitive.contains($0) })
             }
-            return shown.map { NativeHold(systemItems: Self.systemItemsToKeep, bundles: $0) }
+            // Fully expanded with only force-hide left still needs a hold.
+            if shown == nil, hasForcedHidden {
+                return NativeHold(systemItems: systemItems, bundles: [])
+            }
+            return shown.map { NativeHold(systemItems: systemItems, bundles: $0) }
         case .calibrating, .unavailable:
             return nil
         }
@@ -1062,7 +1113,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             }
         case .off:
             if state == .expanded {
-                hidesAlwaysHiddenSection ? reconcileHold(superseding: true) : revealAll()
+                (hidesAlwaysHiddenSection || hasForcedHidden) ? reconcileHold(superseding: true) : revealAll()
             } else if state == .collapsed, hold(whenBar: .collapsed, layout: layout) == nil {
                 // No read to take the normal list from: show the bar rather than
                 // leave the strict list held with the mode off.
@@ -1081,7 +1132,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if let expandBar = expandBarForCapture { expandBar() } else { expand() }
         }
         if state == .expanded {
-            revealAll()
+            revealMaximally()
         }
     }
 

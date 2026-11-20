@@ -283,6 +283,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
         case .visible: return "Visible".localized
         case .hidden: return "Hidden".localized
         case .alwaysHidden: return "Always hidden".localized
+        case .forcedHidden: return "Force Hide".localized
         }
     }
 

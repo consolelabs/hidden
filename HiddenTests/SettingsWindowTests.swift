@@ -342,10 +342,18 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(button.accessibilityLabel(), "Remove".localized + " com.test.gone")
         XCTAssertFalse(button.isBordered, "a link in the caption line, so the controls column is the same on every row")
         XCTAssertEqual(views.compactMap { ($0 as? NSTextField)?.stringValue }.filter { $0.hasPrefix("Not running".localized) }.count, 1)
-        pane.view.layoutSubtreeIfNeeded()
-        let sectionPopups = views.compactMap { $0 as? NSPopUpButton }.filter { $0.identifier?.rawValue != UserDefaults.Key.newAppDefaultSection }
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 900))
+        host.addSubview(pane.view)
+        pane.view.frame = host.bounds
+        host.layoutSubtreeIfNeeded()
+        let laidOut = Self.subviews(of: pane.view)
+        let sectionPopups = laidOut.compactMap { $0 as? NSPopUpButton }.filter {
+            let id = $0.identifier?.rawValue ?? ""
+            return id != UserDefaults.Key.newAppDefaultSection
+                && !id.hasPrefix(UserDefaultsSystemSections.key)
+        }
         let edges = Set(sectionPopups.map { $0.superview?.frame.minX ?? 0 })
-        XCTAssertEqual(edges.count, 1, "the controls column starts at the same x on every row")
+        XCTAssertEqual(edges.count, 1, "the app-row controls column starts at the same x on every row")
         XCTAssertGreaterThan(edges.first ?? 0, 0, "the pane was laid out")
         XCTAssertEqual(store.runningReads, 1, "the running set is read once per rebuild, not per row")
 
@@ -666,7 +674,7 @@ final class SettingsWindowTests: XCTestCase {
         // Every frame the pane draws: a group that draws its own, or a scrolling card.
         let drawn = Self.subviews(of: pane.view).filter { ($0 as? SettingsGroupView)?.drawsFrame == true || $0 is SettingsScrollCard }
         let frames = drawn.map { $0.convert($0.bounds, to: host) }
-        XCTAssertEqual(frames.count, 3, "the new-icon card, the list card and the reset card")
+        XCTAssertEqual(frames.count, 4, "the new-icon card, system-icons card, list card and reset card")
         for frame in frames {
             XCTAssertEqual(frame.minX, SettingsMetrics.sideInset, accuracy: 0.5)
             XCTAssertEqual(frame.width, SettingsMetrics.contentWidth, accuracy: 0.5, "every card is as wide as the others")

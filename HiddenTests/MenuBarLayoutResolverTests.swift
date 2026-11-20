@@ -140,3 +140,43 @@ final class MenuBarLayoutResolverTests: XCTestCase {
         XCTAssertEqual(layout.bundles(in: [.visible]), ["com.apple.systemuiserver"])
     }
 }
+
+/// System item allow-list: which MenuBarClientCore tokens stay visible for a
+/// bar state, given per-token section overrides (default visible).
+final class SystemItemAllowListTests: XCTestCase {
+
+    func test_defaultsKeepFullUniverseWhenCollapsed() {
+        XCTAssertEqual(
+            SystemItemAllowList.allowed(overrides: [:], bar: .collapsed),
+            Array(0..<64)
+        )
+    }
+
+    func test_forceHiddenClockIsOmittedInEveryBarState() {
+        let overrides = [MenuBarSystemModule.clock.token: MenuBarSection.forcedHidden]
+        for bar: SystemItemAllowList.BarState in [.collapsed, .expanded(showAlwaysHidden: false), .expanded(showAlwaysHidden: true)] {
+            XCTAssertFalse(
+                SystemItemAllowList.allowed(overrides: overrides, bar: bar).contains(MenuBarSystemModule.clock.token),
+                "force-hidden clock must stay out for \(bar)"
+            )
+        }
+    }
+
+    func test_hiddenWifiReturnsOnlyWhenExpanded() {
+        let overrides = [MenuBarSystemModule.wifi.token: MenuBarSection.hidden]
+        XCTAssertFalse(SystemItemAllowList.allowed(overrides: overrides, bar: .collapsed)
+            .contains(MenuBarSystemModule.wifi.token))
+        XCTAssertTrue(SystemItemAllowList.allowed(overrides: overrides, bar: .expanded(showAlwaysHidden: false))
+            .contains(MenuBarSystemModule.wifi.token))
+    }
+
+    func test_alwaysHiddenBatteryOnlyWhenAlwaysHiddenShown() {
+        let overrides = [MenuBarSystemModule.battery.token: MenuBarSection.alwaysHidden]
+        XCTAssertFalse(SystemItemAllowList.allowed(overrides: overrides, bar: .collapsed)
+            .contains(MenuBarSystemModule.battery.token))
+        XCTAssertFalse(SystemItemAllowList.allowed(overrides: overrides, bar: .expanded(showAlwaysHidden: false))
+            .contains(MenuBarSystemModule.battery.token))
+        XCTAssertTrue(SystemItemAllowList.allowed(overrides: overrides, bar: .expanded(showAlwaysHidden: true))
+            .contains(MenuBarSystemModule.battery.token))
+    }
+}

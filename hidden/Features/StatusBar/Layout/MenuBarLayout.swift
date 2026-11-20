@@ -17,9 +17,86 @@ enum MenuBarSection: Int, Comparable {
     case visible
     case hidden
     case alwaysHidden
+    /// Never shown: not on expand, Option-reveal, or "Show everything".
+    case forcedHidden
 
     static func < (lhs: MenuBarSection, rhs: MenuBarSection) -> Bool {
         return lhs.rawValue < rhs.rawValue
+    }
+}
+
+/// System extras MenuBarClientCore addresses by integer token (not bundle id).
+/// Order matches MenuBarAgent's `MenuBarSystemItemIdentifier` (verified on 27.x).
+enum MenuBarSystemModule: Int, CaseIterable {
+    case battery = 0
+    case bluetooth = 1
+    case clock = 2
+    case displays = 3
+    case keyboard = 4
+    case volume = 5
+    case wifi = 6
+    case primaryBentoBox = 7
+    case bentoBox = 8
+    case screenMirroring = 9
+
+    var token: Int { rawValue }
+
+    /// Settings rows: primary + bento Control Center share one control.
+    static var settingsCases: [MenuBarSystemModule] {
+        allCases.filter { $0 != .primaryBentoBox }
+    }
+
+    var displayName: String {
+        switch self {
+        case .battery: return "Battery".localized
+        case .bluetooth: return "Bluetooth".localized
+        case .clock: return "Clock".localized
+        case .displays: return "Displays".localized
+        case .keyboard: return "Keyboard Brightness".localized
+        case .volume: return "Sound".localized
+        case .wifi: return "Wi-Fi".localized
+        case .primaryBentoBox, .bentoBox: return "Control Center".localized
+        case .screenMirroring: return "Screen Mirroring".localized
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .battery: return "battery.100"
+        case .bluetooth: return "dot.radiowaves.left.and.right"
+        case .clock: return "clock"
+        case .displays: return "display"
+        case .keyboard: return "sun.max"
+        case .volume: return "speaker.wave.2.fill"
+        case .wifi: return "wifi"
+        case .primaryBentoBox, .bentoBox: return "switch.2"
+        case .screenMirroring: return "rectangle.on.rectangle"
+        }
+    }
+}
+
+/// Which system item tokens stay in the native allow-list for a bar state.
+enum SystemItemAllowList {
+    enum BarState: Equatable {
+        case collapsed
+        case expanded(showAlwaysHidden: Bool)
+    }
+
+    static func allowed(overrides: [Int: MenuBarSection],
+                        bar: BarState,
+                        universe: [Int] = Array(0..<64)) -> [Int] {
+        universe.filter { token in
+            switch overrides[token] ?? .visible {
+            case .forcedHidden: return false
+            case .visible: return true
+            case .hidden:
+                if case .collapsed = bar { return false }
+                return true
+            case .alwaysHidden:
+                if case .expanded(let show) = bar { return show }
+                return false
+            }
+        }
     }
 }
 
@@ -141,6 +218,64 @@ final class UserDefaultsPinnedSections: MenuBarSectionMemory {
     }
 }
 
+protocol MenuBarSystemSectionMemory: AnyObject {
+    var sections: [Int: MenuBarSection] { get set }
+}
+
+extension MenuBarSystemSectionMemory {
+    func effectiveSection(for token: Int) -> MenuBarSection {
+        if let explicit = sections[token] { return explicit }
+        if token == MenuBarSystemModule.primaryBentoBox.token {
+            return sections[MenuBarSystemModule.bentoBox.token] ?? .visible
+        }
+        if token == MenuBarSystemModule.bentoBox.token {
+            return sections[MenuBarSystemModule.primaryBentoBox.token] ?? .visible
+        }
+        return .visible
+    }
+
+    /// Overrides for allow-list computation: every known module resolved, plus any extra tokens.
+    var allowListOverrides: [Int: MenuBarSection] {
+        var merged = Dictionary(uniqueKeysWithValues: MenuBarSystemModule.allCases.map {
+            ($0.token, effectiveSection(for: $0.token))
+        })
+        for (token, section) in sections where merged[token] == nil {
+            merged[token] = section
+        }
+        return merged
+    }
+}
+
+final class InMemorySystemSections: MenuBarSystemSectionMemory {
+    var sections: [Int: MenuBarSection] = [:]
+}
+
+/// Per-token section for system extras (Icons › System icons). Missing = visible.
+final class UserDefaultsSystemSections: MenuBarSystemSectionMemory {
+    static let key = "systemPinnedSections"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = AppDefaults.store) {
+        self.defaults = defaults
+    }
+
+    var sections: [Int: MenuBarSection] {
+        get {
+            let stored = defaults.dictionary(forKey: Self.key) as? [String: Int] ?? [:]
+            var result: [Int: MenuBarSection] = [:]
+            for (key, raw) in stored {
+                guard let token = Int(key), let section = MenuBarSection(rawValue: raw) else { continue }
+                result[token] = section
+            }
+            return result
+        }
+        set {
+            defaults.set(Dictionary(uniqueKeysWithValues: newValue.map { (String($0.key), $0.value.rawValue) }),
+                         forKey: Self.key)
+        }
+    }
+}
+
 // Apps that recreate their status item without relaunching (BitBar, SwiftBar)
 // read as dragged on every recreation; a bundle in this set keeps its pinned
 // section whatever position is observed.
@@ -204,8 +339,10 @@ enum PinnedSectionEdits {
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
-    static func resetAllToVisible(in table: MenuBarSectionMemory) {
+    static func resetAllToVisible(in table: MenuBarSectionMemory,
+                                  system: MenuBarSystemSectionMemory = UserDefaultsSystemSections()) {
         table.sections = PinnedSectionResolver.resetAllToVisible(table.sections)
+        system.sections = system.sections.mapValues { _ in .visible }
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
@@ -214,6 +351,18 @@ enum PinnedSectionEdits {
     static func remove(_ bundle: String, in table: MenuBarSectionMemory, locks: UserDefaultsDragLocks = UserDefaultsDragLocks()) {
         table.sections.removeValue(forKey: bundle)
         locks.bundles.remove(bundle)
+        NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
+    }
+
+    static func setSystem(_ section: MenuBarSection, for token: Int,
+                          in table: MenuBarSystemSectionMemory = UserDefaultsSystemSections()) {
+        var next = table.sections
+        next[token] = section
+        if token == MenuBarSystemModule.bentoBox.token || token == MenuBarSystemModule.primaryBentoBox.token {
+            next[MenuBarSystemModule.bentoBox.token] = section
+            next[MenuBarSystemModule.primaryBentoBox.token] = section
+        }
+        table.sections = next
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 }

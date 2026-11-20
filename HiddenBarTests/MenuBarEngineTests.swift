@@ -950,6 +950,24 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertFalse(items.separatorItem.isVisible)
     }
 
+    func testCollapseOmitsForceHiddenSystemItem() {
+        let system = InMemorySystemSections()
+        system.sections[MenuBarSystemModule.clock.token] = .forcedHidden
+        let statusItems = items!
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] }, isLTR: { true },
+            systemSections: system)
+        engine.collapse { _ in }
+        let allowed = try! XCTUnwrap(visibility.requests.first?.systemItems)
+        XCTAssertFalse(allowed.contains(MenuBarSystemModule.clock.token))
+        XCTAssertEqual(allowed.count, NativeVisibilityEngine.systemItemsToKeep.count - 1)
+    }
+
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)

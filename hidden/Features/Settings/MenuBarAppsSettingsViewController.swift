@@ -25,11 +25,19 @@ protocol MenuBarAppsStore {
     /// What an app that adds its first icon gets: asked, shown or hidden.
     var newAppDefault: NewAppDefault { get }
     func setNewAppDefault(_ choice: NewAppDefault)
+    func systemSection(for module: MenuBarSystemModule) -> MenuBarSection
+    func setSystem(_ section: MenuBarSection, for module: MenuBarSystemModule)
 }
 
 extension MenuBarAppsStore {
     var newAppDefault: NewAppDefault { Preferences.newAppDefaultSection }
     func setNewAppDefault(_ choice: NewAppDefault) { Preferences.newAppDefaultSection = choice }
+    func systemSection(for module: MenuBarSystemModule) -> MenuBarSection {
+        UserDefaultsSystemSections().effectiveSection(for: module.token)
+    }
+    func setSystem(_ section: MenuBarSection, for module: MenuBarSystemModule) {
+        PinnedSectionEdits.setSystem(section, for: module.token)
+    }
 }
 
 struct LiveMenuBarAppsStore: MenuBarAppsStore {
@@ -63,7 +71,16 @@ struct LiveMenuBarAppsStore: MenuBarAppsStore {
     }
 
     func resetAllToVisible() {
-        PinnedSectionEdits.resetAllToVisible(in: UserDefaultsPinnedSections())
+        PinnedSectionEdits.resetAllToVisible(in: UserDefaultsPinnedSections(),
+                                             system: UserDefaultsSystemSections())
+    }
+
+    func systemSection(for module: MenuBarSystemModule) -> MenuBarSection {
+        UserDefaultsSystemSections().effectiveSection(for: module.token)
+    }
+
+    func setSystem(_ section: MenuBarSection, for module: MenuBarSystemModule) {
+        PinnedSectionEdits.setSystem(section, for: module.token)
     }
 
     func remove(_ bundle: String) {
@@ -80,8 +97,12 @@ struct LiveMenuBarAppsStore: MenuBarAppsStore {
 /// An app that is not running can also be removed from the list.
 final class MenuBarAppsSettingsViewController: SettingsPaneController {
     static let sectionTitles: [(MenuBarSection, String)] = [
-        (.visible, "Visible"), (.hidden, "Hidden"), (.alwaysHidden, "Always hidden"),
+        (.visible, "Visible"), (.hidden, "Hidden"),
+        (.alwaysHidden, "Always hidden"), (.forcedHidden, "Force Hide"),
     ]
+    static func systemPopupIdentifier(for token: Int) -> String {
+        "\(UserDefaultsSystemSections.key).\(token)"
+    }
     /// Identifier of each row's popup: the defaults key, then the bundle id.
     static func popupIdentifier(for bundle: String) -> String {
         "\(UserDefaultsPinnedSections.key).\(bundle)"
@@ -114,7 +135,8 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
     private let store: MenuBarAppsStore
     private let content = NSStackView()
     /// What the rows were last built from: switching back to the tab changes nothing unless this does.
-    private var built: (isEnabled: Bool, entries: [PinnedSectionsList.Entry], notRunning: Set<String>)?
+    private var built: (isEnabled: Bool, entries: [PinnedSectionsList.Entry], notRunning: Set<String>,
+                        system: [Int: MenuBarSection])?
 
     init(context: SettingsContext, store: MenuBarAppsStore = LiveMenuBarAppsStore()) {
         self.store = store
@@ -173,8 +195,12 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         let isEnabled = store.isEnabled
         let entries = isEnabled ? store.entries() : []
         let notRunning = Self.notRunning(entries.map(\.bundle), running: entries.isEmpty ? [] : store.runningBundles())
-        if let built, built.isEnabled == isEnabled, built.entries == entries, built.notRunning == notRunning { return }
-        built = (isEnabled, entries, notRunning)
+        let system = Dictionary(uniqueKeysWithValues: MenuBarSystemModule.settingsCases.map {
+            ($0.token, store.systemSection(for: $0))
+        })
+        if let built, built.isEnabled == isEnabled, built.entries == entries,
+           built.notRunning == notRunning, built.system == system { return }
+        built = (isEnabled, entries, notRunning, system)
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
         guard isEnabled else {
             let turnOn = NSButton(title: "Turn On".localized, target: self, action: #selector(turnOn))
@@ -185,7 +211,10 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
                 control: turnOn)]))
             return
         }
-        add(SettingsForm.caption("Each app stays in the section you pick, also after it restarts. ⌘-dragging an icon across the arrow moves it too. Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar).".localized))
+        add(SettingsForm.caption("Each app stays in the section you pick, also after it restarts. ⌘-dragging an icon across the arrow moves it too. Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar). Force Hide never shows an icon, including on expand.".localized))
+        add(SettingsForm.caption("System icons".localized))
+        add(SettingsGroupView(rows: MenuBarSystemModule.settingsCases.map { systemRow($0, section: system[$0.token] ?? .visible) }))
+        add(SettingsForm.caption("Hiding Clock blocks Notification Center from the menu bar. Focus, Siri and Now Playing have no token and may disappear whenever anything is hidden.".localized))
         if entries.isEmpty {
             add(SettingsGroupView(rows: [SettingsForm.row(
                 "No apps yet".localized,
@@ -199,8 +228,39 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         reset.identifier = NSUserInterfaceItemIdentifier("pinnedSectionsReset")
         add(SettingsGroupView(rows: [SettingsForm.row(
             "Reset all to visible".localized,
-            caption: "Shows every app, including ones that are not running now.".localized,
+            caption: "Shows every app and system icon, including apps that are not running now.".localized,
             control: reset)]))
+    }
+
+    private func systemRow(_ module: MenuBarSystemModule, section: MenuBarSection) -> NSView {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        popup.controlSize = .small
+        for (option, title) in Self.sectionTitles {
+            popup.addItem(withTitle: title.localized)
+            popup.lastItem?.tag = option.rawValue
+        }
+        popup.selectItem(withTag: section.rawValue)
+        popup.identifier = NSUserInterfaceItemIdentifier(Self.systemPopupIdentifier(for: module.token))
+        popup.target = self
+        popup.action = #selector(systemSectionPicked(_:))
+
+        let row = SettingsForm.row(module.displayName, caption: nil, control: popup)
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: module.symbolName, accessibilityDescription: nil)
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.contentTintColor = NSColor.secondaryLabelColor
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        row.addSubview(icon)
+        if let texts = row.subviews.first(where: { $0 is NSStackView }) {
+            row.constraints.first { $0.firstItem === texts && $0.firstAttribute == .leading }?.constant = SettingsMetrics.rowInset + 26
+        }
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: SettingsMetrics.rowInset),
+            icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 18),
+            icon.heightAnchor.constraint(equalToConstant: 18),
+        ])
+        return row
     }
 
     private func add(_ view: NSView) {
@@ -324,6 +384,14 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         store.set(section, for: String(raw.dropFirst(UserDefaultsPinnedSections.key.count + 1)))
     }
 
+    @objc private func systemSectionPicked(_ sender: NSPopUpButton) {
+        guard let raw = sender.identifier?.rawValue,
+              let token = Int(raw.dropFirst(UserDefaultsSystemSections.key.count + 1)),
+              let module = MenuBarSystemModule(rawValue: token),
+              let section = sender.selectedItem.flatMap({ MenuBarSection(rawValue: $0.tag) }) else { return }
+        store.setSystem(section, for: module)
+    }
+
     @objc private func lockToggled(_ sender: NSButton) {
         guard let raw = sender.identifier?.rawValue else { return }
         store.setIgnoresDrags(sender.state == .on, for: String(raw.dropFirst(UserDefaultsDragLocks.key.count + 1)))
@@ -428,5 +496,7 @@ struct SnapshotMenuBarAppsStore: MenuBarAppsStore {
     func remove(_ bundle: String) {}
     func enable() {}
     func setNewAppDefault(_ choice: NewAppDefault) {}
+    func systemSection(for module: MenuBarSystemModule) -> MenuBarSection { .visible }
+    func setSystem(_ section: MenuBarSection, for module: MenuBarSystemModule) {}
 }
 #endif

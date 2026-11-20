@@ -60,6 +60,7 @@ enum AppStoreSettingsImport {
         UserDefaults.Key.pinnedSectionsEnabled: .number,
         UserDefaults.Key.newAppDefaultSection: .number,
         UserDefaultsPinnedSections.key: .dictionary,
+        UserDefaultsSystemSections.key: .dictionary,
         UserDefaults.Key.presentationAutoMirrorEnabled: .number,
         UserDefaults.Key.presentationSensitiveApps: .dictionary,
         UserDefaults.Key.presentationShortcut: .data,
