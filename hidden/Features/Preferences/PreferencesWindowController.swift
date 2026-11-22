@@ -90,7 +90,7 @@ class PreferencesWindowController: NSWindowController {
     private(set) var selectedTab: SettingsTab = .general
     private var panes: [SettingsTab: NSViewController] = [:]
     /// Text-only tabs in a glass pill, level with the traffic lights.
-    let tabControl = NSSegmentedControl()
+    let tabControl = SettingsTabSegmentedControl()
     private let tabPill = SettingsGlassPillView()
     private let paneHost = NSView()
     private var paneHeight: NSLayoutConstraint?
@@ -197,39 +197,61 @@ class PreferencesWindowController: NSWindowController {
         return pane
     }
 
-    func select(_ tab: SettingsTab, animate: Bool = true) {
+    func select(_ tab: SettingsTab, animate: Bool = false) {
         guard let index = tabs.firstIndex(of: tab), let window else { return }
+        let switching = tab != selectedTab
         let old = pane(selectedTab)
         selectedTab = tab
         let controller = pane(tab)
         tabControl.selectedSegment = index
         // Hidden in the titlebar, but still the window's name in the Window menu and to VoiceOver.
         window.title = tab.titleKey.localized
+        guard switching || old.view.superview == nil else { return }
 
-        let fitting = controller.view.fittingSize
-        let scrolls = fitting.height > Self.maxWindowHeight - Self.tabBarHeight
-        let size = NSSize(width: fitting.width, height: scrolls ? Self.maxWindowHeight - Self.tabBarHeight : fitting.height)
-        old.view.removeFromSuperview()
-        controller.view.removeFromSuperview()
-        detachPaneScroll()
-        controller.view.translatesAutoresizingMaskIntoConstraints = false
-        let host: NSView = scrolls ? attachPaneScroll(for: controller.view) : controller.view
-        paneHost.addSubview(host)
-        host.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            host.topAnchor.constraint(equalTo: paneHost.topAnchor),
-            host.leadingAnchor.constraint(equalTo: paneHost.leadingAnchor),
-            host.trailingAnchor.constraint(equalTo: paneHost.trailingAnchor),
-        ] + (scrolls ? [host.bottomAnchor.constraint(equalTo: paneHost.bottomAnchor)] : []))
-        paneHeight?.constant = size.height
-        // Resize around the new pane, keeping the top edge where it was.
-        let contentSize = NSSize(width: window.frame.width, height: Self.tabBarHeight + size.height)
-        let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
-        var newFrame = window.frame
-        newFrame.origin.y += newFrame.height - frame.height
-        newFrame.size = frame.size
-        window.setFrame(newFrame, display: true, animate: animate && window.isVisible)
-        (controller as? SettingsPaneController)?.refreshAll()
+        // Swap panes without AppKit's implicit animations — Liquid Glass + an
+        // animated window resize made every tab click feel sticky.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            context.allowsImplicitAnimation = false
+            old.view.removeFromSuperview()
+            controller.view.removeFromSuperview()
+            detachPaneScroll()
+            controller.view.translatesAutoresizingMaskIntoConstraints = false
+            // Size after the pane is in the hierarchy at the real content width;
+            // fittingSize before install was wrong and ran layout twice.
+            paneHost.addSubview(controller.view)
+            NSLayoutConstraint.activate([
+                controller.view.topAnchor.constraint(equalTo: paneHost.topAnchor),
+                controller.view.leadingAnchor.constraint(equalTo: paneHost.leadingAnchor),
+                controller.view.trailingAnchor.constraint(equalTo: paneHost.trailingAnchor),
+            ])
+            paneHost.layoutSubtreeIfNeeded()
+            let fitting = controller.view.fittingSize
+            let maxPane = Self.maxWindowHeight - Self.tabBarHeight
+            let scrolls = fitting.height > maxPane
+            let paneH = scrolls ? maxPane : fitting.height
+            if scrolls {
+                controller.view.removeFromSuperview()
+                let host = attachPaneScroll(for: controller.view)
+                paneHost.addSubview(host)
+                host.translatesAutoresizingMaskIntoConstraints = false
+                NSLayoutConstraint.activate([
+                    host.topAnchor.constraint(equalTo: paneHost.topAnchor),
+                    host.leadingAnchor.constraint(equalTo: paneHost.leadingAnchor),
+                    host.trailingAnchor.constraint(equalTo: paneHost.trailingAnchor),
+                    host.bottomAnchor.constraint(equalTo: paneHost.bottomAnchor),
+                ])
+            }
+            paneHeight?.constant = paneH
+            let contentSize = NSSize(width: window.frame.width, height: Self.tabBarHeight + paneH)
+            let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
+            var newFrame = window.frame
+            newFrame.origin.y += newFrame.height - frame.height
+            newFrame.size = frame.size
+            window.setFrame(newFrame, display: true, animate: animate && window.isVisible)
+        }
+        // Prefs already push live updates via notifications. Icons rebuilds in
+        // viewWillAppear when the list may have grown while another tab was up.
     }
 
     /// Puts `pane` in a vertical scroll view the width of the window, pinned to
@@ -326,6 +348,26 @@ final class SettingsGlassPillView: NSView {
     }
 }
 
+/// Switches the selected tab on mouse-down instead of mouse-up, so the pane
+/// starts loading as soon as the finger lands — waiting for release felt laggy.
+final class SettingsTabSegmentedControl: NSSegmentedControl {
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        let font = self.font ?? AppFont.font(ofSize: NSFont.systemFontSize)
+        guard let cell = cell as? SettingsTabSegmentedCell,
+              let index = cell.segmentIndex(at: point, in: bounds, font: font) else { return }
+        selectedSegment = index
+        sendAction(action, to: target)
+        // Drain the rest of the click; we never call super, so mouse-up would
+        // otherwise linger and AppKit would not send the action twice anyway.
+        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
+                                           until: .distantFuture, inMode: .eventTracking, dequeue: true) {
+            if next.type == .leftMouseUp { break }
+        }
+    }
+}
+
 /// Segmented tabs without AppKit's gray rounded fill — selection + labels only,
 /// so the surrounding `SettingsGlassPillView` reads as a single glass surface.
 final class SettingsTabSegmentedCell: NSSegmentedCell {
@@ -408,6 +450,10 @@ final class SettingsTabSegmentedCell: NSSegmentedCell {
         for (index, width) in preferredWidths(font: font).enumerated() {
             control.setWidth(width, forSegment: index)
         }
+    }
+
+    func segmentIndex(at point: CGPoint, in cellFrame: NSRect, font: NSFont) -> Int? {
+        segmentFrames(in: cellFrame, font: font).firstIndex { $0.contains(point) }
     }
 
     /// Content-sized segments (label + padding), leftover width shared evenly.

@@ -69,6 +69,12 @@ enum ArrowStyle: String, CaseIterable {
     /// Drawn size for menu-bar glyphs. The bar itself is ~22pt; stay under that.
     static let menuBarGlyphSide: CGFloat = 18
 
+    /// Capsule stroke: Line height == always-hidden width.
+    static let barStroke: CGFloat = 2
+
+    /// Capsule long axis: Line width == always-hidden height. Same capsule, rotated 90°.
+    static let barLength: CGFloat = 9
+
     // The collapsed arrow points toward the hidden icons ("<" on an LTR menu
     // bar); the expanded one points back. Right-to-left languages mirror both.
     private func image(isCollapsed: Bool, isLTR: Bool) -> NSImage? {
@@ -81,7 +87,9 @@ enum ArrowStyle: String, CaseIterable {
         case .dot:
             return Self.symbol(isCollapsed ? "circle.fill" : "circle", pointSize: 10, weight: .regular)
         case .line:
-            return Self.lineImage(length: isCollapsed ? 16 : 8)
+            // Same size in both states so it stays the always-hidden capsule rotated —
+            // not a shorter dash while expanded (when both icons are on screen).
+            return Self.lineImage(length: Self.barLength)
         }
     }
 
@@ -99,12 +107,12 @@ enum ArrowStyle: String, CaseIterable {
         return image
     }
 
-    /// A thin horizontal bar drawn as a template: long while collapsed, short
-    /// while expanded, so the two states still read apart.
+    /// Horizontal capsule: width `barLength`, height `barStroke` — the always-hidden
+    /// icon rotated onto its side.
     private static func lineImage(length: CGFloat) -> NSImage {
         let side = menuBarGlyphSide
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-            let thickness: CGFloat = 1.75
+            let thickness = barStroke
             let bar = NSRect(x: rect.midX - length / 2, y: rect.midY - thickness / 2, width: length, height: thickness)
             NSColor.black.setFill()
             NSBezierPath(roundedRect: bar, xRadius: thickness / 2, yRadius: thickness / 2).fill()
@@ -120,8 +128,8 @@ struct Assets {
     /// proportions as the Settings "Translucent bar" preview (rounded pill).
     static var separatorLineImage: NSImage {
         let side = ArrowStyle.menuBarGlyphSide
-        let thickness: CGFloat = 3
-        let length: CGFloat = 12
+        let thickness = ArrowStyle.barStroke
+        let length = ArrowStyle.barLength
         let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
             let bar = NSRect(x: rect.midX - thickness / 2, y: rect.midY - length / 2,
                              width: thickness, height: length)

@@ -149,7 +149,9 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         addNewAppDefaultRow()
         content.orientation = .vertical
         content.alignment = .leading
-        content.spacing = 6
+        // Must be ≥ the window's NSGlassEffectContainerView spacing, or adjacent
+        // glass cards morph into one pinched shape (list + Reset footer).
+        content.spacing = SettingsMetrics.sectionSpacing
         addFullWidth(content)
         onRefresh { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
@@ -187,7 +189,8 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
 
     override func viewWillAppear() {
         super.viewWillAppear()
-        // A collapse adds apps to the table while the window is closed.
+        // Collapse / ⌘-drag can change the table while another tab (or a closed
+        // window) is up. rebuild() no-ops when the rows are unchanged.
         rebuild()
     }
 
@@ -198,8 +201,16 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         let system = Dictionary(uniqueKeysWithValues: MenuBarSystemModule.settingsCases.map {
             ($0.token, store.systemSection(for: $0))
         })
-        if let built, built.isEnabled == isEnabled, built.entries == entries,
-           built.notRunning == notRunning, built.system == system { return }
+        if let built, built.isEnabled == isEnabled, built.notRunning == notRunning,
+           Self.sameRows(built.entries, entries), Set(built.system.keys) == Set(system.keys) {
+            // Section / lock / system popup edits post `.pinnedSectionsChanged` and
+            // used to tear the whole pane down. Same rows → only push values.
+            if built.entries != entries || built.system != system {
+                syncControls(entries: entries, system: system)
+            }
+            self.built = (isEnabled, entries, notRunning, system)
+            return
+        }
         built = (isEnabled, entries, notRunning, system)
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
         guard isEnabled else {
@@ -226,10 +237,50 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         let reset = NSButton(title: "Reset".localized, target: self, action: #selector(resetAll))
         reset.controlSize = .small
         reset.identifier = NSUserInterfaceItemIdentifier("pinnedSectionsReset")
+        // Keep Reset on its own card: a tight gap lets Liquid Glass join it to the list.
+        if let last = content.arrangedSubviews.last {
+            content.setCustomSpacing(SettingsMetrics.sectionSpacing, after: last)
+        }
         add(SettingsGroupView(rows: [SettingsForm.row(
             "Reset all to visible".localized,
             caption: "Shows every app and system icon, including apps that are not running now.".localized,
             control: reset)]))
+    }
+
+    /// Same apps in the same order, ignoring section / lock values.
+    private static func sameRows(_ a: [PinnedSectionsList.Entry], _ b: [PinnedSectionsList.Entry]) -> Bool {
+        guard a.count == b.count else { return false }
+        return zip(a, b).allSatisfy { $0.bundle == $1.bundle && $0.isNew == $1.isNew && $0.name == $1.name }
+    }
+
+    private func syncControls(entries: [PinnedSectionsList.Entry], system: [Int: MenuBarSection]) {
+        for entry in entries {
+            if let popup = control(NSPopUpButton.self, id: Self.popupIdentifier(for: entry.bundle)),
+               popup.selectedItem?.tag != entry.section.rawValue {
+                popup.selectItem(withTag: entry.section.rawValue)
+            }
+            if let lock = control(NSButton.self, id: Self.lockIdentifier(for: entry.bundle)) {
+                let state: NSControl.StateValue = entry.ignoresDrags ? .on : .off
+                if lock.state != state { lock.state = state }
+            }
+        }
+        for (token, section) in system {
+            if let popup = control(NSPopUpButton.self, id: Self.systemPopupIdentifier(for: token)),
+               popup.selectedItem?.tag != section.rawValue {
+                popup.selectItem(withTag: section.rawValue)
+            }
+        }
+    }
+
+    private func control<T: NSView>(_ type: T.Type, id: String) -> T? {
+        func find(_ view: NSView) -> T? {
+            if view.identifier?.rawValue == id, let match = view as? T { return match }
+            for child in view.subviews {
+                if let found = find(child) { return found }
+            }
+            return nil
+        }
+        return find(content)
     }
 
     private func systemRow(_ module: MenuBarSystemModule, section: MenuBarSection) -> NSView {
