@@ -177,12 +177,12 @@ class StatusBarController: MenuBarItemProvider {
         #if DEBUG
         installDebugHooks()
         #endif
-        // Sections are read from where the items sit, so wait until macOS has put
-        // them back in place (the always-hidden separator may have been taken
-        // out of the bar when the app quit).
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            // ~12s of 0.25s polls: wait for the arrow to leave the left-edge ghost.
-            self?.collapseAtLaunch(retriesLeft: 48)
+        // Sections are read from where the items sit; poll until the arrow leaves
+        // the left-edge autosave ghost, then collapse. No fixed 1s wait: that left
+        // the bar looking expanded at launch even when auto-hide is on.
+        // ~13s of 0.25s polls, then collapse anyway (pins / Force Hide need no read).
+        DispatchQueue.main.async { [weak self] in
+            self?.collapseAtLaunch(retriesLeft: 52)
         }
 
         autoCollapseIfNeeded()
@@ -313,11 +313,13 @@ class StatusBarController: MenuBarItemProvider {
             }
             return
         }
-        // Tuck always-hidden for #224 without expand(): hideSeparators() would
-        // re-read a left-edge arrow ghost and leave Force Hide system icons up.
+        // Tuck always-hidden for #224 without refreshing the expanded hold: that
+        // would race the collapse below and leave the bar open at launch.
         Preferences.areSeparatorsHidden = true
         menuBarEngine.updateAlwaysHiddenSection(
-            enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
+            enabled: Preferences.alwaysHiddenSectionEnabled,
+            separatorHidden: true,
+            refreshExpanded: false)
         #if HIDDENBAR_NATIVE_VISIBILITY
         // A display already mirrored at launch starts presentation mode now that
         // the items are placed, so the first collapse already holds the strict list.
@@ -849,7 +851,9 @@ extension StatusBarController {
 extension StatusBarController {
     private func setupAlwayHideStatusBar() {
         NotificationCenter.default.addObserver(self, selector: #selector(alwaysHiddenSectionToggled), name: .alwayHideToggle, object: nil)
-        toggleStatusBarIfNeeded()
+        // Do not apply an expanded hold here: collapseAtLaunch follows, and a
+        // refresh would race it so the bar never starts collapsed.
+        toggleStatusBarIfNeeded(refreshExpanded: false)
     }
 
     // Turning the section on keeps always-hidden icons tucked until Option-click
@@ -862,7 +866,7 @@ extension StatusBarController {
         toggleStatusBarIfNeeded()
     }
 
-    private func toggleStatusBarIfNeeded() {
+    private func toggleStatusBarIfNeeded(refreshExpanded: Bool = true) {
         if Preferences.alwaysHiddenSectionEnabled {
             if let existing = self.btnAlwaysHidden {
                 NSStatusBar.system.removeStatusItem(existing)
@@ -879,13 +883,15 @@ extension StatusBarController {
             // Last, so the engine decides whether the new item stays in the bar.
             menuBarEngine.updateAlwaysHiddenSection(
                 enabled: true,
-                separatorHidden: Preferences.areSeparatorsHidden)
+                separatorHidden: Preferences.areSeparatorsHidden,
+                refreshExpanded: refreshExpanded)
         } else {
             if let existing = self.btnAlwaysHidden {
                 NSStatusBar.system.removeStatusItem(existing)
             }
             self.btnAlwaysHidden = nil
-            menuBarEngine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: false, separatorHidden: true, refreshExpanded: refreshExpanded)
         }
     }
 }

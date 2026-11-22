@@ -145,7 +145,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
     var onPresentationChange: ((PresentationPhase) -> Void)?
 
     private var alwaysHiddenEnabled = false
-    private var alwaysHiddenSeparatorHidden = false
+    // Matches #224 / registered defaults: tucked until Option-click reveals it.
+    private var alwaysHiddenSeparatorHidden = true
 
     // The one app the palette lets show, with the apps the held restriction
     // allowed before that.
