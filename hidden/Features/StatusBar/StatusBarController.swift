@@ -44,6 +44,10 @@ class StatusBarController: MenuBarItemProvider {
     })
     
     private let imgIconLine = Assets.separatorLineImage
+    /// Mouse-up monitors for the arrow / separator. AppKit can deliver the
+    /// button `action` on press even with `sendAction(on: [.leftMouseUp])`;
+    /// we disable mouse-driven actions and handle clicks here instead.
+    private var statusItemClickMonitors: [Any] = []
     
     private var isCollapsed: Bool {
         return menuBarEngine.state == .collapsed
@@ -196,6 +200,8 @@ class StatusBarController: MenuBarItemProvider {
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
         }
+        statusItemClickMonitors.forEach { NSEvent.removeMonitor($0) }
+        statusItemClickMonitors.removeAll()
         #if HIDDENBAR_NATIVE_VISIBILITY
         pinnedDragMonitor?.stop()
         #endif
@@ -342,18 +348,21 @@ class StatusBarController: MenuBarItemProvider {
     private func setupUI() {
         if let button = btnSeparate.button {
             button.image = self.imgIconLine
+            // Keep target/action for VoiceOver performClick; mouse clicks go
+            // through statusItemClickMonitors so they only run on mouse-up.
             button.target = self
             button.action = #selector(self.showContextMenuFromSeparator(sender:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.sendAction(on: [])
         }
 
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
             button.target = self
-            
             button.action = #selector(self.btnExpandCollapsePressed(sender:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.sendAction(on: [])
         }
+
+        installStatusItemClickMonitors()
         
         // macOS persists an autosaved item's position and visibility in the app's
         // preferences domain, so a test host leaves its items unnamed.
@@ -362,9 +371,48 @@ class StatusBarController: MenuBarItemProvider {
             btnSeparate.autosaveName = "hiddenbar_separate";
         }
     }
+
+    private func installStatusItemClickMonitors() {
+        statusItemClickMonitors.forEach { NSEvent.removeMonitor($0) }
+        statusItemClickMonitors.removeAll()
+        let mask: NSEvent.EventTypeMask = [.leftMouseUp, .rightMouseUp]
+        let handle: (NSEvent) -> Void = { [weak self] event in
+            self?.handleStatusItemMouseUp(event)
+        }
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handle) {
+            statusItemClickMonitors.append(monitor)
+        }
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in
+            handle(event)
+            return event
+        }) {
+            statusItemClickMonitors.append(monitor)
+        }
+    }
+
+    private func handleStatusItemMouseUp(_ event: NSEvent) {
+        // Only react once the button is released; pressedMouseButtons is already
+        // clear for a real mouse-up.
+        guard NSEvent.pressedMouseButtons == 0 else { return }
+        let point = NSEvent.mouseLocation
+        if let button = btnExpandCollapse.button,
+           button.window?.frame.contains(point) == true {
+            handleExpandCollapseClick(sender: button, event: event)
+            return
+        }
+        if let button = btnSeparate.button,
+           button.window?.frame.contains(point) == true {
+            showContextMenu(from: button)
+        }
+    }
     
     @objc func btnExpandCollapsePressed(sender: NSStatusBarButton) {
-        let event = NSApp.currentEvent
+        // VoiceOver / AXPress: no mouse held. Ignore stray AppKit press delivery.
+        guard NSEvent.pressedMouseButtons == 0 else { return }
+        handleExpandCollapseClick(sender: sender, event: NSApp.currentEvent)
+    }
+
+    private func handleExpandCollapseClick(sender: NSStatusBarButton, event: NSEvent?) {
         // AXPress synthesis carries no NSEvent; the resolver maps nil to .toggle
         // so VoiceOver can operate the bar.
         let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
@@ -399,6 +447,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc private func showContextMenuFromSeparator(sender: NSStatusBarButton) {
+        guard NSEvent.pressedMouseButtons == 0 else { return }
         showContextMenu(from: sender)
     }
 
