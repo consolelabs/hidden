@@ -102,6 +102,8 @@
 		A0C0F1E5D3B2470A9C1E2013 /* AutoCollapsePopupGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E2001 /* AutoCollapsePopupGuard.swift */; };
 		A0C0F1E5D3B2470A9C1E3011 /* NoHideNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E3001 /* NoHideNotice.swift */; };
 		A0C0F1E5D3B2470A9C1E3012 /* NoHideNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E3001 /* NoHideNotice.swift */; };
+		A0C0F1E5D3B2470A9C1E4011 /* StatusBarGlassMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E4001 /* StatusBarGlassMenu.swift */; };
+		A0C0F1E5D3B2470A9C1E4012 /* StatusBarGlassMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E4001 /* StatusBarGlassMenu.swift */; };
 		A0C0F1E5D3B2470A9C1E3021 /* NoHideNoticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E3002 /* NoHideNoticeTests.swift */; };
 		A0C0F1E5D3B2470A9C1E2014 /* AutoCollapsePopupGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E2002 /* AutoCollapsePopupGuardTests.swift */; };
 		A27C0DE00000000000000002 /* MacOS27Notice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27C0DE00000000000000001 /* MacOS27Notice.swift */; };
@@ -367,6 +369,7 @@
 		B6B0DE00000000000000B002 /* PreferencesSmallFixesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PreferencesSmallFixesTests.swift; sourceTree = "<group>"; };
 		A0C011A95E7F4D6F8A83B002 /* AutoCollapseRetryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoCollapseRetryTests.swift; sourceTree = "<group>"; };
 		A0C0F1E5D3B2470A9C1E3001 /* NoHideNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoHideNotice.swift; sourceTree = "<group>"; };
+		A0C0F1E5D3B2470A9C1E4001 /* StatusBarGlassMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarGlassMenu.swift; sourceTree = "<group>"; };
 		A0C0F1E5D3B2470A9C1E3002 /* NoHideNoticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoHideNoticeTests.swift; sourceTree = "<group>"; };
 		A9D0DE00000000000000D010 /* PrefsIsolationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrefsIsolationTests.swift; sourceTree = "<group>"; };
 		B6BFE1451DECE8B6052608CE /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/Main.strings; sourceTree = "<group>"; };
@@ -517,6 +520,7 @@
 				A56D368B6ABF45B5283FE4FA /* Layout */,
 				DC851BF8D5E527666907BC71 /* Engine */,
 				92C97B9022018C1F0007559C /* StatusBarController.swift */,
+				A0C0F1E5D3B2470A9C1E4001 /* StatusBarGlassMenu.swift */,
 				6171C0428FE84918BC3FBD91 /* ExpandCollapseAction.swift */,
 				A0C0F1E5D3B2470A9C1E2001 /* AutoCollapsePopupGuard.swift */,
 				A0C0F1E5D3B2470A9C1E3001 /* NoHideNotice.swift */,
@@ -1024,6 +1028,7 @@
 				D3F13FAFD4676A6D14884887 /* SelectedSecond.swift in Sources */,
 				4D17E02F0721705433D85B2A /* Preferences.swift in Sources */,
 				EC07CF0F0A4B2AA2A420B7B9 /* StatusBarController.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E4011 /* StatusBarGlassMenu.swift in Sources */,
 				121C4AE8ED80A49E75101000 /* ExpandCollapseAction.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E2011 /* AutoCollapsePopupGuard.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E3011 /* NoHideNotice.swift in Sources */,
@@ -1140,6 +1145,7 @@
 				08A5F85C23AA013100981CA5 /* SelectedSecond.swift in Sources */,
 				08A5F86123AA085B00981CA5 /* Preferences.swift in Sources */,
 				92C97B9122018C1F0007559C /* StatusBarController.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E4012 /* StatusBarGlassMenu.swift in Sources */,
 				62C8B44F0D264D96B75FF0FC /* ExpandCollapseAction.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E2012 /* AutoCollapsePopupGuard.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E3012 /* NoHideNotice.swift in Sources */,

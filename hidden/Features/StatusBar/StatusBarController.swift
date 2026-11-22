@@ -93,6 +93,7 @@ class StatusBarController: MenuBarItemProvider {
     var presentingOverride: Bool?
     // True while the arrow's context menu is up.
     private var isShowingOwnMenu = false
+    private let glassMenu = StatusBarGlassMenuController()
 
     // Presentation mode is on: the reveal gestures and the arrivals question stay
     // quiet, since the room sees the screen.
@@ -368,6 +369,8 @@ class StatusBarController: MenuBarItemProvider {
         let shiftPressed = ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
         let action = ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: optionPressed, shiftPressed: shiftPressed,
                                                          rightClick: Preferences.rightClickAction)
+        // Context menu toggles itself; any other press dismisses it first.
+        if action != .contextMenu { glassMenu.close() }
         if action.closesArrowPopovers { closeArrowPopovers() }
         switch action {
         case .ignore:
@@ -397,35 +400,18 @@ class StatusBarController: MenuBarItemProvider {
         showContextMenu(from: sender)
     }
 
-    // Builds a brand-new NSMenu for every presentation rather than mutating
-    // a reused one via a delegate callback (content changes on an
-    // already-displayed-before NSMenu instance could leave its backing
-    // window at a stale size until an unrelated redraw corrected it).
-    //
-    // Uses popUp(at:), not performClick(nil): this method is ITSELF called
-    // from this same button's own action handler (a real click already in
-    // progress). performClick(nil) here re-entered NSStatusBarButtonCell's
-    // own sendAction dispatch, recursing into this handler again and
-    // stack-overflowing (SIGSEGV, confirmed via crash report) - unlike
-    // NotchOverflowController.showOverflowMenuFromSeparator, which is safe
-    // because it's invoked from a *different* control's action (a menu
-    // item), not from btnExpandCollapse's own click handler.
-    //
-    // Previously anchored at `button.bounds.maxY + 5` (5pt above the
-    // button's TOP edge). For a menu-bar item that's essentially the
-    // physical top of the screen, so once "Show Notch Items" made the menu
-    // one row taller, that top row landed in the sliver above the visible
-    // screen and AppKit showed its standard "content doesn't fit here"
-    // scroll-indicator caret instead of rendering it - hovering over the
-    // indicator scrolled the whole menu into view, which is what looked
-    // like the item "appearing on hover". Anchoring at the button's BOTTOM
-    // edge instead (y: 0, not bounds.maxY) keeps the menu entirely within
-    // on-screen space, growing downward from below the button.
+    // Liquid Glass menu centered under the status icon. Not NSMenu.popUp /
+    // performClick: those either steal the wrong anchor or re-enter this
+    // button's action handler (SIGSEGV). The panel dismisses on outside click
+    // or Escape; `isShowingOwnMenu` tracks the open state for auto-collapse.
     private func showContextMenu(from button: NSStatusBarButton) {
-        let menu = getContextMenu()
-        isShowingOwnMenu = true
-        defer { isShowingOwnMenu = false }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
+        if glassMenu.isShown {
+            glassMenu.close()
+            return
+        }
+        glassMenu.show(entries: contextMenuEntries(), from: button) { [weak self] open in
+            self?.isShowingOwnMenu = open
+        }
     }
     
     /// Option-click: toggle whether always-hidden icons are shown with the bar.
@@ -677,66 +663,75 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
     
-    // Built fresh on every call (see showContextMenu(from:)), so every field
-    // below reflects state as of THIS presentation - no separate "patch the
-    // title after the fact" step is needed for the auto-collapse item.
-    private func getContextMenu() -> NSMenu {
-        let menu = NSMenu()
+    // Built fresh on every presentation so titles match current prefs.
+    private func contextMenuEntries() -> [StatusBarMenuEntry] {
+        var entries: [StatusBarMenuEntry] = []
 
-        // Notch overflow menu item (only where icons can hide behind a notch, and only when enabled)
         if NotchOverflowSupport.isAvailableNow && Preferences.notchOverflowEnabled {
-            let overflowItem = NSMenuItem(title: "Show Notch Items".localized, action: #selector(showNotchOverflow), keyEquivalent: "")
-            overflowItem.target = self
-            menu.addItem(overflowItem)
-            menu.addItem(NSMenuItem.separator())
+            entries.append(.action("Show Notch Items".localized) { [weak self] in
+                self?.showNotchOverflow()
+            })
+            entries.append(.separator)
         }
 
         #if HIDDENBAR_NATIVE_VISIBILITY
-        if let findItem = makeFindHiddenIconMenuItem() {
-            menu.addItem(findItem)
+        if MenuBarEngineFactory.usesNativeEngine(),
+           Preferences.findHiddenIconShortcut != nil {
+            let shortcut = StatusBarGlassMenuController.shortcutLabel(
+                HotKeyRegistry.shared.shortcut(for: UserDefaults.Key.findHiddenIconShortcut))
+            entries.append(.action("Find a Hidden Icon...".localized, shortcut: shortcut) { [weak self] in
+                self?.togglePalette()
+            })
         }
         #endif
 
-        let prefItem = NSMenuItem(title: "Preferences...".localized, action: #selector(openPreferenceViewControllerIfNeeded), keyEquivalent: "P")
-        prefItem.target = self
-        menu.addItem(prefItem)
+        entries.append(.action("Preferences...".localized, shortcut: "⌘P") { [weak self] in
+            self?.openPreferenceViewControllerIfNeeded()
+        })
 
         if menuBarEngine.offersShowEverything {
-            let showEverythingItem = NSMenuItem(title: "Show Everything".localized, action: #selector(showEverything), keyEquivalent: "")
-            showEverythingItem.target = self
-            menu.addItem(showEverythingItem)
+            entries.append(.action("Show Everything".localized) { [weak self] in
+                self?.showEverything()
+            })
         }
 
         let toggleAutoHideTitle = Preferences.isAutoHide ? "Disable Auto Collapse" : "Enable Auto Collapse"
-        let toggleAutoHideItem = NSMenuItem(title: toggleAutoHideTitle.localized, action: #selector(toggleAutoHide), keyEquivalent: "t")
-        toggleAutoHideItem.target = self
-        menu.addItem(toggleAutoHideItem)
+        entries.append(.action(toggleAutoHideTitle.localized, shortcut: "⌘T") { [weak self] in
+            self?.toggleAutoHide()
+        })
 
         #if HIDDENBAR_NATIVE_VISIBILITY
         if let presentation = presentationController {
-            menu.addItem(NSMenuItem.separator())
-            let presentationItem = NSMenuItem(title: presentation.menuTitle, action: #selector(togglePresentationMode), keyEquivalent: "")
-            presentationItem.target = self
-            presentationItem.setShortcut(HotKeyRegistry.shared.shortcut(for: UserDefaults.Key.presentationShortcut))
-            menu.addItem(presentationItem)
-            menu.addItem(NSMenuItem.separator())
+            entries.append(.separator)
+            let shortcut = StatusBarGlassMenuController.shortcutLabel(
+                HotKeyRegistry.shared.shortcut(for: UserDefaults.Key.presentationShortcut))
+            entries.append(.action(presentation.menuTitle, shortcut: shortcut) { [weak self] in
+                self?.togglePresentationMode()
+            })
+            entries.append(.separator)
         }
         #endif
 
         #if !HIDDENBAR_NATIVE_VISIBILITY
-        if let macOS27Item = MacOS27Notice.shared.makeMenuItem() {
-            menu.addItem(macOS27Item)
+        if MacOS27Notice.shared.makeMenuItem() != nil {
+            entries.append(.action("macOS 27: get the working version...".localized) {
+                MacOS27Notice.shared.showFromSettings()
+            })
         }
         #endif
 
         #if HIDDENBAR_SPARKLE
-        menu.addItem(UpdateController.shared.makeMenuItem())
+        entries.append(.action("Check for Updates...".localized) {
+            UpdateController.shared.checkForUpdates()
+        })
         #endif
 
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "Quit".localized, action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        entries.append(.separator)
+        entries.append(.action("Quit".localized, shortcut: "⌘Q") {
+            NSApp.terminate(nil)
+        })
 
-        return menu
+        return entries
     }
 
     @objc func updateAutoHide() {
@@ -1182,6 +1177,8 @@ extension StatusBarController {
     }
 
     // The arrivals prompt and the presentation note hang from the arrow.
+    // The glass context menu is separate: right-click toggles it without
+    // closing-then-reopening through this path.
     fileprivate func closeArrowPopovers() {
         noHideNotice?.close()
         #if HIDDENBAR_NATIVE_VISIBILITY
