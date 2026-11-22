@@ -44,6 +44,8 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         Preferences.useFullStatusBarOnExpandEnabled = false
         NSApp.setActivationPolicy(.accessory)
         setupHotKey()
+        // Another Finder/Dock launch of this agent asks us to show Settings.
+        AppOpenPreferences.observe { Util.showPrefWindow() }
         openPreferencesIfNeeded()
         detectLTRLang()
         // A test host never starts Sparkle or takes the move and migration
@@ -104,16 +106,26 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             #endif
         }
         guard let existing else { return true }
+        AppOpenPreferences.request()
         existing.activate(options: [.activateAllWindows])
         NSApp.terminate(nil)
         return false
         #endif
     }
-    
+
+    /// First process start never raises Settings by itself. Only Advanced ›
+    /// "Show this window when Hidden Bar opens" does; Finder/icon while already
+    /// running uses reopen / `AppOpenPreferences`, and the arrow menu always can.
     func openPreferencesIfNeeded() {
         if Preferences.isShowPreference {
             Util.showPrefWindow()
         }
+    }
+
+    /// Clicking the app again in Finder/Dock while it already runs.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Util.showPrefWindow()
+        return true
     }
     
     func setupAutoStartApp() {
@@ -132,7 +144,8 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // spinning up an AppDelegate (which creates real status bar items).
     static let defaultPreferenceValues: [String: Any] = [
         UserDefaults.Key.isAutoStart: false,
-        UserDefaults.Key.isShowPreference: true,
+        // Quiet on first launch from anywhere; turn on in Advanced to change.
+        UserDefaults.Key.isShowPreference: false,
         UserDefaults.Key.isAutoHide: true,
         UserDefaults.Key.numberOfSecondForAutoHide: 10.0,
         // Tucked by default so a plain expand never reveals always-hidden icons (#224).
