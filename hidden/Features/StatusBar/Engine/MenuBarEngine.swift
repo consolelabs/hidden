@@ -17,7 +17,11 @@ protocol MenuBarEngine: AnyObject {
     func collapse(completion: @escaping (CollapseResult) -> Void)
     func expand()
 
-    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool)
+    /// - Parameter refreshExpanded: when the bar is already expanded, rebuild the
+    ///   expanded hold so always-hidden icons appear or vanish immediately. Pass
+    ///   `false` when a collapse follows right away: refreshing first races the
+    ///   collapse and can leave the regular hidden section still showing.
+    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool)
 
     // Whether the user's ⌘-drag arrangement lets the engine hide anything: its
     // hiding boundary must sit on the hidden side of the arrow. The controller
@@ -79,6 +83,10 @@ extension MenuBarEngine {
     var offersShowEverything: Bool { return false }
     func allowTemporarily(_ bundle: String, completion: @escaping (PaletteLift) -> Void) { completion(.unavailable) }
     func endTemporaryAllow() {}
+
+    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
+        updateAlwaysHiddenSection(enabled: enabled, separatorHidden: separatorHidden, refreshExpanded: true)
+    }
 }
 
 enum MenuBarEngineState {

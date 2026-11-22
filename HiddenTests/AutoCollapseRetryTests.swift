@@ -26,7 +26,7 @@ private final class RetryTestEngine: MenuBarEngine {
     }
 
     func expand() { state = .expanded }
-    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {}
+    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool) {}
     func invalidateLayout() {}
 }
 

@@ -366,7 +366,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         applyExpandedPresentation()
     }
 
-    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
+    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool = true) {
         let changed = alwaysHiddenEnabled != enabled || alwaysHiddenSeparatorHidden != separatorHidden
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
@@ -383,7 +383,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if assertion != nil {
                 applyExpandedSeparatorVisibility(holdSucceeded: true)
             }
-            applyExpandedPresentation()
+            // Skip when a collapse follows immediately: a fresh expanded hold
+            // would race it and leave the regular hidden section on screen.
+            if refreshExpanded {
+                applyExpandedPresentation()
+            }
         case .calibrating, .unavailable:
             setSeparatorsVisible(true)
         }

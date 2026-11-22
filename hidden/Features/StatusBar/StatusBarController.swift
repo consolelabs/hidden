@@ -431,15 +431,18 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    private func hideSeparators() {
+    /// - Parameter refreshExpanded: rebuild the expanded hold so always-hidden
+    ///   icons vanish while the bar stays open (Option-click hide). Pass `false`
+    ///   when a collapse follows: refreshing first races the collapse and leaves
+    ///   the regular hidden section showing.
+    private func hideSeparators(refreshExpanded: Bool = true) {
         // Always tuck the preference, even if the always-hidden control is not
         // yet placed: otherwise a plain expand keeps revealing that section (#224).
         Preferences.areSeparatorsHidden = true
-
-        if !self.isCollapsed {
-            menuBarEngine.expand()
-        }
-        menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
+        menuBarEngine.updateAlwaysHiddenSection(
+            enabled: Preferences.alwaysHiddenSectionEnabled,
+            separatorHidden: true,
+            refreshExpanded: refreshExpanded)
     }
     
     func expandCollapseIfNeeded(fullBarOnce: Bool = false) {
@@ -473,7 +476,8 @@ class StatusBarController: MenuBarItemProvider {
         }
         if !Preferences.areSeparatorsHidden
             && menuBarEngine.separatorsHiddenForCollapse(current: Preferences.areSeparatorsHidden) {
-            hideSeparators()
+            // Flag only: do not refresh the expanded hold before collapse.
+            hideSeparators(refreshExpanded: false)
         }
 
         menuBarEngine.collapse { [weak self] result in
