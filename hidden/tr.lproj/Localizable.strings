@@ -103,7 +103,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Show all icons when the microphone or camera turns on" = "Mikrofon veya kamera açıldığında tüm simgeleri göster";
 "So you see which app is using it. Click the arrow to hide again." = "Böylece hangi uygulamanın kullandığını görürsünüz. Yeniden gizlemek için oka tıklayın.";
 "Fade the arrow when icons are hidden" = "Simgeler gizliyken oku soldur";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Ok, ihtiyacınız olana kadar neredeyse görünmez olur. Yine de tıklanabilir.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Ok, ihtiyacınız olana kadar neredeyse görünmez olur. Yine de tıklanabilir.";
 "Each preview shows the arrow with icons hidden, then shown." = "Her önizleme, oku önce simgeler gizliyken, sonra gösterilirken sunar.";
 "Show this window when Hidden Bar opens" = "Hidden Bar açıldığında bu pencereyi göster";
 "Make room for icons while they are shown" = "Simgeler gösterilirken yer aç";

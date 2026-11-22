@@ -104,7 +104,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Show all icons when the microphone or camera turns on" = "Afficher toutes les icônes lorsque le micro ou la caméra s’active";
 "So you see which app is using it. Click the arrow to hide again." = "Pour voir quelle app l’utilise. Cliquez sur la flèche pour masquer à nouveau.";
 "Fade the arrow when icons are hidden" = "Estomper la flèche lorsque les icônes sont masquées";
-"The arrow turns almost invisible until you need it. It is still there to click." = "La flèche devient presque invisible tant que vous n’en avez pas besoin. Elle reste cliquable.";
+"The arrow becomes invisible until you need it. It is still there to click." = "La flèche devient presque invisible tant que vous n’en avez pas besoin. Elle reste cliquable.";
 "Each preview shows the arrow with icons hidden, then shown." = "Chaque aperçu montre la flèche avec les icônes masquées, puis affichées.";
 "Show this window when Hidden Bar opens" = "Afficher cette fenêtre à l’ouverture de Hidden Bar";
 "Make room for icons while they are shown" = "Faire de la place aux icônes lorsqu’elles sont affichées";

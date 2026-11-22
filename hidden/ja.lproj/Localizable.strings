@@ -101,7 +101,7 @@
 "Show all icons when the microphone or camera turns on" = "マイクまたはカメラがオンになったらすべてのアイコンを表示";
 "So you see which app is using it. Click the arrow to hide again." = "どのアプリが使用しているかを確認できます。矢印をクリックすると、再び非表示になります。";
 "Fade the arrow when icons are hidden" = "アイコンが非表示のとき矢印をフェードさせる";
-"The arrow turns almost invisible until you need it. It is still there to click." = "必要になるまで矢印はほとんど見えなくなります。クリックはできます。";
+"The arrow becomes invisible until you need it. It is still there to click." = "必要になるまで矢印はほとんど見えなくなります。クリックはできます。";
 "Each preview shows the arrow with icons hidden, then shown." = "各プレビューには、アイコンを非表示にした状態と表示した状態の矢印が表示されます。";
 "Show this window when Hidden Bar opens" = "Hidden Bar を開いたときにこのウインドウを表示";
 "Make room for icons while they are shown" = "アイコン表示中にスペースを確保";

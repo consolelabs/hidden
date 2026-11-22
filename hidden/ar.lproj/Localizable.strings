@@ -103,7 +103,7 @@
 "Show all icons when the microphone or camera turns on" = "إظهار كل الأيقونات عند تشغيل الميكروفون أو الكاميرا";
 "So you see which app is using it. Click the arrow to hide again." = "لتعرف أي تطبيق يستخدمه. انقر على السهم للإخفاء مجددًا.";
 "Fade the arrow when icons are hidden" = "تلاشي السهم عند إخفاء الأيقونات";
-"The arrow turns almost invisible until you need it. It is still there to click." = "يصبح السهم شبه غير مرئي إلى أن تحتاج إليه. وما زال موجودًا للنقر عليه.";
+"The arrow becomes invisible until you need it. It is still there to click." = "يصبح السهم شبه غير مرئي إلى أن تحتاج إليه. وما زال موجودًا للنقر عليه.";
 "Each preview shows the arrow with icons hidden, then shown." = "تعرض كل معاينة السهم والأيقونات مخفية، ثم ظاهرة.";
 "Show this window when Hidden Bar opens" = "إظهار هذه النافذة عند فتح Hidden Bar";
 "Make room for icons while they are shown" = "توفير مساحة للأيقونات أثناء عرضها";

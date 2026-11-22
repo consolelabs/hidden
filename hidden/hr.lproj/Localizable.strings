@@ -102,7 +102,7 @@
 "Show all icons when the microphone or camera turns on" = "Prikaži sve ikone kad se uključi mikrofon ili kamera";
 "So you see which app is using it. Click the arrow to hide again." = "Tako vidiš koja ih aplikacija koristi. Klikni strelicu za ponovno skrivanje.";
 "Fade the arrow when icons are hidden" = "Izblijedi strelicu kad su ikone skrivene";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Strelica postaje gotovo nevidljiva dok ti ne zatreba. I dalje je tu za klik.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Strelica postaje gotovo nevidljiva dok ti ne zatreba. I dalje je tu za klik.";
 "Each preview shows the arrow with icons hidden, then shown." = "Svaki pregled prikazuje strelicu sa skrivenim, a zatim s prikazanim ikonama.";
 "Show this window when Hidden Bar opens" = "Prikaži ovaj prozor kad se Hidden Bar otvori";
 "Make room for icons while they are shown" = "Oslobodi mjesto za ikone dok su prikazane";

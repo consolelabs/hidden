@@ -102,7 +102,7 @@
 "Show all icons when the microphone or camera turns on" = "Показувати всі піктограми, коли вмикається мікрофон або камера";
 "So you see which app is using it. Click the arrow to hide again." = "Щоб ви бачили, яка програма їх використовує. Натисніть стрілку, щоб знову приховати.";
 "Fade the arrow when icons are hidden" = "Притемнювати стрілку, коли піктограми приховано";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Стрілка стає майже невидимою, доки не знадобиться. Її все одно можна натиснути.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Стрілка стає майже невидимою, доки не знадобиться. Її все одно можна натиснути.";
 "Each preview shows the arrow with icons hidden, then shown." = "Кожен перегляд показує стрілку з прихованими, а потім із показаними піктограмами.";
 "Show this window when Hidden Bar opens" = "Показувати це вікно під час відкриття Hidden Bar";
 "Make room for icons while they are shown" = "Звільняти місце для піктограм, поки вони показані";

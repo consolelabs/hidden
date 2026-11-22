@@ -102,7 +102,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Show all icons when the microphone or camera turns on" = "Alle Symbole anzeigen, wenn Mikrofon oder Kamera eingeschaltet wird";
 "So you see which app is using it. Click the arrow to hide again." = "Damit du siehst, welche App sie verwendet. Klicke auf den Pfeil, um wieder auszublenden.";
 "Fade the arrow when icons are hidden" = "Pfeil abblenden, wenn Symbole ausgeblendet sind";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Der Pfeil wird fast unsichtbar, bis du ihn brauchst. Er ist weiterhin anklickbar.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Der Pfeil wird fast unsichtbar, bis du ihn brauchst. Er ist weiterhin anklickbar.";
 "Each preview shows the arrow with icons hidden, then shown." = "Jede Vorschau zeigt den Pfeil bei ausgeblendeten und dann bei angezeigten Symbolen.";
 "Show this window when Hidden Bar opens" = "Dieses Fenster beim Öffnen von Hidden Bar anzeigen";
 "Make room for icons while they are shown" = "Platz für Symbole schaffen, solange sie angezeigt werden";

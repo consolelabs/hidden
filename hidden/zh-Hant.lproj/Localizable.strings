@@ -117,7 +117,7 @@
 "Show all icons when the microphone or camera turns on" = "麥克風或相機開啟時顯示所有圖示";
 "So you see which app is using it. Click the arrow to hide again." = "讓您看到是哪個 App 正在使用。按一下箭頭即可再次隱藏。";
 "Fade the arrow when icons are hidden" = "圖示隱藏時淡化箭頭";
-"The arrow turns almost invisible until you need it. It is still there to click." = "箭頭會變得幾乎看不見，直到您需要它。它仍在原處，隨時可以按一下。";
+"The arrow becomes invisible until you need it. It is still there to click." = "在您需要之前，箭頭會完全透明，但仍可點一下。";
 "Each preview shows the arrow with icons hidden, then shown." = "每個預覽都會先顯示圖示隱藏時的箭頭，再顯示圖示顯示時的箭頭。";
 "Show this window when Hidden Bar opens" = "Hidden Bar 啟動時顯示此視窗";
 "Make room for icons while they are shown" = "顯示圖示時為圖示騰出空間";

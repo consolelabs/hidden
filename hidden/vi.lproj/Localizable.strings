@@ -102,7 +102,7 @@ Các bước xem biểu tượng luôn ẩn:
 "Show all icons when the microphone or camera turns on" = "Hiện tất cả biểu tượng khi micrô hoặc camera được bật";
 "So you see which app is using it. Click the arrow to hide again." = "Để bạn biết ứng dụng nào đang dùng. Nhấp vào mũi tên để ẩn lại.";
 "Fade the arrow when icons are hidden" = "Làm mờ mũi tên khi biểu tượng đang ẩn";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Mũi tên gần như vô hình cho đến khi bạn cần. Bạn vẫn có thể nhấp vào nó.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Mũi tên gần như vô hình cho đến khi bạn cần. Bạn vẫn có thể nhấp vào nó.";
 "Each preview shows the arrow with icons hidden, then shown." = "Mỗi bản xem trước cho thấy mũi tên khi biểu tượng đang ẩn, rồi khi đang hiện.";
 "Show this window when Hidden Bar opens" = "Hiện cửa sổ này khi Hidden Bar mở";
 "Make room for icons while they are shown" = "Dành chỗ cho biểu tượng khi chúng đang hiện";

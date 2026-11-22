@@ -102,7 +102,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Show all icons when the microphone or camera turns on" = "Pokaż wszystkie ikony po włączeniu mikrofonu lub kamery";
 "So you see which app is using it. Click the arrow to hide again." = "Dzięki temu zobaczysz, która aplikacja z niego korzysta. Kliknij strzałkę, aby znowu ukryć.";
 "Fade the arrow when icons are hidden" = "Wygaszaj strzałkę, gdy ikony są ukryte";
-"The arrow turns almost invisible until you need it. It is still there to click." = "Strzałka staje się prawie niewidoczna, dopóki jej nie potrzebujesz. Nadal można ją kliknąć.";
+"The arrow becomes invisible until you need it. It is still there to click." = "Strzałka staje się prawie niewidoczna, dopóki jej nie potrzebujesz. Nadal można ją kliknąć.";
 "Each preview shows the arrow with icons hidden, then shown." = "Każdy podgląd pokazuje strzałkę z ukrytymi, a potem z widocznymi ikonami.";
 "Show this window when Hidden Bar opens" = "Pokazuj to okno po uruchomieniu Hidden Bar";
 "Make room for icons while they are shown" = "Zrób miejsce na ikony, gdy są widoczne";

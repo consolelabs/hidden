@@ -67,8 +67,7 @@ final class StealthExpandIconTests: XCTestCase {
         XCTAssertEqual(Assets.expandIconAlpha(stealthEnabled: true, isCollapsed: false), 1)
         XCTAssertEqual(Assets.expandIconAlpha(stealthEnabled: false, isCollapsed: true), 1)
         XCTAssertEqual(Assets.expandIconAlpha(stealthEnabled: false, isCollapsed: false), 1)
-        XCTAssertLessThan(Assets.stealthExpandIconAlpha, 0.2, "stealth must be nearly transparent")
-        XCTAssertGreaterThan(Assets.stealthExpandIconAlpha, 0, "stealth must not be fully invisible")
+        XCTAssertEqual(Assets.stealthExpandIconAlpha, 0, "stealth must be fully transparent")
     }
 
     // Given a template image

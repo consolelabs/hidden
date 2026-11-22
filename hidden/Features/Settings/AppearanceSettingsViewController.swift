@@ -32,7 +32,7 @@ final class AppearanceSettingsViewController: SettingsPaneController {
         addSection("Arrow".localized, rows: [
             tileRow,
             SettingsForm.row("Fade the arrow when icons are hidden".localized,
-                             caption: "The arrow turns almost invisible until you need it. It is still there to click.".localized,
+                             caption: "The arrow becomes invisible until you need it. It is still there to click.".localized,
                              control: fade),
         ])
         addFootnote("Each preview shows the arrow with icons hidden, then shown.".localized)

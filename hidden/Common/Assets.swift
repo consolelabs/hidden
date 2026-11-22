@@ -134,8 +134,8 @@ struct Assets {
     }
 
     /// Opacity of the arrow while the bar is collapsed and stealth mode is on:
-    /// nearly invisible, but still there to find and click.
-    static let stealthExpandIconAlpha: CGFloat = 0.05
+    /// fully transparent, but the status item is still there to click.
+    static let stealthExpandIconAlpha: CGFloat = 0
 
     /// Opacity the arrow should have. Stealth only fades the collapsed arrow;
     /// the expanded one stays fully visible.

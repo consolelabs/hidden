@@ -129,7 +129,7 @@ Steps to view always hidden icons:
 "Show all icons when the microphone or camera turns on" = "Show all icons when the microphone or camera turns on";
 "So you see which app is using it. Click the arrow to hide again." = "So you see which app is using it. Click the arrow to hide again.";
 "Fade the arrow when icons are hidden" = "Fade the arrow when icons are hidden";
-"The arrow turns almost invisible until you need it. It is still there to click." = "The arrow turns almost invisible until you need it. It is still there to click.";
+"The arrow becomes invisible until you need it. It is still there to click." = "The arrow becomes invisible until you need it. It is still there to click.";
 "Each preview shows the arrow with icons hidden, then shown." = "Each preview shows the arrow with icons hidden, then shown.";
 "Show this window when Hidden Bar opens" = "Show this window when Hidden Bar opens";
 "Make room for icons while they are shown" = "Make room for icons while they are shown";

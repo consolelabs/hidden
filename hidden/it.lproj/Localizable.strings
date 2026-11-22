@@ -104,7 +104,7 @@ Passi per mostrare le icone sempre nascoste:
 "Show all icons when the microphone or camera turns on" = "Mostra tutte le icone quando si attiva il microfono o la fotocamera";
 "So you see which app is using it. Click the arrow to hide again." = "Così vedi quale app lo sta usando. Clicca sulla freccia per nascondere di nuovo.";
 "Fade the arrow when icons are hidden" = "Attenua la freccia quando le icone sono nascoste";
-"The arrow turns almost invisible until you need it. It is still there to click." = "La freccia diventa quasi invisibile finché non ti serve. Resta comunque cliccabile.";
+"The arrow becomes invisible until you need it. It is still there to click." = "La freccia diventa quasi invisibile finché non ti serve. Resta comunque cliccabile.";
 "Each preview shows the arrow with icons hidden, then shown." = "Ogni anteprima mostra la freccia con le icone nascoste e poi mostrate.";
 "Show this window when Hidden Bar opens" = "Mostra questa finestra all’apertura di Hidden Bar";
 "Make room for icons while they are shown" = "Libera spazio per le icone mentre sono mostrate";
