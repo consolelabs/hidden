@@ -125,7 +125,16 @@ class PreferencesWindowController: NSWindowController {
         }
         tabControl.trackingMode = .selectOne
         tabControl.segmentStyle = .rounded
+        // Drop NSSegmentedControl's own gray bezel — the glass pill is the only fill.
+        let tabLabels = tabs.map(\.titleKey.localized)
+        let tabCell = SettingsTabSegmentedCell(segmentCount: tabs.count, labels: tabLabels)
+        tabControl.cell = tabCell
         tabControl.font = AppFont.font(ofSize: NSFont.systemFontSize)
+        tabCell.applyWidths(to: tabControl)
+        // Full Keyboard Access draws a default focus ring from label-sized
+        // segments; that ring sits beside our selection pill. The pill already
+        // marks the selection (⌘1–⌘5 still switch tabs).
+        tabControl.focusRingType = .none
         tabControl.identifier = NSUserInterfaceItemIdentifier("settingsTabs")
         tabControl.target = self
         tabControl.action = #selector(tabClicked(_:))
@@ -308,10 +317,125 @@ final class SettingsGlassPillView: NSView {
         control.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(control)
         NSLayoutConstraint.activate([
-            control.topAnchor.constraint(equalTo: content.topAnchor, constant: 3),
-            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -3),
+            control.topAnchor.constraint(equalTo: content.topAnchor, constant: 4),
+            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -4),
             control.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 4),
             control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -4),
+            control.heightAnchor.constraint(greaterThanOrEqualToConstant: 28),
         ])
+    }
+}
+
+/// Segmented tabs without AppKit's gray rounded fill — selection + labels only,
+/// so the surrounding `SettingsGlassPillView` reads as a single glass surface.
+final class SettingsTabSegmentedCell: NSSegmentedCell {
+    private let tabLabels: [String]
+    /// Horizontal padding inside each tab (text → pill / segment edge).
+    private let labelPadX: CGFloat = 14
+    private let pillInsetY: CGFloat = 2
+    private let pillRadius: CGFloat = 8
+
+    init(segmentCount: Int, labels: [String]) {
+        self.tabLabels = labels
+        super.init()
+        self.segmentCount = segmentCount
+        trackingMode = .selectOne
+        for (index, label) in labels.enumerated() where index < segmentCount {
+            setLabel(label, forSegment: index)
+        }
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let count = segmentCount
+        guard count > 0 else { return }
+        let font = (controlView as? NSControl)?.font ?? AppFont.font(ofSize: NSFont.systemFontSize)
+        let frames = segmentFrames(in: cellFrame, font: font)
+        for index in 0..<count {
+            let frame = frames[index]
+            let selected = index == selectedSegment
+            let title = (index < tabLabels.count ? tabLabels[index] : label(forSegment: index)) ?? ""
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: selected ? NSColor.white : NSColor.labelColor,
+            ]
+            let size = title.size(withAttributes: attrs)
+            if selected {
+                // Pill hugs the label with comfortable padding, not the full
+                // equal-width column (that crushed "Appearance" against the edge).
+                let pillWidth = max(frame.width - 4, size.width + 2 * labelPadX)
+                let pill = CGRect(x: frame.midX - pillWidth / 2,
+                                  y: frame.minY + pillInsetY,
+                                  width: pillWidth,
+                                  height: max(frame.height - 2 * pillInsetY, size.height + 8))
+                NSColor.controlAccentColor.setFill()
+                NSBezierPath(roundedRect: pill, xRadius: pillRadius, yRadius: pillRadius).fill()
+            }
+            let origin = CGPoint(x: frame.midX - size.width / 2,
+                                 y: frame.midY - size.height / 2)
+            title.draw(at: origin, withAttributes: attrs)
+            if index < count - 1, !selected, index + 1 != selectedSegment {
+                SettingsColors.hairline.setStroke()
+                let x = frame.maxX
+                let path = NSBezierPath()
+                path.move(to: CGPoint(x: x, y: frame.minY + 8))
+                path.line(to: CGPoint(x: x, y: frame.maxY - 8))
+                path.lineWidth = 1
+                path.stroke()
+            }
+        }
+    }
+
+    override func focusRingMaskBounds(forFrame cellFrame: NSRect, in controlView: NSView) -> NSRect {
+        let count = segmentCount
+        guard count > 0, selectedSegment >= 0, selectedSegment < count else { return .zero }
+        let font = (controlView as? NSControl)?.font ?? AppFont.font(ofSize: NSFont.systemFontSize)
+        let frame = segmentFrames(in: cellFrame, font: font)[selectedSegment]
+        return frame.insetBy(dx: 2, dy: pillInsetY)
+    }
+
+    override func drawFocusRingMask(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let bounds = focusRingMaskBounds(forFrame: cellFrame, in: controlView)
+        guard !bounds.isEmpty else { return }
+        NSBezierPath(roundedRect: bounds, xRadius: pillRadius, yRadius: pillRadius).fill()
+    }
+
+    /// Preferred widths from labels; call once after the control's font is set.
+    func applyWidths(to control: NSSegmentedControl) {
+        let font = control.font ?? AppFont.font(ofSize: NSFont.systemFontSize)
+        for (index, width) in preferredWidths(font: font).enumerated() {
+            control.setWidth(width, forSegment: index)
+        }
+    }
+
+    /// Content-sized segments (label + padding), leftover width shared evenly.
+    private func segmentFrames(in cellFrame: NSRect, font: NSFont) -> [CGRect] {
+        var widths = preferredWidths(font: font)
+        let count = widths.count
+        guard count > 0 else { return [] }
+        let content = widths.reduce(0, +)
+        if cellFrame.width > 0, content < cellFrame.width {
+            let extra = (cellFrame.width - content) / CGFloat(count)
+            widths = widths.map { $0 + extra }
+        } else if cellFrame.width > 0, content > cellFrame.width {
+            let scale = cellFrame.width / content
+            widths = widths.map { floor($0 * scale) }
+        }
+        var x = cellFrame.minX
+        return widths.map { width in
+            let frame = CGRect(x: x, y: cellFrame.minY, width: width, height: cellFrame.height)
+            x += width
+            return frame
+        }
+    }
+
+    private func preferredWidths(font: NSFont) -> [CGFloat] {
+        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        return (0..<segmentCount).map { index in
+            let title = (index < tabLabels.count ? tabLabels[index] : label(forSegment: index)) ?? ""
+            return ceil(title.size(withAttributes: attrs).width) + 2 * labelPadX
+        }
     }
 }
