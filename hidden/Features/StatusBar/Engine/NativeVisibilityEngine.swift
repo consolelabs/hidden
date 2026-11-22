@@ -147,6 +147,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private var alwaysHiddenEnabled = false
     // Matches #224 / registered defaults: tucked until Option-click reveals it.
     private var alwaysHiddenSeparatorHidden = true
+    /// Last plausible always-hidden separator frame. While the control is tucked
+    /// (#224) its status item has no frame; without a cached boundary every icon
+    /// left of the arrow reads as `.hidden` and used to corrupt pinned sections.
+    private var lastAlwaysHiddenSeparatorFrame: CGRect?
 
     // The one app the palette lets show, with the apps the held restriction
     // allowed before that.
@@ -162,9 +166,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private let agentLaunches: NotificationCenter?
     private var workspaceObservers: [(NotificationCenter, NSObjectProtocol)] = []
 
-    // Pinned sections (beta): with it on, the table decides each app's section
-    // and a read only edits it (PinnedSectionResolver). Off, sections come from
-    // positions as in v1.11.2.
+    // Pinned sections (beta): with it on, the table decides each app's section.
+    // A layout read discovers new apps and updates `observed`; ⌘-drag / Settings
+    // edit the table. Off, sections come from positions as in v1.11.2.
     private let pinnedSections: MenuBarSectionMemory
     private let systemSections: MenuBarSystemSectionMemory
     private let ignoredDrags: () -> Set<String>
@@ -371,6 +375,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         let changed = alwaysHiddenEnabled != enabled || alwaysHiddenSeparatorHidden != separatorHidden
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
+        if !enabled { lastAlwaysHiddenSeparatorFrame = nil }
         switch state {
         case .collapsed:
             // A separator created while collapsed arrives visible.
@@ -579,12 +584,19 @@ final class NativeVisibilityEngine: MenuBarEngine {
         guard let arrow = items?.toggleItem,
               var boundary = itemFrame(arrow) else { return body(nil) }
         var alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
+        if let frame = alwaysHiddenFrame, frame.width > 1, frame.height > 1 {
+            lastAlwaysHiddenSeparatorFrame = frame
+        } else if alwaysHiddenEnabled {
+            // Tucked or zero-length: keep zoning with the last real boundary.
+            alwaysHiddenFrame = lastAlwaysHiddenSeparatorFrame
+        }
         #if DEBUG
         if let x = Self.debugBoundaryX {
             boundary.origin.x = x - boundary.width / 2
         }
         if alwaysHiddenEnabled, let x = Self.debugAlwaysHiddenX {
             alwaysHiddenFrame = CGRect(x: x, y: boundary.minY, width: 1, height: boundary.height)
+            lastAlwaysHiddenSeparatorFrame = alwaysHiddenFrame
         }
         #endif
         let isLTR = self.isLTR()

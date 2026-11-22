@@ -343,12 +343,14 @@ enum PinnedSectionResolver {
     // Where an app that starts with no pinned section goes.
     static let newAppSection: MenuBarSection = .visible
 
-    // Turns one read of the bar into the sections to apply, and edits the table
-    // from it. A position is the user's choice only when it changed since the
-    // app was last read and the app did not start meanwhile: macOS puts a new
-    // or relaunched icon far left, wherever the user had it. `observed` is the
-    // section each app was last read in; it follows every read. An app in
-    // `ignoringDrags` never takes a moved position.
+    // Turns one read of the bar into the sections to apply. First sighting of an
+    // app fills the table (or `newAppSection` after a launch). Later position
+    // changes do **not** rewrite pins: macOS reflow when always-hidden icons
+    // show or hide looked like a ⌘-drag and shoved apps into the wrong section.
+    // Real ⌘-drags go through `PinnedDragMonitor` / `PinnedSectionEdits`.
+    // `observed` still follows every read so relaunches can be told apart from
+    // moves. `ignoringDrags` is kept for call-site compatibility; locks are
+    // enforced by the drag monitor.
     static func resolve(read: [String: MenuBarSection],
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
@@ -357,12 +359,12 @@ enum PinnedSectionResolver {
         var resolved: [String: MenuBarSection] = [:]
         for (bundle, position) in read {
             let launched = launchedSinceRead.contains(bundle)
-            let moved = observed[bundle].map { $0 != position } ?? false
             switch table[bundle] {
             case nil:
+                // First sighting (or after Remove): take the read, unless this
+                // launch just started — then prefer the default new-app section.
+                // `ignoringDrags` is enforced by PinnedDragMonitor on ⌘-drag.
                 table[bundle] = launched ? newAppSection : position
-            case .some(_) where moved && !launched && !ignoringDrags.contains(bundle):
-                table[bundle] = position
             case .some:
                 break
             }

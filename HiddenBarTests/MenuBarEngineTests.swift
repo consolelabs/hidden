@@ -2274,8 +2274,9 @@ final class PinnedSectionsTests: XCTestCase {
     }
 
     // Given an app that recreates its status item without relaunching (BitBar, SwiftBar)
-    // When "Ignore drags" is on for it and its icon lands on the hidden side
-    // Then it stays in its pinned section; an app without the flag still follows the move
+    // When its icon lands on another side of the arrow without a ⌘-drag
+    // Then every pinned section holds — reflow is not a drag (Ignore drags is
+    // enforced by PinnedDragMonitor when the user does ⌘-drag).
     func testAnAppIgnoringDragsKeepsItsSectionWhenItsIconMoves() {
         table.sections = ["com.visible": .visible, "com.hidden": .hidden]
         dragLocked = ["com.visible"]
@@ -2284,9 +2285,9 @@ final class PinnedSectionsTests: XCTestCase {
         engine.expand()
         move("com.visible", to: 1120)
         move("com.hidden", to: 1450)
-        XCTAssertEqual(collapse(engine), [own, "com.hidden", "com.visible"])
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
         XCTAssertEqual(table.sections["com.visible"], .visible, "the flagged app keeps its pinned section")
-        XCTAssertEqual(table.sections["com.hidden"], .visible, "an app without the flag follows the drag")
+        XCTAssertEqual(table.sections["com.hidden"], .hidden, "reflow alone does not rewrite an unflagged pin either")
     }
 
     func testTheDragLocksPersistAsABundleList() throws {
@@ -2313,18 +2314,21 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertEqual(observed.sections["com.visible"], .hidden)
     }
 
-    func testADragOfAnAppThatDidNotRelaunchEditsTheTable() {
+    // Reflow (AH icons appearing, macOS shuffling) must not rewrite pins — only
+    // ⌘-drag via PinnedDragMonitor / Settings edits do. A position change on the
+    // next unrestricted read used to look like a drag and shove apps left.
+    func testAPositionChangeWithoutADragDoesNotEditTheTable() {
         let engine = makeEngine()
         collapse(engine)
         engine.expand()
         move("com.hidden", to: 1450)
-        XCTAssertEqual(collapse(engine), [own, "com.hidden", "com.visible"])
-        XCTAssertEqual(table.sections["com.hidden"], .visible)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "pin stays hidden; allow-list unchanged")
+        XCTAssertEqual(table.sections["com.hidden"], .hidden)
 
         engine.expand()
         move("com.visible", to: 1120)
-        XCTAssertEqual(collapse(engine), [own, "com.hidden"])
-        XCTAssertEqual(table.sections["com.visible"], .hidden)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "pin stays visible despite a leftward reflow")
+        XCTAssertEqual(table.sections["com.visible"], .visible)
     }
 
     // Given an app Hidden Bar has never seen
@@ -2450,9 +2454,10 @@ final class PinnedSectionsTests: XCTestCase {
     }
 
     // Option-click shows the section until the next collapse; that collapse
-    // hides it again from a fresh read, so ⌘-drags made meanwhile count.
+    // tucks it again and re-reads. A position change while revealed must not
+    // rewrite pins (⌘-drag goes through PinnedDragMonitor).
     func testOptionClickRevealsTheSectionUntilTheNextCollapse() {
-        table.sections = ["com.hidden": .alwaysHidden]
+        table.sections = ["com.hidden": .alwaysHidden, "com.always": .alwaysHidden, "com.visible": .visible]
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         collapse(engine)
@@ -2467,8 +2472,8 @@ final class PinnedSectionsTests: XCTestCase {
         let reads = inventory.snapshots
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         XCTAssertGreaterThan(inventory.snapshots, reads, "read from the unrestricted bar")
-        XCTAssertEqual(table.sections["com.always"], .visible)
-        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.always", "com.visible"])
+        XCTAssertEqual(table.sections["com.always"], .alwaysHidden, "reflow while revealed does not rewrite the pin")
+        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.visible"])
     }
 
     func testAPreferencesEditToAlwaysHiddenHidesItOnTheExpandedBarAtOnce() {
@@ -2537,7 +2542,9 @@ final class PinnedSectionsTests: XCTestCase {
         let resolved = PinnedSectionResolver.resolve(
             read: ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden],
             launchedSinceRead: ["relaunched", "new"], observed: &observed, table: &table)
-        XCTAssertEqual(resolved, ["moved": .visible, "still": .visible, "relaunched": .visible, "new": .visible, "running": .alwaysHidden])
+        // Existing pins hold; relaunch keeps its pin; new apps take newAppSection /
+        // first read. A moved position alone does not rewrite the table.
+        XCTAssertEqual(resolved, ["moved": .hidden, "still": .visible, "relaunched": .visible, "new": .visible, "running": .alwaysHidden])
         XCTAssertEqual(table, resolved)
         XCTAssertEqual(observed, ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden])
     }
@@ -2548,8 +2555,8 @@ final class PinnedSectionsTests: XCTestCase {
         let resolved = PinnedSectionResolver.resolve(
             read: ["locked": .hidden, "free": .hidden, "lockedNew": .hidden],
             launchedSinceRead: [], ignoringDrags: ["locked", "lockedNew"], observed: &observed, table: &table)
-        XCTAssertEqual(resolved, ["locked": .visible, "free": .hidden, "lockedNew": .hidden],
-                       "a flagged app with no entry still gets its first read as its section")
+        XCTAssertEqual(resolved, ["locked": .visible, "free": .visible, "lockedNew": .hidden],
+                       "existing pins hold through reflow; a new app still takes its first read")
         XCTAssertEqual(observed["locked"], .hidden, "the observed position still follows every read")
     }
 
