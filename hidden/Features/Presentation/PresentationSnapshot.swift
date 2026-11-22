@@ -110,7 +110,7 @@ enum PresentationSnapshot {
         var x: CGFloat = 16
         for (index, title) in ["", "Keynote", "File", "Edit", "Play"].enumerated() {
             let label = NSTextField(labelWithString: title)
-            label.font = index == 1 ? .boldSystemFont(ofSize: 13) : .systemFont(ofSize: 13)
+            label.font = index == 1 ? AppFont.bold(ofSize: 13) : AppFont.font(ofSize: 13)
             label.textColor = .labelColor
             label.sizeToFit()
             label.frame.origin = NSPoint(x: x, y: (28 - label.frame.height) / 2)
@@ -119,7 +119,7 @@ enum PresentationSnapshot {
         }
         var right = scene.bounds.width - 16
         let clock = NSTextField(labelWithString: "Mon 16 Nov 9:41")
-        clock.font = .systemFont(ofSize: 13)
+        clock.font = AppFont.font(ofSize: 13)
         clock.sizeToFit()
         right -= clock.frame.width
         clock.frame.origin = NSPoint(x: right, y: (28 - clock.frame.height) / 2)
@@ -182,7 +182,7 @@ private final class ScenePlate: TopLeftPaneContent {
         let card = NSRect(x: 40, y: 60, width: 300, height: min(bounds.height - 90, 230))
         NSColor(red: 0.14, green: 0.27, blue: 0.45, alpha: 1).setFill()
         NSBezierPath(roundedRect: card, xRadius: 8, yRadius: 8).fill()
-        let title = NSAttributedString(string: "Q4 roadmap", attributes: [.font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: NSColor.white])
+        let title = NSAttributedString(string: "Q4 roadmap", attributes: [.font: AppFont.bold(ofSize: 22), .foregroundColor: NSColor.white])
         title.draw(at: NSPoint(x: card.midX - title.size().width / 2, y: card.midY - 14))
     }
 }

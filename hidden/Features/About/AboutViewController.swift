@@ -60,12 +60,12 @@ final class AboutViewController: SettingsPaneController {
         icon.widthAnchor.constraint(equalToConstant: 72).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 72).isActive = true
         let name = NSTextField(labelWithString: "Hidden Bar")
-        name.font = .systemFont(ofSize: 20, weight: .bold)
+        name.font = AppFont.font(ofSize: 20, weight: .bold)
         let tagline = NSTextField(labelWithString: "Keeps your menu bar tidy.".localized)
         tagline.textColor = .secondaryLabelColor
         let version = NSTextField(labelWithString: Self.versionLine(version: Bundle.main.releaseVersionNumber,
                                                                   build: Bundle.main.buildVersionNumber, kind: context.build))
-        version.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        version.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
         version.textColor = .secondaryLabelColor
         version.isSelectable = true
         let texts = NSStackView(views: [name, tagline, version])

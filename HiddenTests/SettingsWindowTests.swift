@@ -724,19 +724,14 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(footnote.contains("Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar)."), footnote)
     }
 
-    // Given the direct build on macOS 27, then the separator engine
+    // Given the direct build
     // When General draws the preview
-    // Then the arrow is the edge on 27 and the "|" separator otherwise
+    // Then the arrow is the edge (native engine only)
     func test_preview_matchesTheEngine() throws {
-        var context = fullContext()
+        let context = fullContext()
         let native = try XCTUnwrap(PreferencesWindowController(context: context).pane(.general) as? PreferencesViewController)
         _ = native.view
         XCTAssertEqual(native.preview.boundary, .arrow)
-
-        context.osMajorVersion = 26
-        let legacy = try XCTUnwrap(PreferencesWindowController(context: context).pane(.general) as? PreferencesViewController)
-        _ = legacy.view
-        XCTAssertEqual(legacy.preview.boundary, .separator)
     }
 }
 

@@ -99,7 +99,7 @@ final class ArrowStyleTile: NSButton {
         }
 
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: isSelected ? .medium : .regular),
+            .font: AppFont.font(ofSize: NSFont.systemFontSize, weight: isSelected ? .medium : .regular),
             .foregroundColor: NSColor.labelColor,
         ]
         let text = style.localizedName as NSString

@@ -109,12 +109,12 @@ final class NoHideNoticeView: NSView {
             widthAnchor.constraint(equalToConstant: Self.width),
         ])
         let heading = NSTextField(wrappingLabelWithString: model.title)
-        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        heading.font = AppFont.font(ofSize: 13, weight: .semibold)
         heading.isSelectable = false
         heading.preferredMaxLayoutWidth = Self.width - 2 * Self.inset
         stack.addArrangedSubview(heading)
         let text = NSTextField(wrappingLabelWithString: model.text)
-        text.font = .systemFont(ofSize: 12)
+        text.font = AppFont.font(ofSize: 12)
         text.textColor = .secondaryLabelColor
         text.isSelectable = false
         text.preferredMaxLayoutWidth = Self.width - 2 * Self.inset

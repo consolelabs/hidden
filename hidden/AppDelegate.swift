@@ -13,7 +13,10 @@ import ServiceManagement
 @NSApplicationMain
 
 class AppDelegate: NSObject, NSApplicationDelegate{
-    
+
+    /// Must run before `statusBarController` so menus/labels pick up the app typeface.
+    private let fontsReady: Void = AppFont.install()
+
     var statusBarController = StatusBarController()
 
     /// Every global shortcut; a feature adds its own with `register(key:handler:)`.
@@ -37,6 +40,9 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         #endif
         setupAutoStartApp()
         registerDefaultValues()
+        // Agent app: status-item clicks must not steal the frontmost menu bar.
+        Preferences.useFullStatusBarOnExpandEnabled = false
+        NSApp.setActivationPolicy(.accessory)
         setupHotKey()
         openPreferencesIfNeeded()
         detectLTRLang()
@@ -129,13 +135,15 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         UserDefaults.Key.isShowPreference: true,
         UserDefaults.Key.isAutoHide: true,
         UserDefaults.Key.numberOfSecondForAutoHide: 10.0,
-        UserDefaults.Key.areSeparatorsHidden: false,
+        // Tucked by default so a plain expand never reveals always-hidden icons (#224).
+        UserDefaults.Key.areSeparatorsHidden: true,
         UserDefaults.Key.alwaysHiddenSectionEnabled: false,
         UserDefaults.Key.notchOverflowEnabled: true,
         UserDefaults.Key.stealthExpandIconEnabled: false,
         UserDefaults.Key.arrowStyle: ArrowStyle.default.rawValue,
         UserDefaults.Key.showWholeBarWhenCaptureStarts: true,
-        UserDefaults.Key.pinnedSectionsEnabled: true
+        UserDefaults.Key.pinnedSectionsEnabled: true,
+        UserDefaults.Key.useFullStatusBarOnExpandEnabled: false
     ]
 
     func registerDefaultValues() {

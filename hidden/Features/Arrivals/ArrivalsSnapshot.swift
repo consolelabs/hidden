@@ -147,8 +147,8 @@ private final class ArrivalsSceneView: NSView {
         (isDark ? NSColor.black.withAlphaComponent(0.30) : NSColor.white.withAlphaComponent(0.45)).setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: Self.barHeight).fill()
         let ink: NSColor = isDark ? NSColor(white: 0.96, alpha: 1) : NSColor(white: 0.11, alpha: 1)
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: ink]
-        let bold: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 13, weight: .bold), .foregroundColor: ink]
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFont.font(ofSize: 13), .foregroundColor: ink]
+        let bold: [NSAttributedString.Key: Any] = [.font: AppFont.font(ofSize: 13, weight: .bold), .foregroundColor: ink]
         ("Finder" as NSString).draw(at: NSPoint(x: 14, y: 4), withAttributes: bold)
         ("File" as NSString).draw(at: NSPoint(x: 68, y: 4), withAttributes: attributes)
         ("Edit" as NSString).draw(at: NSPoint(x: 100, y: 4), withAttributes: attributes)

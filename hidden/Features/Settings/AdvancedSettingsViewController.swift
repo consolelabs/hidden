@@ -31,13 +31,9 @@ final class AdvancedSettingsViewController: SettingsPaneController {
         let showWindow = boundSwitch(UserDefaults.Key.isShowPreference, read: { Preferences.isShowPreference },
                                      write: { Preferences.isShowPreference = $0 })
 
-        let fullBar = boundSwitch(UserDefaults.Key.useFullStatusBarOnExpandEnabled,
-                                  read: { Preferences.useFullStatusBarOnExpandEnabled },
-                                  write: { Preferences.useFullStatusBarOnExpandEnabled = $0 })
+        // No "full menu bar on expand": the app stays LSUIElement / `.accessory`
+        // so clicking the arrow never replaces the frontmost app's menus.
         var rows = [SettingsForm.row("Show this window when Hidden Bar opens".localized, control: showWindow),
-                    SettingsForm.row("Make room for icons while they are shown".localized,
-                                          caption: "Hides the menus of the app you are using while hidden icons are shown, so more icons fit.".localized,
-                                          control: fullBar),
                     rightClickRow()]
         // The notch row only where a notch exists and macOS can put icons behind it.
         if context.showsNotchOverflow {

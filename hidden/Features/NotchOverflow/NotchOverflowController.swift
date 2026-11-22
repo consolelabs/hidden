@@ -179,7 +179,7 @@ class NotchOverflowController: NSObject {
     item.attributedTitle = NSAttributedString(
       string: title,
       attributes: [
-        .font: NSFont.systemFont(ofSize: fontSize, weight: .bold),
+        .font: AppFont.font(ofSize: fontSize, weight: .bold),
         .foregroundColor: NSColor.labelColor
       ])
     return item
@@ -196,7 +196,7 @@ class NotchOverflowController: NSObject {
       item.attributedTitle = NSAttributedString(
         string: "\u{26A0}\u{FE0F} \(displayTitle)",
         attributes: [
-          .font: NSFont.boldSystemFont(ofSize: 13),
+          .font: AppFont.bold(ofSize: 13),
           .foregroundColor: NSColor.labelColor
         ])
     } else {

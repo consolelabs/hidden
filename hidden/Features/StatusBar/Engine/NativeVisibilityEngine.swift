@@ -79,12 +79,11 @@ struct NativeHold: Equatable {
 }
 
 final class NativeVisibilityEngine: MenuBarEngine {
-    // System item identifiers to keep visible. Unknown identifiers are ignored,
-    // so the range covers items a given Mac does not have (0-63 checked on 27.0).
-    static let systemItemsToKeep = Array(0..<64)
-    // Presentation mode keeps the clock and battery. Which of these ids are those
-    // two has not been measured on a live bar, so the strict list keeps the same
-    // ids; the apps, which are what a presentation must not show, are all hidden.
+    // Known MenuBarSystemModule tokens only (FancyTool-style). Do not dump
+    // `0..<64`: a wide list plus an omitted Control Center token blanks the bar.
+    static let systemItemsToKeep = MenuBarSystemModule.allCases.map(\.token)
+    // Presentation mode keeps the same ids; the apps, which are what a
+    // presentation must not show, are all hidden.
     static let presentationSystemItems = systemItemsToKeep
 
     private weak var items: MenuBarItemProvider?
@@ -99,7 +98,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private let isLTR: () -> Bool
     private let runsFromApplicationsFolder: () -> Bool
 
-    private let expandedLength: CGFloat = 20
+    private let expandedLength: CGFloat = 16
 
     // .calibrating stands for "an activation is in flight".
     private(set) var state: MenuBarEngineState = .expanded
@@ -111,6 +110,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // The last read that listed every item, to fill in a read from an
     // overflowing menu bar. Kept across display changes: sections are per app.
     private var lastCompleteLayout: MenuBarLayout?
+    // Set after one plausible arrow read this process. Pin-only collapse before
+    // that would use empty or ghost-corrupted pins and blank the bar at launch.
+    private var didAcceptPlausibleLayout = false
 
     private var assertion: NativeVisibilityAssertion?
     // What the held assertion allows besides Hidden Bar, and the generation it was
@@ -120,9 +122,15 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // The hold requested last and not landed yet, so a newer wish is compared
     // with it and not only with what is held.
     private var inFlightHold: NativeHold?
+    // FancyTool-style: one activation in flight; later wishes wait and replace
+    // each other so the last target always lands (generation cancel alone would
+    // drop it).
+    private var queuedHold: NativeHold?
+    private var queuedKeepingHeldOnFailure = false
+    private var queuedCompletion: ((Bool) -> Void)?
     private var assertionGeneration = 0
-    // Bumped whenever a pending activation must no longer win (an expand, a newer
-    // activation); a late success is then invalidated straight away.
+    // Bumped whenever a pending activation must no longer win (an expand / release);
+    // a late success is then invalidated straight away.
     private var generation = 0
     private var lastUnavailableReason: String?
     // The capture state last seen, so only a start expands the bar. Capture
@@ -295,6 +303,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 if self.holdsPresentationList {
                     return self.holdPresentationListUnread(completion)
                 }
+                // Pin-only only after a plausible read this session — otherwise
+                // launch would hold empty/corrupt pins and hide every icon.
+                if self.pinsSections(), self.didAcceptPlausibleLayout,
+                   let wanted = self.hold(whenBar: .collapsed, layout: nil) {
+                    return self.activateCollapsedHold(wanted, layout: nil, completion: completion)
+                }
                 self.logUnavailableOnce("NativeVisibility: hiding unavailable: the arrow's position cannot be read yet")
                 self.state = .expanded
                 return completion(.unavailable)
@@ -309,30 +323,39 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 self.state = .expanded
                 return completion(.unavailable)
             }
-            self.activate(wanted) { [weak self] succeeded in
+            self.activateCollapsedHold(wanted, layout: layout, completion: completion)
+        }
+    }
+
+    private func activateCollapsedHold(_ wanted: NativeHold, layout: MenuBarLayout?,
+                                       completion: @escaping (CollapseResult) -> Void) {
+        activate(wanted) { [weak self] succeeded in
+            guard let self = self else { return }
+            guard succeeded else {
+                self.state = .expanded
+                completion(.unavailable)
+                self.drainQueuedActivation()
+                return
+            }
+            let unproven = layout?.unprovenVisibleSystemItems ?? []
+            self.checkStillShown(self.holdsPresentationList ? [] : unproven) { [weak self] shown, hiddenByMacOS in
                 guard let self = self else { return }
-                guard succeeded else {
-                    self.state = .expanded
-                    return completion(.unavailable)
+                self.state = shown ? .collapsed : .expanded
+                if shown {
+                    self.setSeparatorsVisible(false)
                 }
-                self.checkStillShown(self.holdsPresentationList ? [] : layout.unprovenVisibleSystemItems) { [weak self] shown, hiddenByMacOS in
-                    guard let self = self else { return }
-                    self.state = shown ? .collapsed : .expanded
-                    if shown {
-                        self.setSeparatorsVisible(false)
-                    }
-                    // The strict presentation list hides every app whatever the sections say.
-                    let hidesNothing = !self.holdsPresentationList && layout.hasNothingToHide
-                    if shown {
-                        completion(hidesNothing ? .collapsedNothingHidden : .collapsed)
-                    } else if hiddenByMacOS.isEmpty {
-                        completion(.unavailable)
-                    } else {
-                        completion(.refused(.unkeepableIcons(names: hiddenByMacOS.map(Self.displayName(ofSystemItem:)))))
-                    }
-                    if shown {
-                        self.settleHold()
-                    }
+                // The strict presentation list hides every app whatever the sections say.
+                let hidesNothing = !self.holdsPresentationList && (layout?.hasNothingToHide ?? false)
+                if shown {
+                    completion(hidesNothing ? .collapsedNothingHidden : .collapsed)
+                } else if hiddenByMacOS.isEmpty {
+                    completion(.unavailable)
+                } else {
+                    completion(.refused(.unkeepableIcons(names: hiddenByMacOS.map(Self.displayName(ofSystemItem:)))))
+                }
+                self.drainQueuedActivation()
+                if shown {
+                    self.settleHold()
                 }
             }
         }
@@ -344,6 +367,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
+        let changed = alwaysHiddenEnabled != enabled || alwaysHiddenSeparatorHidden != separatorHidden
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
         switch state {
@@ -351,6 +375,14 @@ final class NativeVisibilityEngine: MenuBarEngine {
             // A separator created while collapsed arrives visible.
             setSeparatorsVisible(false)
         case .expanded:
+            // Unchanged prefs (launch tuck already applied) must not re-expand
+            // and read a left-edge arrow ghost before collapseAtLaunch runs.
+            guard changed else { return }
+            // Option-click only flips the AH control; Force Hide often keeps the
+            // same allow-list, so apply separator visibility before re-holding.
+            if assertion != nil {
+                applyExpandedSeparatorVisibility(holdSucceeded: true)
+            }
             applyExpandedPresentation()
         case .calibrating, .unavailable:
             setSeparatorsVisible(true)
@@ -373,16 +405,61 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     private func systemAllowList(for bar: MenuBarEngineState) -> [Int] {
-        let barState: SystemItemAllowList.BarState
+        SystemItemAllowList.allowed(overrides: systemSections.allowListOverrides, bar: sectionBarState(for: bar))
+    }
+
+    private func sectionBarState(for bar: MenuBarEngineState) -> MenuBarSectionBarState {
         switch bar {
-        case .collapsed:
-            barState = .collapsed
+        case .collapsed, .calibrating, .unavailable:
+            return .collapsed
         case .expanded:
-            barState = .expanded(showAlwaysHidden: !hidesAlwaysHiddenSection)
-        case .calibrating, .unavailable:
-            barState = .collapsed
+            return .expanded(showAlwaysHidden: !hidesAlwaysHiddenSection)
         }
-        return SystemItemAllowList.allowed(overrides: systemSections.allowListOverrides, bar: barState)
+    }
+
+    /// Candidate apps for the allow-list: pinned + remembered + catalog + layout +
+    /// launched-since-read. Force-hide must not depend on a fresh arrow read
+    /// (FancyTool `bundleUniverse`).
+    ///
+    /// Do **not** dump every `NSWorkspace` process into the allow-list: ~100
+    /// unrelated ids (Dock, Finder, WebKit, …) makes MenuBarClientCore blank the
+    /// bar (probed kids 1–2). Only running apps already in that candidate set.
+    private func bundleUniverse(layout: MenuBarLayout?) -> Set<String> {
+        var universe = Set(pinnedSections.sections.keys)
+            .union(sectionMemory.sections.keys)
+            .union(launchedSinceRead)
+        if let layout {
+            universe.formUnion(layout.sections.keys)
+        }
+        // String key: HiddenBarTests compiles this file without UserDefaults.Key.
+        if let seen = AppDefaults.store.dictionary(forKey: "menuBarCatalogFirstSeen") {
+            universe.formUnion(seen.keys)
+        }
+        universe.formUnion(runningBundleIdentifiers().intersection(universe))
+        if let own = ownBundleIdentifier {
+            universe.remove(own)
+        }
+        universe.subtract(MenuBarLayoutResolver.systemItemOwners)
+        return universe
+    }
+
+    /// Section per bundle in the universe. Pinned wins when beta is on; else layout,
+    /// then last remembered; unknown defaults to visible so expand+force-hide never
+    /// activates with an empty app list.
+    private func sectionMap(layout: MenuBarLayout?) -> [String: MenuBarSection] {
+        var map: [String: MenuBarSection] = [:]
+        for bundle in bundleUniverse(layout: layout) {
+            if pinsSections(), let pinned = pinnedSections.sections[bundle] {
+                map[bundle] = pinned
+            } else if let fromLayout = layout?.sections[bundle] {
+                map[bundle] = fromLayout
+            } else if let remembered = sectionMemory.sections[bundle] {
+                map[bundle] = remembered
+            } else {
+                map[bundle] = .visible
+            }
+        }
+        return map
     }
 
     // Pinned sections hide the always-hidden section again at every collapse,
@@ -413,38 +490,58 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
     }
 
-    // Expanded shows the hidden section; the always-hidden section stays hidden
-    // while "hide separators" is on, otherwise everything is revealed by dropping
-    // the restriction altogether. Its separator goes and comes back with it, only
-    // once the icons are hidden, so it never disappears on its own.
+    // Expanded shows the hidden section. Always-hidden icons stay out unless
+    // Option-click cleared `alwaysHiddenSeparatorHidden` (#224). Force-hide and
+    // presentation always keep a hold — never `revealAll` while those apply.
     //
     // While presenting, the expanded bar keeps a restriction too: the hidden
     // section shows except the sensitive apps. A missing layout never falls back
     // to revealing then; the strict list needs none.
     private func applyExpandedPresentation() {
         let presenting = holdsPresentationList
-        guard hidesAlwaysHiddenSection || presenting || hasForcedHidden,
-              visibility.isAvailable, runsFromApplicationsFolder() else {
+        let mustHold = hidesAlwaysHiddenSection || presenting || hasForcedHidden || hasAlwaysHiddenContent
+        guard mustHold, visibility.isAvailable, runsFromApplicationsFolder() else {
             return revealAll()
         }
         guard inventory.isAuthorized else {
             guard presenting, let wanted = hold(whenBar: .expanded, layout: nil) else { return revealAll() }
             return activate(wanted) { [weak self] succeeded in
-                self?.setSeparatorsVisible(!succeeded)
+                self?.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
             }
         }
         withLayout { [weak self] layout in
             guard let self = self else { return }
+            // Before the first plausible arrow read, a nil layout + Force Hide
+            // would hold pins only and blank the bar at launch.
+            if layout == nil, !self.didAcceptPlausibleLayout {
+                return
+            }
             guard let wanted = self.hold(whenBar: .expanded, layout: layout) else {
                 return self.revealAll()
             }
             self.activate(wanted) { [weak self] succeeded in
-                self?.setSeparatorsVisible(!succeeded)
+                guard let self else { return }
+                self.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
                 if succeeded {
-                    self?.settleHold()
+                    self.settleHold()
                 }
             }
         }
+    }
+
+    /// Pins / separator feature / system table still name an always-hidden zone.
+    private var hasAlwaysHiddenContent: Bool {
+        alwaysHiddenEnabled
+            || (pinsSections() && pinnedSections.sections.values.contains(.alwaysHidden))
+            || systemSections.sections.values.contains(.alwaysHidden)
+    }
+
+    /// After an expanded hold: keep the always-hidden control visible when
+    /// Option-click asked to show separators (`!hidesAlwaysHiddenSection`).
+    /// Force-hide must not glue that control shut — only a failed hold reveals
+    /// everything including the separator.
+    private func applyExpandedSeparatorVisibility(holdSucceeded: Bool) {
+        setSeparatorsVisible(holdSucceeded ? !hidesAlwaysHiddenSection : true)
     }
 
     private func revealAll() {
@@ -459,7 +556,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
             systemItems: SystemItemAllowList.allowed(
                 overrides: systemSections.allowListOverrides,
                 bar: .expanded(showAlwaysHidden: true)),
-            bundles: layout?.bundles(in: [.visible, .hidden, .alwaysHidden]) ?? [])
+            bundles: MenuBarSectionGroups.allowedBundles(
+                sections: sectionMap(layout: layout),
+                bar: .expanded(showAlwaysHidden: true)))
         activate(hold, keepingHeldOnFailure: true) { [weak self] succeeded in
             self?.setSeparatorsVisible(succeeded)
         }
@@ -492,8 +591,17 @@ final class NativeVisibilityEngine: MenuBarEngine {
             // attached meanwhile is then known. An arrow on no display has no
             // edge to measure the sections from.
             let displays = self.displays()
-            guard displays.isEmpty || MenuBarDisplay.containing(appKitFrame: boundary, in: displays) != nil else {
+            guard !displays.isEmpty else {
+                NSLog("NativeVisibility: no displays yet; skipping layout read at x=\(boundary.midX)")
+                return body(nil)
+            }
+            guard MenuBarDisplay.containing(appKitFrame: boundary, in: displays) != nil else {
                 NSLog("NativeVisibility: the arrow at \(NSStringFromRect(boundary)) is on no display \(displays.map { NSStringFromRect($0.appKitFrame) })")
+                return body(nil)
+            }
+            // Left-edge autosave ghosts must not rewrite pins or drive a hold.
+            guard Self.isPlausibleArrowFrame(boundary, displays: displays, isLTR: isLTR) else {
+                NSLog("NativeVisibility: ignoring unsettled arrow at x=\(boundary.midX) (screens \(displays.map { "mid=\($0.appKitFrame.midX)" }))")
                 return body(nil)
             }
             var layout = MenuBarLayoutResolver.resolve(inventory: inventory,
@@ -547,6 +655,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 Self.knownUnkeepableApps = Array(Set(Self.knownUnkeepableApps).union(unkeepableApps)).sorted()
                 NotificationCenter.default.post(name: .unkeepableSystemItemsChanged, object: nil)
             }
+            self.didAcceptPlausibleLayout = true
             self.layout = layout
             body(layout)
         }
@@ -558,15 +667,62 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // leaves the old restriction in place when macOS refuses the new one, since
     // that one still hides what the user asked to hide. Not while presenting: the
     // old list may show an app the presentation must hide, so that fails open.
+    //
+    // Overlapping wishes queue like FancyTool: one in-flight activation, later
+    // targets replace each other and run when the current one lands — generation
+    // cancel alone would drop a force-hide update that arrived mid-collapse.
     private func activate(_ hold: NativeHold, keepingHeldOnFailure: Bool = false,
                           completion: @escaping (Bool) -> Void) {
+        if inFlightHold != nil {
+            let earlier = queuedCompletion
+            queuedHold = hold
+            queuedKeepingHeldOnFailure = keepingHeldOnFailure
+            queuedCompletion = { ok in
+                earlier?(ok)
+                completion(ok)
+            }
+            return
+        }
+        beginActivation(hold, keepingHeldOnFailure: keepingHeldOnFailure, completion: completion)
+    }
+
+    private func beginActivation(_ hold: NativeHold, keepingHeldOnFailure: Bool,
+                                 completion: @escaping (Bool) -> Void) {
+        // A stuck empty allow-list (legacy force-hide bug) intersects any new
+        // assertion down to nothing while both are held — drop it first.
+        if assertion != nil, assertionBundles.isEmpty, !hold.bundles.isEmpty {
+            assertion?.invalidate()
+            assertion = nil
+            assertionBundles = []
+            assertionSystemItems = Self.systemItemsToKeep
+        }
+
+        // Never install an empty app list outside presentation mode: after relaunch
+        // that leaves only Hidden Bar (and maybe a couple of system tokens), which
+        // looks like "every icon disappeared".
+        if hold.bundles.isEmpty, !holdsPresentationList {
+            AppLog.publicLine("NativeVisibility: refusing empty app allow-list; leaving the bar unrestricted")
+            NSLog("NativeVisibility: refusing empty app allow-list (system \(hold.systemItems.count) tokens)")
+            assertion?.invalidate()
+            assertion = nil
+            assertionBundles = []
+            assertionSystemItems = Self.systemItemsToKeep
+            inFlightHold = nil
+            watchClock()
+            completion(false)
+            drainQueuedActivation()
+            return
+        }
+
         generation += 1
         let generation = self.generation
         inFlightHold = hold
         let allowed = (ownBundleIdentifier.map { [$0] } ?? []) + hold.bundles
+        NSLog("NativeVisibility: activating \(hold.bundles.count) apps, \(hold.systemItems.count) system tokens")
         visibility.activate(allowedSystemItems: hold.systemItems,
                             allowedBundleIdentifiers: allowed) { [weak self] result in
-            guard let self = self, generation == self.generation else {
+            guard let self = self else { return }
+            guard generation == self.generation else {
                 if case .success(let stale) = result { stale.invalidate() }
                 return
             }
@@ -578,30 +734,43 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 self.assertionBundles = hold.bundles
                 self.assertionSystemItems = hold.systemItems
                 self.assertionGeneration = generation
-                // Any activation that does not carry it replaces what the palette
-                // allowed; a re-activation that keeps the app (a launch, a
-                // presentation starting) leaves its session open.
                 if let allowed = self.temporaryAllow, !hold.bundles.contains(allowed.bundle) {
                     self.temporaryAllow = nil
                 }
                 old?.invalidate()
                 self.watchClock()
+                // Collapse still runs checkStillShown after this returns. Draining
+                // the queue here would bump `generation` and abort that check,
+                // leaving state stuck on .calibrating with a sparse allow-list.
+                let deferDrain = self.state == .calibrating
                 completion(true)
+                if !deferDrain { self.drainQueuedActivation() }
             case .failure(let error):
                 AppLog.publicLine("NativeVisibility: macOS refused the new hide list")
                 NSLog("NativeVisibility: activation failed: \(error.localizedDescription)")
                 if keepingHeldOnFailure, self.assertion != nil, !self.presentation.isOn {
-                    // The old restriction is still the newest one, so the guards
-                    // that wait for "nothing newer in flight" keep passing.
                     self.assertionGeneration = generation
-                    return completion(false)
+                    let deferDrain = self.state == .calibrating
+                    completion(false)
+                    if !deferDrain { self.drainQueuedActivation() }
+                    return
                 }
-                // Fail open: never leave icons hidden after an error.
                 self.releaseAssertion()
                 self.presentationHideFailed()
                 completion(false)
+                // releaseAssertion clears the queue; nothing to drain.
             }
         }
+    }
+
+    private func drainQueuedActivation() {
+        guard let hold = queuedHold else { return }
+        let keeping = queuedKeepingHeldOnFailure
+        let completion = queuedCompletion
+        queuedHold = nil
+        queuedKeepingHeldOnFailure = false
+        queuedCompletion = nil
+        beginActivation(hold, keepingHeldOnFailure: keeping, completion: completion ?? { _ in })
     }
 
     // The always-hidden separator is taken out of the bar while its section is
@@ -618,6 +787,40 @@ final class NativeVisibilityEngine: MenuBarEngine {
         return true
     }
 
+    // Launch waits until AppKit has put the arrow on the status-item side of a
+    // menu bar. A left-edge autosave ghost (midX≈16) must not drive a read: it
+    // corrupts pinned sections and leaves force-hidden system icons visible.
+    var isArrangementKnown: Bool {
+        guard let arrow = items?.toggleItem, let frame = itemFrame(arrow) else { return false }
+        return Self.isPlausibleArrowFrame(frame, displays: displays(), isLTR: isLTR())
+    }
+
+    /// Status items sit on the trailing half of the menu bar. Reject the
+    /// near-leading-edge frames macOS briefly reports before placement settles
+    /// (historically midX≈16); those reads rewrite pins into always-hidden and
+    /// a launch collapse then looks like "every icon disappeared".
+    static func isPlausibleArrowFrame(_ frame: CGRect, displays: [MenuBarDisplay], isLTR: Bool) -> Bool {
+        // Unknown geometry: do not treat as placed (empty list used to skip the
+        // check and let a left-edge ghost rewrite pins).
+        guard !displays.isEmpty else { return false }
+        guard let screen = MenuBarDisplay.containing(appKitFrame: frame, in: displays)
+                ?? displays.first(where: { $0.appKitFrame.intersects(frame) }) else {
+            return false
+        }
+        let mid = frame.midX
+        let bar = screen.appKitFrame
+        let edgeSlack: CGFloat = 64
+        // Always reject the primary leading-edge autosave ghost (midX≈16), even
+        // when layout direction is still wrong (Constant defaulted to RTL and
+        // accepted x≈17 as a "placed" arrow — first launch then hid every icon).
+        if mid <= bar.minX + edgeSlack { return false }
+        if isLTR {
+            return mid > bar.midX
+        }
+        if mid >= bar.maxX - edgeSlack { return false }
+        return mid < bar.midX
+    }
+
     var isAlwaysHiddenSeparatorPlaced: Bool {
         return MenuBarOrder.isItem(items?.alwaysHiddenItem, onHiddenSideOf: items?.toggleItem)
     }
@@ -626,8 +829,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
         temporaryAllow = nil
         generation += 1
         inFlightHold = nil
+        queuedHold = nil
+        queuedKeepingHeldOnFailure = false
+        queuedCompletion = nil
         assertion?.invalidate()
         assertion = nil
+        assertionBundles = []
+        assertionSystemItems = Self.systemItemsToKeep
         watchClock()
     }
 
@@ -688,6 +896,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             self.revealAll()
             self.state = .expanded
             completion(.unavailable)
+            self.drainQueuedActivation()
         }
     }
     var clockNow: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
@@ -913,11 +1122,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
             }
         }
         switch state {
-        case .collapsed:
-            reconcileHold()
+        case .collapsed, .calibrating:
+            // Supersede / queue so Force Hide lands even mid-collapse (FancyTool
+            // queues the latest allow-list instead of dropping it).
+            reconcileHold(superseding: true)
         case .expanded:
             applyExpandedPresentation()
-        case .calibrating, .unavailable:
+        case .unavailable:
             break
         }
     }
@@ -935,9 +1146,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // Presentation mode supersedes an activation in flight (a swap is safe to
     // replace: the older list is invalidated when it lands); a launch waits.
     private func reconcileHold(superseding: Bool = false) {
-        guard assertion != nil, state != .calibrating else { return }
+        // Mid-collapse (calibrating) still queues when superseding: activate() will
+        // hold the wish until the in-flight assertion lands.
+        guard assertion != nil || (superseding && inFlightHold != nil) else { return }
+        if state == .calibrating, !superseding { return }
         guard superseding || generation == assertionGeneration else { return }
-        guard let wanted = hold(whenBar: state, layout: layout), wanted != (inFlightHold ?? currentHold) else { return }
+        let bar: MenuBarEngineState = state == .calibrating ? .collapsed : state
+        guard let wanted = hold(whenBar: bar, layout: layout), wanted != (inFlightHold ?? currentHold) else { return }
         NSLog("NativeVisibility: holding \(wanted.bundles.count) apps (was \(assertionBundles.count)); newly allowed \(Set(wanted.bundles).subtracting(assertionBundles).sorted())")
         activate(wanted, keepingHeldOnFailure: true) { [weak self] succeeded in
             guard let self = self else { return }
@@ -994,29 +1209,37 @@ final class NativeVisibilityEngine: MenuBarEngine {
             overrides: systemSections.allowListOverrides.mapValues { $0 == .forcedHidden ? .forcedHidden : .visible },
             bar: .expanded(showAlwaysHidden: true))
         let systemItems = presenting ? presentationSystem : systemAllowList(for: bar)
+        let groups = sectionMap(layout: layout)
         switch bar {
         case .collapsed:
             if presenting {
                 return NativeHold(systemItems: presentationSystem, bundles: [])
             }
-            return layout.map { NativeHold(systemItems: systemItems, bundles: $0.bundles(in: [.visible])) }
+            let bundles = MenuBarSectionGroups.allowedBundles(sections: groups, bar: .collapsed)
+            // With pinned sections the store is enough (FancyTool). Without pins,
+            // need one arrow read so unknown running apps are not all treated visible.
+            if pinsSections() {
+                return NativeHold(systemItems: systemItems, bundles: bundles)
+            }
+            guard layout != nil else { return nil }
+            return NativeHold(systemItems: systemItems, bundles: bundles)
         case .expanded:
-            let sections: Set<MenuBarSection> = hidesAlwaysHiddenSection
-                ? [.visible, .hidden]
-                : [.visible, .hidden, .alwaysHidden]
-            let shown = layout?.bundles(in: sections)
+            let barState = sectionBarState(for: .expanded)
+            var bundles = MenuBarSectionGroups.allowedBundles(sections: groups, bar: barState)
             if presenting {
                 // The sensitive apps stay hidden, also when the user put one in
                 // the visible section.
                 let sensitive = sensitiveApps()
-                guard let shown = shown else { return NativeHold(systemItems: presentationSystem, bundles: []) }
-                return NativeHold(systemItems: presentationSystem, bundles: shown.filter { !sensitive.contains($0) })
+                bundles = bundles.filter { !sensitive.contains($0) }
+                return NativeHold(systemItems: presentationSystem, bundles: bundles)
             }
-            // Fully expanded with only force-hide left still needs a hold.
-            if shown == nil, hasForcedHidden {
-                return NativeHold(systemItems: systemItems, bundles: [])
+            // No layout and nothing to keep restricted → caller may revealAll.
+            if layout == nil, !hasForcedHidden, !hidesAlwaysHiddenSection {
+                return nil
             }
-            return shown.map { NativeHold(systemItems: systemItems, bundles: $0) }
+            // Force-hide (or always-hidden still tucked) keeps a hold; bundles come
+            // from the section universe, never an empty fallback.
+            return NativeHold(systemItems: systemItems, bundles: bundles)
         case .calibrating, .unavailable:
             return nil
         }

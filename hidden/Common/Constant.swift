@@ -12,7 +12,9 @@ import os
 enum Constant {
     static let appName = "Hidden Bar"
 
-    static var isUsingLTRLanguage = false
+    // Default LTR: status items sit on the right. `false` made launch treat the
+    // left-edge autosave ghost (midX≈16) as a valid RTL arrow and hide everything.
+    static var isUsingLTRLanguage = true
 }
 
 // Foundation's NSLog marks every value <private> in the unified log, which keeps

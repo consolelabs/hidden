@@ -100,6 +100,7 @@ final class NotchOverflowMenuBuilderTests: XCTestCase {
     func test_hiddenExtra_isDistinguishedByGlyphAndWeight_notColorAlone() {
         let extras = [makeExtra(appName: "HiddenApp", x: 100)]
 
+        AppFont.install()
         let menu = controller.buildOverflowMenu(extras: extras, boundary: 500)
 
         let item = menu.items.first { $0.representedObject is MenuBarExtraInfo }

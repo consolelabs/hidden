@@ -40,7 +40,7 @@ final class PresentationSensitiveAppsControl: NSStackView {
         if chips.isEmpty {
             let none = NSTextField(labelWithString: "None".localized)
             none.textColor = .secondaryLabelColor
-            none.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            none.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
             chipsHost.addArrangedSubview(none)
         } else {
             let shown = Array(chips.prefix(Self.maxChips))

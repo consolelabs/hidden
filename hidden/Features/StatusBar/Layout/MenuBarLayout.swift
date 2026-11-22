@@ -75,28 +75,50 @@ enum MenuBarSystemModule: Int, CaseIterable {
     }
 }
 
+/// Bar open/closed state used when folding section groups into one allow-list
+/// (FancyTool-style: visible ∪ collapsible ∪ alwaysHidden; forcedHidden never joins).
+enum MenuBarSectionBarState: Equatable {
+    case collapsed
+    case expanded(showAlwaysHidden: Bool)
+}
+
+/// Whether one section is shown for the current bar state.
+enum MenuBarSectionVisibility {
+    static func isShown(_ section: MenuBarSection, bar: MenuBarSectionBarState) -> Bool {
+        switch section {
+        case .forcedHidden: return false
+        case .visible: return true
+        case .hidden:
+            if case .collapsed = bar { return false }
+            return true
+        case .alwaysHidden:
+            if case .expanded(let show) = bar { return show }
+            return false
+        }
+    }
+}
+
 /// Which system item tokens stay in the native allow-list for a bar state.
 enum SystemItemAllowList {
-    enum BarState: Equatable {
-        case collapsed
-        case expanded(showAlwaysHidden: Bool)
-    }
+    typealias BarState = MenuBarSectionBarState
 
     static func allowed(overrides: [Int: MenuBarSection],
                         bar: BarState,
-                        universe: [Int] = Array(0..<64)) -> [Int] {
+                        universe: [Int] = MenuBarSystemModule.allCases.map(\.token)) -> [Int] {
         universe.filter { token in
-            switch overrides[token] ?? .visible {
-            case .forcedHidden: return false
-            case .visible: return true
-            case .hidden:
-                if case .collapsed = bar { return false }
-                return true
-            case .alwaysHidden:
-                if case .expanded(let show) = bar { return show }
-                return false
-            }
+            MenuBarSectionVisibility.isShown(overrides[token] ?? .visible, bar: bar)
         }
+    }
+}
+
+/// App bundles allowed for a bar state, from a section map (pinned / remembered /
+/// layout). Same three-group fold as FancyTool: never includes `.forcedHidden`.
+enum MenuBarSectionGroups {
+    static func allowedBundles(sections: [String: MenuBarSection],
+                               bar: MenuBarSectionBarState) -> [String] {
+        sections.filter { MenuBarSectionVisibility.isShown($0.value, bar: bar) }
+            .map(\.key)
+            .sorted()
     }
 }
 
@@ -172,6 +194,37 @@ final class InMemorySectionMemory: MenuBarSectionMemory {
     var sections: [String: MenuBarSection] = [:]
 }
 
+/// UserDefaults may store section raw values as Int or String (`defaults write`).
+enum MenuBarSectionDefaultsCoding {
+    static func appSections(from stored: [String: Any]?) -> [String: MenuBarSection] {
+        guard let stored else { return [:] }
+        var result: [String: MenuBarSection] = [:]
+        for (key, value) in stored {
+            guard let raw = intValue(value), let section = MenuBarSection(rawValue: raw) else { continue }
+            result[key] = section
+        }
+        return result
+    }
+
+    static func systemSections(from stored: [String: Any]?) -> [Int: MenuBarSection] {
+        guard let stored else { return [:] }
+        var result: [Int: MenuBarSection] = [:]
+        for (key, value) in stored {
+            guard let token = Int(key), let raw = intValue(value),
+                  let section = MenuBarSection(rawValue: raw) else { continue }
+            result[token] = section
+        }
+        return result
+    }
+
+    private static func intValue(_ value: Any) -> Int? {
+        if let int = value as? Int { return int }
+        if let number = value as? NSNumber { return number.intValue }
+        if let string = value as? String { return Int(string) }
+        return nil
+    }
+}
+
 // Kept across launches of Hidden Bar, so login items that start after it
 // return to the section they were in.
 final class UserDefaultsSectionMemory: MenuBarSectionMemory {
@@ -184,8 +237,7 @@ final class UserDefaultsSectionMemory: MenuBarSectionMemory {
 
     var sections: [String: MenuBarSection] {
         get {
-            let stored = defaults.dictionary(forKey: Self.key) as? [String: Int] ?? [:]
-            return stored.compactMapValues(MenuBarSection.init(rawValue:))
+            MenuBarSectionDefaultsCoding.appSections(from: defaults.dictionary(forKey: Self.key))
         }
         set {
             defaults.set(newValue.mapValues(\.rawValue), forKey: Self.key)
@@ -207,10 +259,10 @@ final class UserDefaultsPinnedSections: MenuBarSectionMemory {
 
     var sections: [String: MenuBarSection] {
         get {
-            guard let stored = defaults.dictionary(forKey: Self.key) as? [String: Int] else {
+            guard let stored = defaults.dictionary(forKey: Self.key) else {
                 return UserDefaultsSectionMemory(defaults: defaults).sections
             }
-            return stored.compactMapValues(MenuBarSection.init(rawValue:))
+            return MenuBarSectionDefaultsCoding.appSections(from: stored)
         }
         set {
             defaults.set(newValue.mapValues(\.rawValue), forKey: Self.key)
@@ -261,13 +313,7 @@ final class UserDefaultsSystemSections: MenuBarSystemSectionMemory {
 
     var sections: [Int: MenuBarSection] {
         get {
-            let stored = defaults.dictionary(forKey: Self.key) as? [String: Int] ?? [:]
-            var result: [Int: MenuBarSection] = [:]
-            for (key, raw) in stored {
-                guard let token = Int(key), let section = MenuBarSection(rawValue: raw) else { continue }
-                result[token] = section
-            }
-            return result
+            MenuBarSectionDefaultsCoding.systemSections(from: defaults.dictionary(forKey: Self.key))
         }
         set {
             defaults.set(Dictionary(uniqueKeysWithValues: newValue.map { (String($0.key), $0.value.rawValue) }),
@@ -336,6 +382,18 @@ enum PinnedSectionResolver {
 enum PinnedSectionEdits {
     static func set(_ section: MenuBarSection, for bundle: String, in table: MenuBarSectionMemory) {
         table.sections[bundle] = section
+        NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
+    }
+
+    /// One write + one notification after a control-item drag re-zones many apps.
+    static func setMany(_ updates: [(section: MenuBarSection, bundle: String)],
+                        in table: MenuBarSectionMemory) {
+        guard !updates.isEmpty else { return }
+        var next = table.sections
+        for update in updates {
+            next[update.bundle] = update.section
+        }
+        table.sections = next
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
@@ -589,5 +647,74 @@ enum MenuBarLayoutResolver {
             return .alwaysHidden
         }
         return .hidden
+    }
+}
+
+/// Pure rules for applying a ⌘-drag drop to the pinned-sections table.
+enum PinnedDragApply {
+    static func hitBundle(at point: CGPoint, in items: [MenuBarInventoryItem],
+                          excluding ownBundle: String?) -> String? {
+        let hits = items.filter { item in
+            guard let bundle = item.bundleIdentifier, bundle != ownBundle, !item.isUnreadable else { return false }
+            return item.frame.contains(point)
+        }
+        return hits.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })?
+            .bundleIdentifier
+    }
+
+    static func section(of frame: CGRect, arrow: CGRect, alwaysHidden: CGRect?, isLTR: Bool) -> MenuBarSection {
+        MenuBarLayoutResolver.section(of: frame, separatorFrame: arrow,
+                                      alwaysHiddenSeparatorFrame: alwaysHidden, isLTR: isLTR)
+    }
+
+    static func shouldApply(bundle: String, newSection: MenuBarSection, current: MenuBarSection?,
+                            ignoringDrags: Set<String>) -> Bool {
+        if MenuBarLayoutResolver.systemItemOwners.contains(bundle) { return false }
+        if ignoringDrags.contains(bundle) { return false }
+        if current == .forcedHidden { return false }
+        if newSection == .forcedHidden { return false }
+        return current != newSection
+    }
+
+    /// ⌘-drag started on Hidden Bar's arrow / always-hidden separator (AppKit frames).
+    static func isControlDrag(startBundle: String?, ownBundle: String?,
+                              startPoint: CGPoint, arrow: CGRect?, alwaysHidden: CGRect?) -> Bool {
+        if let startBundle, let ownBundle, startBundle == ownBundle { return true }
+        let pad: CGFloat = 6
+        if let arrow, arrow.insetBy(dx: -pad, dy: -pad).contains(startPoint) { return true }
+        if let alwaysHidden, alwaysHidden.insetBy(dx: -pad, dy: -pad).contains(startPoint) { return true }
+        return false
+    }
+
+    /// After the separators move, re-zone every readable inventory item by the new boundaries.
+    static func updatesAfterBoundaryMove(
+        items: [MenuBarInventoryItem],
+        arrow: CGRect,
+        alwaysHidden: CGRect?,
+        isLTR: Bool,
+        excluding ownBundle: String?,
+        currentSection: (String) -> MenuBarSection?,
+        ignoringDrags: Set<String>
+    ) -> [(bundle: String, section: MenuBarSection)] {
+        var frames: [String: CGRect] = [:]
+        for item in items {
+            guard let bundle = item.bundleIdentifier, bundle != ownBundle, !item.isUnreadable else { continue }
+            if let existing = frames[bundle] {
+                if item.frame.width * item.frame.height > existing.width * existing.height {
+                    frames[bundle] = item.frame
+                }
+            } else {
+                frames[bundle] = item.frame
+            }
+        }
+        var updates: [(bundle: String, section: MenuBarSection)] = []
+        for (bundle, frame) in frames {
+            let newSection = section(of: frame, arrow: arrow, alwaysHidden: alwaysHidden, isLTR: isLTR)
+            let current = currentSection(bundle)
+            guard shouldApply(bundle: bundle, newSection: newSection, current: current,
+                              ignoringDrags: ignoringDrags) else { continue }
+            updates.append((bundle, newSection))
+        }
+        return updates.sorted { $0.bundle < $1.bundle }
     }
 }

@@ -138,13 +138,13 @@ final class MacOS27Notice: NSObject {
     /// "Or with Homebrew:" plus the command in a selectable monospaced field.
     static func makeBrewCommandView() -> NSView {
         let label = NSTextField(labelWithString: "Or install it with Homebrew:".localized)
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
         let command = NSTextField(labelWithString: brewCommand)
-        command.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        command.font = AppFont.font(ofSize: NSFont.systemFontSize, weight: .regular)
         command.isSelectable = true
         // Homebrew refuses while this copy sits in /Applications.
         let first = NSTextField(wrappingLabelWithString: brewFirstStep.localized)
-        first.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        first.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
         first.preferredMaxLayoutWidth = 300
         let stack = NSStackView(views: [label, command, first])
         stack.orientation = .vertical

@@ -48,7 +48,7 @@ enum PresentationCapsule {
     // light and dark without a second image.
     static func image(for phase: PresentationPhase) -> NSImage {
         let title = title(for: phase)
-        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let font = AppFont.font(ofSize: 12, weight: .medium)
         let textSize = (title as NSString).size(withAttributes: [.font: font])
         let symbol: String? = {
             switch phase {
@@ -92,7 +92,7 @@ enum PresentationCapsule {
 final class PresentationChipView: NSView {
     private let text: String
     private let icon: NSImage?
-    private static let font = NSFont.systemFont(ofSize: 12)
+    private static var font: NSFont { AppFont.font(ofSize: 12) }
     static let height: CGFloat = 22
 
     init(name: String, icon: NSImage?) {
@@ -170,7 +170,7 @@ final class PresentationButton: NSButton {
         self.action = action
         isBordered = false
         setButtonType(.momentaryChange)
-        font = .systemFont(ofSize: 12)
+        font = AppFont.font(ofSize: 12)
         translatesAutoresizingMaskIntoConstraints = false
         let width = ceil((title as NSString).size(withAttributes: [.font: font as Any]).width) + 20
         widthAnchor.constraint(equalToConstant: max(width, 44)).isActive = true
@@ -196,7 +196,7 @@ final class PresentationButton: NSButton {
             ink = .labelColor
         }
         let text = title as NSString
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: ink]
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFont.font(ofSize: 12), .foregroundColor: ink]
         let size = text.size(withAttributes: attributes)
         text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2), withAttributes: attributes)
     }
@@ -243,13 +243,13 @@ final class PresentationPanelView: NSView {
 
     private func heading(_ text: String) -> NSTextField {
         let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.font = AppFont.font(ofSize: 13, weight: .semibold)
         return label
     }
 
     private func body(_ text: String, size: CGFloat = 11) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
-        label.font = .systemFont(ofSize: size)
+        label.font = AppFont.font(ofSize: size)
         label.textColor = .secondaryLabelColor
         label.isSelectable = false
         label.preferredMaxLayoutWidth = contentWidth
@@ -264,7 +264,7 @@ final class PresentationPanelView: NSView {
 
     private func footer(note: String, button: NSButton) -> NSView {
         let label = NSTextField(labelWithString: note)
-        label.font = .systemFont(ofSize: 11)
+        label.font = AppFont.font(ofSize: 11)
         label.textColor = .secondaryLabelColor
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -347,9 +347,9 @@ final class PresentationPanelView: NSView {
             badge.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
         ])
         let titleLabel = NSTextField(labelWithString: title)
-        titleLabel.font = .systemFont(ofSize: 12)
+        titleLabel.font = AppFont.font(ofSize: 12)
         let detailLabel = NSTextField(labelWithString: detail)
-        detailLabel.font = .systemFont(ofSize: 11)
+        detailLabel.font = AppFont.font(ofSize: 11)
         detailLabel.textColor = .secondaryLabelColor
         let texts = NSStackView(views: [titleLabel, detailLabel])
         texts.orientation = .vertical
@@ -394,7 +394,7 @@ final class PresentationNoteView: NSView {
         lock.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)
         lock.contentTintColor = .labelColor
         let label = NSTextField(labelWithString: Self.text(count: count))
-        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.font = AppFont.font(ofSize: 12, weight: .medium)
         let row = NSStackView(views: [lock, label])
         row.spacing = 6
         row.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
@@ -466,12 +466,12 @@ final class PresentationTipView: NSView {
             widthAnchor.constraint(equalToConstant: Self.width),
         ])
         let heading = NSTextField(labelWithString: "Presentation mode is on".localized)
-        heading.font = .systemFont(ofSize: 13, weight: .semibold)
+        heading.font = AppFont.font(ofSize: 13, weight: .semibold)
         stack.addArrangedSubview(heading)
         stack.setCustomSpacing(8, after: heading)
         for text in PresentationTip.lines(pausesForCapture: pausesForCapture) {
             let label = NSTextField(wrappingLabelWithString: text)
-            label.font = .systemFont(ofSize: 12)
+            label.font = AppFont.font(ofSize: 12)
             label.textColor = .secondaryLabelColor
             label.isSelectable = false
             label.preferredMaxLayoutWidth = Self.width - 2 * Self.inset

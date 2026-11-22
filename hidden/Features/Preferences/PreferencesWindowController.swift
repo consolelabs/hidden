@@ -89,12 +89,12 @@ class PreferencesWindowController: NSWindowController {
     let tabs: [SettingsTab]
     private(set) var selectedTab: SettingsTab = .general
     private var panes: [SettingsTab: NSViewController] = [:]
-    /// Text-only tabs centered at the top, level with the traffic lights, like
-    /// the old "General | About" pill. No toolbar, so no glass platters.
+    /// Text-only tabs in a glass pill, level with the traffic lights.
     let tabControl = NSSegmentedControl()
+    private let tabPill = SettingsGlassPillView()
     private let paneHost = NSView()
     private var paneHeight: NSLayoutConstraint?
-    static let tabBarHeight: CGFloat = 44
+    static let tabBarHeight: CGFloat = 48
     /// The tallest the window gets. A pane that needs more scrolls inside it, in
     /// `paneScroll`, so the window still fits a laptop screen.
     static let maxWindowHeight: CGFloat = 720
@@ -115,6 +115,8 @@ class PreferencesWindowController: NSWindowController {
         window.isReleasedWhenClosed = false
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.isOpaque = false
+        window.backgroundColor = .clear
         super.init(window: window)
 
         tabControl.segmentCount = tabs.count
@@ -122,22 +124,42 @@ class PreferencesWindowController: NSWindowController {
             tabControl.setLabel(tab.titleKey.localized, forSegment: index)
         }
         tabControl.trackingMode = .selectOne
-        tabControl.segmentStyle = .automatic
+        tabControl.segmentStyle = .rounded
+        tabControl.font = AppFont.font(ofSize: NSFont.systemFontSize)
         tabControl.identifier = NSUserInterfaceItemIdentifier("settingsTabs")
         tabControl.target = self
         tabControl.action = #selector(tabClicked(_:))
 
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 400))
-        for view in [tabControl, paneHost] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            root.addSubview(view)
-        }
+        // Merge nearby glass cards/tabs into one Liquid Glass pass.
+        let container = NSGlassEffectContainerView(frame: NSRect(x: 0, y: 0, width: width, height: 400))
+        container.spacing = SettingsMetrics.sectionSpacing
+        let root = NSView()
+        root.translatesAutoresizingMaskIntoConstraints = false
+        container.contentView = root
+
+        // Soft blur behind the form; cards/tabs are sibling NSGlassEffectViews above it.
+        let ambient = NSVisualEffectView()
+        ambient.translatesAutoresizingMaskIntoConstraints = false
+        ambient.material = .underWindowBackground
+        ambient.blendingMode = .behindWindow
+        ambient.state = .active
+
+        tabControl.translatesAutoresizingMaskIntoConstraints = false
+        tabPill.translatesAutoresizingMaskIntoConstraints = false
+        paneHost.translatesAutoresizingMaskIntoConstraints = false
+        tabPill.embed(tabControl)
+        root.addSubview(ambient)
+        root.addSubview(tabPill)
+        root.addSubview(paneHost)
         let height = paneHost.heightAnchor.constraint(equalToConstant: 300)
         paneHeight = height
         NSLayoutConstraint.activate([
-            tabControl.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            // The titlebar is 28 pt; this centers the control on the traffic lights' row and below.
-            tabControl.topAnchor.constraint(equalTo: root.topAnchor, constant: 8),
+            ambient.topAnchor.constraint(equalTo: root.topAnchor),
+            ambient.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            ambient.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            ambient.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            tabPill.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            tabPill.topAnchor.constraint(equalTo: root.topAnchor, constant: 8),
             paneHost.topAnchor.constraint(equalTo: root.topAnchor, constant: Self.tabBarHeight),
             paneHost.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             paneHost.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -145,7 +167,7 @@ class PreferencesWindowController: NSWindowController {
             root.widthAnchor.constraint(equalToConstant: width),
             height,
         ])
-        window.contentView = root
+        window.contentView = container
         select(.general, animate: false)
         window.center()
     }
@@ -266,4 +288,30 @@ class PreferencesWindowController: NSWindowController {
 /// A view whose origin is at the top left, so a scrolled pane starts at its top.
 class TopLeftPaneContent: NSView {
     override var isFlipped: Bool { true }
+}
+
+/// Interactive Liquid Glass capsule behind the Settings tab control.
+final class SettingsGlassPillView: NSView {
+    private let glass = SettingsGlass.make(cornerRadius: SettingsMetrics.tabPillRadius, interactive: true)
+    private let content = NSView()
+
+    init() {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+        SettingsGlass.install(glass, in: self, content: content)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func embed(_ control: NSView) {
+        control.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(control)
+        NSLayoutConstraint.activate([
+            control.topAnchor.constraint(equalTo: content.topAnchor, constant: 3),
+            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -3),
+            control.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 4),
+            control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -4),
+        ])
+    }
 }

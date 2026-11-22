@@ -43,7 +43,7 @@ class StatusBarController: MenuBarItemProvider {
         self?.menuBarEngine.menuBarItemOwners ?? []
     })
     
-    private let imgIconLine = NSImage(named:NSImage.Name("ic_line"))
+    private let imgIconLine = Assets.separatorLineImage
     
     private var isCollapsed: Bool {
         return menuBarEngine.state == .collapsed
@@ -120,6 +120,9 @@ class StatusBarController: MenuBarItemProvider {
     private var hoverMonitor: Any?
     private var pinnedSectionsObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    private var pinnedDragMonitor: PinnedDragMonitor?
+    #endif
 
     // True while the pointer sits in any screen's menubar band (the strip between
     // visibleFrame.maxY and frame.maxY, which is the menubar's exact height there).
@@ -134,14 +137,11 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     // The preferences window is an ordinary app window, not in the menu bar, so
-    // the mouse-in-menubar guard does not cover it. With "use full menu bar on
-    // expanding" on, an auto-collapse deactivates the app and dismisses this
-    // window mid-edit (#170, same family as #66/#151). Defer the collapse while
-    // it is on screen, without creating the controller or loading its window
-    // when preferences were never opened. With the option off nothing is
-    // dismissed, so the window must not hold auto-hide.
+    // the mouse-in-menubar guard does not cover it. Only relevant if we ever
+    // promote to `.regular` again; the app stays `.accessory` so auto-collapse
+    // does not dismiss Settings (#170).
     private var isPreferencesWindowVisible: Bool {
-        return wantsFullBar && PreferencesWindowController.isVisible
+        return false
     }
     
     //MARK: - Methods
@@ -180,7 +180,8 @@ class StatusBarController: MenuBarItemProvider {
         // them back in place (the always-hidden separator may have been taken
         // out of the bar when the app quit).
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            self?.collapseAtLaunch(retriesLeft: 16)
+            // ~12s of 0.25s polls: wait for the arrow to leave the left-edge ghost.
+            self?.collapseAtLaunch(retriesLeft: 48)
         }
 
         autoCollapseIfNeeded()
@@ -194,6 +195,9 @@ class StatusBarController: MenuBarItemProvider {
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
         }
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        pinnedDragMonitor?.stop()
+        #endif
     }
 
     // Opt-in via the Preferences checkbox (or `defaults write com.dwarvesv.minimalbar
@@ -271,12 +275,36 @@ class StatusBarController: MenuBarItemProvider {
             }
             #if HIDDENBAR_NATIVE_VISIBILITY
             presentationController = PresentationController(engine: native, arrowButton: { [weak self] in self?.btnExpandCollapse.button })
+            startPinnedDragMonitor()
             #endif
         }
     }
 
-    // macOS 26 can take more than the first second to place the items; the order
-    // checks refuse until then, so retry for up to 4 s more, then let them decide.
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    private func startPinnedDragMonitor() {
+        pinnedDragMonitor?.stop()
+        pinnedDragMonitor = PinnedDragMonitor(
+            isEnabled: { Preferences.pinnedSectionsEnabled },
+            arrowFrame: { [weak self] in self?.btnExpandCollapse.button?.window?.frame },
+            alwaysHiddenFrame: { [weak self] in
+                guard Preferences.alwaysHiddenSectionEnabled else { return nil }
+                return self?.btnAlwaysHidden?.button?.window?.frame
+            },
+            ignoringDrags: { UserDefaultsDragLocks().bundles },
+            currentSection: { UserDefaultsPinnedSections().sections[$0] },
+            apply: { section, bundle in
+                PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections())
+            },
+            applyMany: { updates in
+                PinnedSectionEdits.setMany(updates, in: UserDefaultsPinnedSections())
+            })
+        pinnedDragMonitor?.start()
+    }
+    #endif
+
+    // macOS can take more than the first second to place the items; the order
+    // checks refuse until then, so retry for up to 4 s more, then collapse anyway
+    // (pinned + Force Hide system icons need no arrow read).
     private func collapseAtLaunch(retriesLeft: Int) {
         if !menuBarEngine.isArrangementKnown && retriesLeft > 0 {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
@@ -284,13 +312,18 @@ class StatusBarController: MenuBarItemProvider {
             }
             return
         }
-        if Preferences.areSeparatorsHidden { hideSeparators() }
+        // Tuck always-hidden for #224 without expand(): hideSeparators() would
+        // re-read a left-edge arrow ghost and leave Force Hide system icons up.
+        Preferences.areSeparatorsHidden = true
+        menuBarEngine.updateAlwaysHiddenSection(
+            enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
         #if HIDDENBAR_NATIVE_VISIBILITY
         // A display already mirrored at launch starts presentation mode now that
         // the items are placed, so the first collapse already holds the strict list.
         presentationController?.syncMirror()
         #endif
-        collapseMenuBar(automatic: Preferences.isAutoHide)
+        // Not `automatic:` — launch must hide even when auto-collapse guards fail.
+        collapseMenuBar()
     }
 
     // macOS 27: Preferences shows the missing permission, and a grant hides at
@@ -344,9 +377,9 @@ class StatusBarController: MenuBarItemProvider {
             self.expandCollapseIfNeeded()
             if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
         case .toggleWithFullBar:
-            // Shift-click expands with the full menu bar for this expansion only;
-            // the stored setting is untouched. Collapsing works as a plain click.
-            self.expandCollapseIfNeeded(fullBarOnce: true)
+            // Same as a plain toggle: the app stays `.accessory` so a status-item
+            // click never replaces the frontmost app's menu bar.
+            self.expandCollapseIfNeeded()
         case .contextMenu:
             // Right-click opens the same context menu the separator has (#356),
             // making settings reachable from the control everyone clicks.
@@ -395,29 +428,28 @@ class StatusBarController: MenuBarItemProvider {
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
     }
     
+    /// Option-click: toggle whether always-hidden icons are shown with the bar.
     func showHideSeparatorsAndAlwayHideArea() {
-        Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
-        
-        if self.isCollapsed {
+        if Preferences.areSeparatorsHidden {
+            Preferences.areSeparatorsHidden = false
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
             menuBarEngine.userChangedBar()
-            self.expandMenubar()
+            if isCollapsed {
+                expandMenubar(userInitiated: true, revealAlwaysHidden: true)
+            } else {
+                menuBarEngine.expand()
+            }
+        } else {
+            hideSeparators()
         }
     }
-    
-    private func showSeparators() {
-        Preferences.areSeparatorsHidden = false
-        
-        if !self.isCollapsed {
-            menuBarEngine.expand()
-        }
-        menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
-    }
-    
+
     private func hideSeparators() {
-        guard self.isBtnAlwaysHiddenValidPosition else {return}
-        
+        // Always tuck the preference, even if the always-hidden control is not
+        // yet placed: otherwise a plain expand keeps revealing that section (#224).
         Preferences.areSeparatorsHidden = true
-        
+
         if !self.isCollapsed {
             menuBarEngine.expand()
         }
@@ -483,19 +515,17 @@ class StatusBarController: MenuBarItemProvider {
     // Nothing was hidden (the engine cannot hide on this system, or is waiting for
     // a permission), so show the bar as expanded, and restore the activation
     // policy in case the UI had already switched to collapsed.
-    // Set by a Shift-click expansion; didCollapseMenuBar clears it.
+    // Kept for debug dump-state; Shift-click no longer promotes to `.regular`.
     private var fullBarThisExpansion = false
 
-    private var wantsFullBar: Bool {
-        return Preferences.useFullStatusBarOnExpandEnabled || fullBarThisExpansion
-    }
+    /// Always false: Hidden Bar is an LSUIElement / `.accessory` agent. Turning
+    /// `.regular` on expand stole the frontmost app's menu bar when the arrow
+    /// was clicked.
+    private var wantsFullBar: Bool { false }
 
     private func didFailToCollapseMenuBar() {
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
-        }
-        if wantsFullBar {
-            NSApp.setActivationPolicy(.regular)
         }
     }
 
@@ -516,10 +546,6 @@ class StatusBarController: MenuBarItemProvider {
         if let button = btnExpandCollapse.button {
             button.image = collapsedArrowImage
         }
-        if wantsFullBar {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.deactivate()
-        }
         fullBarThisExpansion = false
         revealController.barDidCollapse()
         #if HIDDENBAR_NATIVE_VISIBILITY
@@ -530,12 +556,24 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
 
-    private func expandMenubar(activatingApp: Bool = true, userInitiated: Bool = false) {
+    /// - Parameter revealAlwaysHidden: Option-click path only. A plain expand
+    ///   always tucks always-hidden icons, even if a stuck preference says otherwise (#224).
+    private func expandMenubar(activatingApp: Bool = true, userInitiated: Bool = false,
+                               revealAlwaysHidden: Bool = false) {
         guard self.isCollapsed else {return}
         #if HIDDENBAR_NATIVE_VISIBILITY
         // Read before the engine expands: it is what the bar hid until now.
         let hiddenBundles = userInitiated ? menuBarEngine.hiddenSectionBundles : []
         #endif
+        if revealAlwaysHidden {
+            Preferences.areSeparatorsHidden = false
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
+        } else {
+            Preferences.areSeparatorsHidden = true
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
+        }
         menuBarEngine.expand()
         autoCollapseAttempts = 0
         if let button = btnExpandCollapse.button {
@@ -544,11 +582,7 @@ class StatusBarController: MenuBarItemProvider {
         popupGuard.reset()
         loggedCollapseHolds.removeAll()
         autoCollapseIfNeeded()
-        
-        if activatingApp && wantsFullBar {
-            NSApp.setActivationPolicy(.regular)
-            FullBarActivation.activate(NSApp)
-        }
+        _ = activatingApp
         #if HIDDENBAR_NATIVE_VISIBILITY
         presentationController?.barExpanded()
         if userInitiated {
@@ -558,17 +592,12 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
     
-    // Expand/collapse skips the policy change when the option is off, so sync it on toggle.
+    // Kept for the prefs notification; the app always stays `.accessory`.
     @objc private func syncActivationPolicyWithFullStatusBar() {
-        let wantsRegular = wantsFullBar && !isCollapsed
-        let policy: NSApplication.ActivationPolicy = wantsRegular ? .regular : .accessory
-        guard NSApp.activationPolicy() != policy else { return }
+        guard NSApp.activationPolicy() != .accessory else { return }
         let keyWindow = NSApp.isActive ? NSApp.keyWindow : nil
-        NSApp.setActivationPolicy(policy)
-        if wantsRegular {
-            FullBarActivation.activate(NSApp)
-        } else if let keyWindow {
-            // Dropping to .accessory deactivates the app, so bring back the window in use.
+        NSApp.setActivationPolicy(.accessory)
+        if let keyWindow {
             DispatchQueue.main.async { keyWindow.bringToFront() }
         }
     }
@@ -737,10 +766,14 @@ class StatusBarController: MenuBarItemProvider {
     // collapse hides it again. The way back to icons lost there (#242).
     @objc func showEverything() {
         menuBarEngine.userChangedBar()
-        if Preferences.areSeparatorsHidden {
-            showSeparators()
+        if isCollapsed {
+            expandMenubar(revealAlwaysHidden: true)
+        } else {
+            Preferences.areSeparatorsHidden = false
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
+            menuBarEngine.expand()
         }
-        expandMenubar()
     }
 }
 
@@ -820,12 +853,12 @@ extension StatusBarController {
         toggleStatusBarIfNeeded()
     }
 
-    // Turning the section on shows its separator so it can be ⌘-dragged into
-    // place; the saved "hide separators" state is reset to match, or the next
-    // Option-click would only flip the preference and appear to do nothing.
+    // Turning the section on keeps always-hidden icons tucked until Option-click
+    // (same as a normal collapse). Option-click shows the translucent bar so it
+    // can be ⌘-dragged; a plain expand only reveals the regular hidden section (#224).
     @objc private func alwaysHiddenSectionToggled() {
         if Preferences.alwaysHiddenSectionEnabled {
-            Preferences.areSeparatorsHidden = false
+            Preferences.areSeparatorsHidden = true
         }
         toggleStatusBarIfNeeded()
     }
@@ -845,12 +878,15 @@ extension StatusBarController {
             }
             self.btnAlwaysHidden?.isVisible = true
             // Last, so the engine decides whether the new item stays in the bar.
-            menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+            menuBarEngine.updateAlwaysHiddenSection(
+                enabled: true,
+                separatorHidden: Preferences.areSeparatorsHidden)
         } else {
             if let existing = self.btnAlwaysHidden {
                 NSStatusBar.system.removeStatusItem(existing)
             }
             self.btnAlwaysHidden = nil
+            menuBarEngine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
         }
     }
 }

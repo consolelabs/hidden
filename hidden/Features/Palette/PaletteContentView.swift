@@ -130,7 +130,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
         searchField.isBordered = false
         searchField.drawsBackground = false
         searchField.focusRingType = .none
-        searchField.font = .systemFont(ofSize: 17)
+        searchField.font = AppFont.font(ofSize: 17)
         searchField.placeholderString = "Find a hidden icon".localized
         searchField.cell?.sendsActionOnEndEditing = false
         searchField.delegate = self
@@ -304,9 +304,9 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
             column.setCustomSpacing(8, after: badgeView)
         }
         let titleLabel = NSTextField(wrappingLabelWithString: title)
-        titleLabel.font = .systemFont(ofSize: 13.5, weight: .semibold)
+        titleLabel.font = AppFont.font(ofSize: 13.5, weight: .semibold)
         let detailLabel = NSTextField(wrappingLabelWithString: detail)
-        detailLabel.font = .systemFont(ofSize: 12)
+        detailLabel.font = AppFont.font(ofSize: 12)
         detailLabel.textColor = .secondaryLabelColor
         for label in [titleLabel, detailLabel] {
             label.alignment = .center
@@ -358,7 +358,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
                 let caps = NSStackView(views: keys.map { PaletteKeyCap(text: $0) })
                 caps.spacing = 2
                 let label = NSTextField(labelWithString: text.localized)
-                label.font = .systemFont(ofSize: 11)
+                label.font = AppFont.font(ofSize: 11)
                 label.textColor = .secondaryLabelColor
                 let hint = NSStackView(views: [caps, label])
                 hint.spacing = 4
@@ -396,7 +396,7 @@ private final class PaletteHeaderView: NSView {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.font = AppFont.font(ofSize: 11, weight: .semibold)
         label.textColor = .secondaryLabelColor
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
@@ -432,7 +432,7 @@ private final class PaletteRowView: NSView {
         let name = NSTextField(labelWithAttributedString: Self.styledName(match, color: primary))
         name.lineBreakMode = .byTruncatingTail
         let bundle = NSTextField(labelWithString: match.candidate.bundleIdentifier)
-        bundle.font = .systemFont(ofSize: 10.5)
+        bundle.font = AppFont.font(ofSize: 10.5)
         bundle.textColor = secondary
         bundle.lineBreakMode = .byTruncatingMiddle
         let texts = NSStackView(views: [name, bundle])
@@ -445,7 +445,7 @@ private final class PaletteRowView: NSView {
         let trailing = NSTextField(labelWithString: opening ? "Opening…".localized
                                    : selected ? "↵ " + "Open".localized
                                    : PaletteContentView.sectionTitle(match.candidate.section))
-        trailing.font = .systemFont(ofSize: 11.5, weight: selected ? .semibold : .regular)
+        trailing.font = AppFont.font(ofSize: 11.5, weight: selected ? .semibold : .regular)
         trailing.textColor = selected ? NSColor.white.withAlphaComponent(opening ? 0.8 : 1) : .secondaryLabelColor
         trailing.isHidden = !showsSection && !selected
         trailing.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -494,8 +494,8 @@ private final class PaletteRowView: NSView {
 
     /// The name with the characters the query matched in bold.
     static func styledName(_ match: PaletteMatch, color: NSColor) -> NSAttributedString {
-        let regular = NSFont.systemFont(ofSize: 13.5, weight: .medium)
-        let bold = NSFont.systemFont(ofSize: 13.5, weight: .bold)
+        let regular = AppFont.font(ofSize: 13.5, weight: .medium)
+        let bold = AppFont.font(ofSize: 13.5, weight: .bold)
         let text = NSMutableAttributedString()
         let highlighted = Set(match.highlighted)
         for (offset, character) in match.candidate.name.enumerated() {
@@ -516,7 +516,7 @@ private final class PaletteKeyCap: NSView {
         wantsLayer = true
         layer?.cornerRadius = 5
         layer?.borderWidth = 0.5
-        label.font = .systemFont(ofSize: 11, weight: .semibold)
+        label.font = AppFont.font(ofSize: 11, weight: .semibold)
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([

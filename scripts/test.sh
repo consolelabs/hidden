@@ -79,7 +79,7 @@ select_file() { # select_file TESTFILE : print "Target/Class" selectors for it
 tests_for_source() { # tests_for_source STEM : print test file paths, nothing when unknown
   local stem=$1 d f found=0
   case "$stem" in
-    MenuBarEngine|MenuBarEngineFactory|NativeVisibilityEngine|NativeVisibilityBridge|LegacyLengthEngine|AccessibilityMenuBarInventory|MenuBarLayout)
+    MenuBarEngine|MenuBarEngineFactory|NativeVisibilityEngine|NativeVisibilityBridge|AccessibilityMenuBarInventory|MenuBarLayout)
       echo HiddenBarTests/MenuBarEngineTests.swift
       echo HiddenTests/MenuBarLayoutResolverTests.swift
       echo HiddenTests/MenuBarExtraClassifierTests.swift

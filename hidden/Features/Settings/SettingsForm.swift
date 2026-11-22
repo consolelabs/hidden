@@ -13,22 +13,36 @@ import AppKit
 
 enum SettingsMetrics {
     static let contentWidth: CGFloat = 600
-    static let sideInset: CGFloat = 20
-    static let rowInset: CGFloat = 12
-    static let rowMinHeight: CGFloat = 34
-    static let groupRadius: CGFloat = 10
-    static let sectionSpacing: CGFloat = 10
+    static let sideInset: CGFloat = 22
+    static let rowInset: CGFloat = 14
+    static let rowMinHeight: CGFloat = 36
+    static let groupRadius: CGFloat = 16
+    static let sectionSpacing: CGFloat = 14
+    static let tabPillRadius: CGFloat = 12
 }
 
+/// Shared colors for Settings chrome that still paints (hairlines, preview bar, tiles).
 enum SettingsColors {
+    /// Fallback fill for small painted tiles (arrow style) that are not glass views.
     static let groupFill = NSColor(name: nil) { appearance in
-        appearance.isDark ? NSColor.white.withAlphaComponent(0.05) : NSColor.white.withAlphaComponent(0.85)
+        appearance.isDark
+            ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.10)
+            : NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.45)
     }
     static let groupStroke = NSColor(name: nil) { appearance in
-        appearance.isDark ? NSColor.white.withAlphaComponent(0.09) : NSColor.black.withAlphaComponent(0.07)
+        appearance.isDark
+            ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.22)
+            : NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.70)
+    }
+    static let hairline = NSColor(name: nil) { appearance in
+        appearance.isDark
+            ? NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.12)
+            : NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.08)
     }
     static let menuBarFill = NSColor(name: nil) { appearance in
-        appearance.isDark ? NSColor(white: 0.24, alpha: 1) : NSColor(red: 0.84, green: 0.86, blue: 0.89, alpha: 1)
+        appearance.isDark
+            ? NSColor(srgbRed: 0.18, green: 0.18, blue: 0.20, alpha: 0.92)
+            : NSColor(srgbRed: 0.92, green: 0.93, blue: 0.95, alpha: 0.95)
     }
 }
 
@@ -36,39 +50,63 @@ extension NSAppearance {
     var isDark: Bool { bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 }
 
-enum SettingsCardFrame {
-    static func draw(in bounds: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-                                xRadius: SettingsMetrics.groupRadius, yRadius: SettingsMetrics.groupRadius)
-        SettingsColors.groupFill.setFill()
-        path.fill()
-        SettingsColors.groupStroke.setStroke()
-        path.lineWidth = 1
-        path.stroke()
+/// Real Liquid Glass card/control surfaces via `NSGlassEffectView`.
+enum SettingsGlass {
+    static func make(cornerRadius: CGFloat = SettingsMetrics.groupRadius,
+                     style: NSGlassEffectView.Style = .regular,
+                     interactive: Bool = false) -> NSGlassEffectView {
+        let glass = NSGlassEffectView()
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        glass.cornerRadius = cornerRadius
+        glass.style = style
+        glass.effectIsInteractive = interactive
+        return glass
+    }
+
+    /// Pins `glass` to fill `host` and embeds `content` as the glass content view.
+    static func install(_ glass: NSGlassEffectView, in host: NSView, content: NSView) {
+        content.translatesAutoresizingMaskIntoConstraints = false
+        glass.contentView = content
+        host.addSubview(glass)
+        NSLayoutConstraint.activate([
+            glass.topAnchor.constraint(equalTo: host.topAnchor),
+            glass.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            glass.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            glass.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+        ])
     }
 }
 
 /// A rounded group of rows with hairlines between them. A group inside a
-/// `SettingsScrollCard` draws no frame: the card draws it once, around the scroller.
+/// `SettingsScrollCard` draws no glass: the card wraps the scroller once.
 final class SettingsGroupView: NSView {
     private let stack = NSStackView()
-    var drawsFrame = true
+    private let content = NSView()
+    private var glass: NSGlassEffectView?
+    var drawsFrame = true {
+        didSet {
+            guard drawsFrame != oldValue else { return }
+            applyChrome()
+        }
+    }
 
     init(rows: [NSView]) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        content.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 2),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -2),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
         ])
         rows.forEach(add)
+        applyChrome()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -85,17 +123,34 @@ final class SettingsGroupView: NSView {
         row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        guard drawsFrame else { return }
-        SettingsCardFrame.draw(in: bounds)
+    private func applyChrome() {
+        glass?.contentView = nil
+        glass?.removeFromSuperview()
+        glass = nil
+        content.removeFromSuperview()
+        if drawsFrame {
+            let card = SettingsGlass.make()
+            glass = card
+            SettingsGlass.install(card, in: self, content: content)
+        } else {
+            addSubview(content)
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: topAnchor),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            ])
+        }
     }
 }
 
 /// A group of rows taller than the card should grow: the rows scroll inside the
-/// card, and the scroller sits inside the card's frame, so the card keeps the
+/// card, and the scroller sits inside the glass, so the card keeps the
 /// same left and right edges as every other card whatever the scroller style.
 final class SettingsScrollCard: NSView {
     let scroll = NSScrollView()
+    private let glass = SettingsGlass.make()
+    private let content = NSView()
 
     init(group: SettingsGroupView, height: CGFloat) {
         super.init(frame: .zero)
@@ -111,13 +166,14 @@ final class SettingsScrollCard: NSView {
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.documentView = document
-        addSubview(scroll)
-        // One point in from the frame, so the scroller never covers the stroke.
+        content.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(scroll)
+        SettingsGlass.install(glass, in: self, content: content)
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 1),
-            scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -1),
-            scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1),
+            scroll.topAnchor.constraint(equalTo: content.topAnchor, constant: 1),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -1),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 1),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -1),
             group.topAnchor.constraint(equalTo: document.topAnchor),
             group.leadingAnchor.constraint(equalTo: document.leadingAnchor),
             group.trailingAnchor.constraint(equalTo: document.trailingAnchor),
@@ -128,10 +184,6 @@ final class SettingsScrollCard: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func draw(_ dirtyRect: NSRect) {
-        SettingsCardFrame.draw(in: bounds)
-    }
 }
 
 /// A scroll view's document grows downward only when flipped.
@@ -149,23 +201,28 @@ final class SettingsHairline: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.separatorColor.setFill()
+        SettingsColors.hairline.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: 0.5).fill()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }
 
 enum SettingsForm {
     static func sectionTitle(_ text: String) -> NSTextField {
         let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        label.font = AppFont.font(ofSize: NSFont.systemFontSize + 0.5, weight: .semibold)
         label.textColor = .labelColor
         return label
     }
 
     static func caption(_ text: String) -> NSTextField {
         let label = NSTextField(wrappingLabelWithString: text)
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = .secondaryLabelColor
+        label.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .tertiaryLabelColor
         label.isSelectable = false
         return label
     }
@@ -176,7 +233,7 @@ enum SettingsForm {
         row.translatesAutoresizingMaskIntoConstraints = false
         let titleLabel = NSTextField(wrappingLabelWithString: title)
         titleLabel.isSelectable = false
-        titleLabel.font = .systemFont(ofSize: NSFont.systemFontSize)
+        titleLabel.font = AppFont.font(ofSize: NSFont.systemFontSize)
         let texts = NSStackView(views: [titleLabel])
         texts.orientation = .vertical
         texts.alignment = .leading
@@ -264,7 +321,7 @@ final class LinkButton: NSButton {
         setButtonType(.momentaryChange)
         attributedTitle = NSAttributedString(string: title, attributes: [
             .foregroundColor: NSColor.linkColor,
-            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+            .font: AppFont.font(ofSize: NSFont.systemFontSize),
         ])
         contentTintColor = .linkColor
         target = self
@@ -301,8 +358,8 @@ class SettingsPaneController: NSViewController {
         let root = NSView()
         form.orientation = .vertical
         form.alignment = .leading
-        form.spacing = 6
-        form.edgeInsets = NSEdgeInsets(top: 14, left: SettingsMetrics.sideInset, bottom: 18, right: SettingsMetrics.sideInset)
+        form.spacing = 8
+        form.edgeInsets = NSEdgeInsets(top: 12, left: SettingsMetrics.sideInset, bottom: 22, right: SettingsMetrics.sideInset)
         form.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(form)
         NSLayoutConstraint.activate([

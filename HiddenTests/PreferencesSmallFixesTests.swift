@@ -132,12 +132,10 @@ final class PreferencesSmallFixesTests: XCTestCase {
         XCTAssertFalse(arrowText.contains("normal bar"))
     }
 
-    // Given a macOS version
+    // Given the direct build (this test host)
     // When asking which engine runs
-    // Then the direct build is native from macOS 27, and not before
-    func test_engineChoice_dependsOnBuildAndOS() {
-        XCTAssertFalse(MenuBarEngineFactory.usesNativeEngine(osMajorVersion: 26))
-        // This bundle is hosted by the direct build, which defines the native engine.
+    // Then it is always native (macOS 27+ only)
+    func test_engineChoice_isNativeOnDirectBuild() {
         XCTAssertTrue(MenuBarEngineFactory.usesNativeEngine(osMajorVersion: 27))
     }
 

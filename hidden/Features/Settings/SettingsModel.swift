@@ -12,9 +12,9 @@ import Foundation
 // status card says, and how the auto-hide popup maps onto the stored prefs.
 
 enum SettingsBuild: Equatable {
-    /// GitHub / Homebrew build: Sparkle updates, native hiding on macOS 27.
+    /// GitHub / Homebrew build: Sparkle updates, native MenuBarClientCore hiding.
     case direct
-    /// Mac App Store build: sandboxed, separator engine only.
+    /// Mac App Store build: sandboxed (native API unavailable).
     case appStore
 
     static var current: SettingsBuild {
@@ -25,9 +25,10 @@ enum SettingsBuild: Equatable {
         #endif
     }
 
-    /// The native engine runs only in the direct build on macOS 27 and later.
+    /// Direct builds always use the native engine (deployment target is macOS 27+).
     func usesNativeEngine(osMajorVersion: Int) -> Bool {
-        self == .direct && osMajorVersion >= 27
+        _ = osMajorVersion
+        return self == .direct
     }
 }
 
@@ -67,7 +68,7 @@ enum SettingsStatus: Equatable {
 
     static func resolve(build: SettingsBuild, osMajorVersion: Int,
                         runsFromApplicationsFolder: Bool, accessibilityMissing: Bool) -> SettingsStatus {
-        guard osMajorVersion >= 27 else { return .working }
+        _ = osMajorVersion
         if build == .appStore { return .appStoreOnMacOS27 }
         // Outside /Applications macOS 27 hides nothing even with the permission,
         // and moving the app can reset the grant, so the move comes first.

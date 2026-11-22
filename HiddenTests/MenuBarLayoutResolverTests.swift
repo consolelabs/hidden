@@ -145,10 +145,10 @@ final class MenuBarLayoutResolverTests: XCTestCase {
 /// bar state, given per-token section overrides (default visible).
 final class SystemItemAllowListTests: XCTestCase {
 
-    func test_defaultsKeepFullUniverseWhenCollapsed() {
+    func test_defaultsKeepKnownModulesWhenCollapsed() {
         XCTAssertEqual(
             SystemItemAllowList.allowed(overrides: [:], bar: .collapsed),
-            Array(0..<64)
+            MenuBarSystemModule.allCases.map(\.token)
         )
     }
 
@@ -160,6 +160,19 @@ final class SystemItemAllowListTests: XCTestCase {
                 "force-hidden clock must stay out for \(bar)"
             )
         }
+    }
+
+    func test_forceHiddenControlCenterOmitsBothBentoTokens() {
+        let overrides: [Int: MenuBarSection] = [
+            MenuBarSystemModule.primaryBentoBox.token: .forcedHidden,
+            MenuBarSystemModule.bentoBox.token: .forcedHidden,
+        ]
+        let allowed = SystemItemAllowList.allowed(overrides: overrides, bar: .collapsed)
+        XCTAssertFalse(allowed.contains(MenuBarSystemModule.primaryBentoBox.token))
+        XCTAssertFalse(allowed.contains(MenuBarSystemModule.bentoBox.token))
+        XCTAssertEqual(allowed.count, MenuBarSystemModule.allCases.count - 2)
+        XCTAssertTrue(allowed.contains(MenuBarSystemModule.clock.token))
+        XCTAssertTrue(allowed.contains(MenuBarSystemModule.wifi.token))
     }
 
     func test_hiddenWifiReturnsOnlyWhenExpanded() {
@@ -178,5 +191,111 @@ final class SystemItemAllowListTests: XCTestCase {
             .contains(MenuBarSystemModule.battery.token))
         XCTAssertTrue(SystemItemAllowList.allowed(overrides: overrides, bar: .expanded(showAlwaysHidden: true))
             .contains(MenuBarSystemModule.battery.token))
+    }
+}
+
+/// FancyTool-style section groups → app allow-list (forcedHidden never joins).
+final class MenuBarSectionGroupsTests: XCTestCase {
+
+    private let sections: [String: MenuBarSection] = [
+        "com.visible": .visible,
+        "com.hidden": .hidden,
+        "com.always": .alwaysHidden,
+        "com.forced": .forcedHidden,
+    ]
+
+    func test_collapsedKeepsOnlyVisible() {
+        XCTAssertEqual(
+            MenuBarSectionGroups.allowedBundles(sections: sections, bar: .collapsed),
+            ["com.visible"])
+    }
+
+    func test_expandedWithoutAlwaysHidden() {
+        XCTAssertEqual(
+            MenuBarSectionGroups.allowedBundles(sections: sections, bar: .expanded(showAlwaysHidden: false)),
+            ["com.hidden", "com.visible"])
+    }
+
+    func test_expandedWithAlwaysHiddenStillOmitsForced() {
+        XCTAssertEqual(
+            MenuBarSectionGroups.allowedBundles(sections: sections, bar: .expanded(showAlwaysHidden: true)),
+            ["com.always", "com.hidden", "com.visible"])
+    }
+}
+
+/// ⌘-drag drop → pinned section write decisions.
+final class PinnedDragApplyTests: XCTestCase {
+
+    func test_hitBundle_picksItemUnderPoint() {
+        let items = [
+            MenuBarInventoryItem(bundleIdentifier: "com.a", frame: CGRect(x: 100, y: 0, width: 22, height: 22)),
+            MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 200, y: 0, width: 22, height: 22)),
+        ]
+        XCTAssertEqual(PinnedDragApply.hitBundle(at: CGPoint(x: 210, y: 11), in: items, excluding: nil), "com.b")
+        XCTAssertNil(PinnedDragApply.hitBundle(at: CGPoint(x: 10, y: 11), in: items, excluding: nil))
+    }
+
+    func test_shouldApply_skipsSystemOwnersIgnoreLocksForcedHiddenAndNoChange() {
+        XCTAssertFalse(PinnedDragApply.shouldApply(
+            bundle: "com.apple.controlcenter", newSection: .hidden, current: .visible, ignoringDrags: []))
+        XCTAssertFalse(PinnedDragApply.shouldApply(
+            bundle: "com.app", newSection: .hidden, current: .visible, ignoringDrags: ["com.app"]))
+        XCTAssertFalse(PinnedDragApply.shouldApply(
+            bundle: "com.app", newSection: .visible, current: .forcedHidden, ignoringDrags: []))
+        XCTAssertFalse(PinnedDragApply.shouldApply(
+            bundle: "com.app", newSection: .hidden, current: .hidden, ignoringDrags: []))
+        XCTAssertTrue(PinnedDragApply.shouldApply(
+            bundle: "com.app", newSection: .hidden, current: .visible, ignoringDrags: []))
+    }
+
+    func test_sectionAtDrop_matchesLayoutResolver() {
+        let arrow = CGRect(x: 490, y: 0, width: 20, height: 22)
+        let always = CGRect(x: 300, y: 0, width: 20, height: 22)
+        XCTAssertEqual(PinnedDragApply.section(of: CGRect(x: 600, y: 0, width: 22, height: 22),
+                                               arrow: arrow, alwaysHidden: always, isLTR: true), .visible)
+        XCTAssertEqual(PinnedDragApply.section(of: CGRect(x: 400, y: 0, width: 22, height: 22),
+                                               arrow: arrow, alwaysHidden: always, isLTR: true), .hidden)
+        XCTAssertEqual(PinnedDragApply.section(of: CGRect(x: 100, y: 0, width: 22, height: 22),
+                                               arrow: arrow, alwaysHidden: always, isLTR: true), .alwaysHidden)
+    }
+
+    func test_isControlDrag_ownBundleOrSeparatorFrames() {
+        let arrow = CGRect(x: 500, y: 1000, width: 20, height: 22)
+        let always = CGRect(x: 300, y: 1000, width: 20, height: 22)
+        XCTAssertTrue(PinnedDragApply.isControlDrag(startBundle: "com.dwarvesv.minimalbar",
+                                                    ownBundle: "com.dwarvesv.minimalbar",
+                                                    startPoint: .zero, arrow: nil, alwaysHidden: nil))
+        XCTAssertTrue(PinnedDragApply.isControlDrag(startBundle: "com.other", ownBundle: "com.dwarvesv.minimalbar",
+                                                    startPoint: CGPoint(x: 505, y: 1010),
+                                                    arrow: arrow, alwaysHidden: always))
+        XCTAssertTrue(PinnedDragApply.isControlDrag(startBundle: nil, ownBundle: "com.dwarvesv.minimalbar",
+                                                    startPoint: CGPoint(x: 305, y: 1010),
+                                                    arrow: arrow, alwaysHidden: always))
+        XCTAssertFalse(PinnedDragApply.isControlDrag(startBundle: "com.other", ownBundle: "com.dwarvesv.minimalbar",
+                                                     startPoint: CGPoint(x: 10, y: 10),
+                                                     arrow: arrow, alwaysHidden: always))
+    }
+
+    func test_updatesAfterBoundaryMove_rezonesAppsAndSkipsForcedHidden() {
+        let arrow = CGRect(x: 490, y: 0, width: 20, height: 22)
+        let always = CGRect(x: 300, y: 0, width: 20, height: 22)
+        let items = [
+            MenuBarInventoryItem(bundleIdentifier: "com.visible", frame: CGRect(x: 600, y: 0, width: 22, height: 22)),
+            MenuBarInventoryItem(bundleIdentifier: "com.nowHidden", frame: CGRect(x: 400, y: 0, width: 22, height: 22)),
+            MenuBarInventoryItem(bundleIdentifier: "com.forced", frame: CGRect(x: 100, y: 0, width: 22, height: 22)),
+            MenuBarInventoryItem(bundleIdentifier: "com.dwarvesv.minimalbar", frame: arrow),
+        ]
+        let current: [String: MenuBarSection] = [
+            "com.visible": .visible,
+            "com.nowHidden": .visible,
+            "com.forced": .forcedHidden,
+        ]
+        let updates = PinnedDragApply.updatesAfterBoundaryMove(
+            items: items, arrow: arrow, alwaysHidden: always, isLTR: true,
+            excluding: "com.dwarvesv.minimalbar",
+            currentSection: { current[$0] },
+            ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.nowHidden"])
+        XCTAssertEqual(updates.first?.section, .hidden)
     }
 }

@@ -211,7 +211,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
                 control: turnOn)]))
             return
         }
-        add(SettingsForm.caption("Each app stays in the section you pick, also after it restarts. ⌘-dragging an icon across the arrow moves it too. Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar). Force Hide never shows an icon, including on expand.".localized))
+        add(SettingsForm.caption("Each app stays in the section you pick, also after it restarts. ⌘-drag an icon across the arrow to move it; the section updates as soon as you drop. Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar). Force Hide never shows an icon, including on expand.".localized))
         add(SettingsForm.caption("System icons".localized))
         add(SettingsGroupView(rows: MenuBarSystemModule.settingsCases.map { systemRow($0, section: system[$0.token] ?? .visible) }))
         add(SettingsForm.caption("Hiding Clock blocks Notification Center from the menu bar. Focus, Siri and Now Playing have no token and may disappear whenever anything is hidden.".localized))
@@ -361,7 +361,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         remove.isBordered = false
         remove.controlSize = .small
         remove.attributedTitle = NSAttributedString(string: title, attributes: [
-            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .font: AppFont.font(ofSize: NSFont.smallSystemFontSize),
             .foregroundColor: NSColor.linkColor,
         ])
         remove.identifier = NSUserInterfaceItemIdentifier(Self.removeIdentifier(for: entry.bundle))
@@ -431,7 +431,7 @@ final class NewTag: NSView {
     static let identifier = NSUserInterfaceItemIdentifier("arrivalsNewTag")
     private let text = "NEW".localized
     private let attributes: [NSAttributedString.Key: Any] = [
-        .font: NSFont.systemFont(ofSize: 9.5, weight: .bold), .foregroundColor: NSColor.white, .kern: 0.4,
+        .font: AppFont.font(ofSize: 9.5, weight: .bold), .foregroundColor: NSColor.white, .kern: 0.4,
     ]
 
     init() {

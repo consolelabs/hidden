@@ -135,11 +135,11 @@ final class ArrivalsPromptView: NSView {
 
     private func build() {
         let title = NSTextField(labelWithString: model.title)
-        title.font = .systemFont(ofSize: 13.5, weight: .semibold)
+        title.font = AppFont.font(ofSize: 13.5, weight: .semibold)
         add(title, spacingAfter: model.subtitle == nil ? 8 : 2)
         if let subtitle = model.subtitle {
             let sub = NSTextField(wrappingLabelWithString: subtitle)
-            sub.font = .systemFont(ofSize: 11.5)
+            sub.font = AppFont.font(ofSize: 11.5)
             sub.textColor = .secondaryLabelColor
             sub.preferredMaxLayoutWidth = innerWidth
             add(sub, spacingAfter: 4)
@@ -178,10 +178,10 @@ final class ArrivalsPromptView: NSView {
         icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
 
         let name = NSTextField(labelWithString: row.name)
-        name.font = .systemFont(ofSize: 13)
+        name.font = AppFont.font(ofSize: 13)
         name.lineBreakMode = .byTruncatingTail
         let caption = NSTextField(wrappingLabelWithString: row.caption)
-        caption.font = .systemFont(ofSize: 11)
+        caption.font = AppFont.font(ofSize: 11)
         caption.textColor = .secondaryLabelColor
         caption.maximumNumberOfLines = 3
         let controls = controlsView(for: row)
@@ -234,7 +234,7 @@ final class ArrivalsPromptView: NSView {
             return controls
         case .kept:
             let pill = NSTextField(labelWithString: "\u{25CF} " + "Kept".localized)
-            pill.font = .systemFont(ofSize: 11, weight: .medium)
+            pill.font = AppFont.font(ofSize: 11, weight: .medium)
             pill.textColor = .systemGreen
             return pill
         case .notice:
@@ -253,7 +253,7 @@ final class ArrivalsPromptView: NSView {
         footer.edgeInsets = NSEdgeInsets(top: 8, left: 4, bottom: 0, right: 4)
         func label(_ text: String, width: CGFloat) -> NSTextField {
             let field = NSTextField(wrappingLabelWithString: text)
-            field.font = .systemFont(ofSize: 11)
+            field.font = AppFont.font(ofSize: 11)
             field.textColor = .secondaryLabelColor
             field.preferredMaxLayoutWidth = width
             field.translatesAutoresizingMaskIntoConstraints = false
@@ -274,7 +274,7 @@ final class ArrivalsPromptView: NSView {
             settings.isBordered = false
             settings.controlSize = .small
             settings.attributedTitle = NSAttributedString(string: "Settings\u{2026}".localized, attributes: [
-                .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.linkColor,
+                .font: AppFont.font(ofSize: 11), .foregroundColor: NSColor.linkColor,
             ])
             settings.identifier = NSUserInterfaceItemIdentifier(Self.settingsIdentifier)
             footer.addArrangedSubview(settings)

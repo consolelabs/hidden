@@ -30,30 +30,27 @@ final class SettingsModelTests: XCTestCase {
         #endif
     }
 
-    // Given each build, OS and registration
+    // Given each build and registration
     // When listing the tabs
-    // Then Icons needs all three: direct build, macOS 27, the pane registered
+    // Then Icons needs the direct build and the pane registered
     func test_menuBarAppsTab_onlyWithPinnedSections() {
         let base: [SettingsTab] = [.general, .appearance, .advanced, .about]
+        let withApps: [SettingsTab] = [.general, .menuBarApps, .appearance, .advanced, .about]
         XCTAssertEqual(SettingsTab.visibleTabs(build: .direct, osMajorVersion: 27, menuBarAppsAvailable: false), base)
-        XCTAssertEqual(SettingsTab.visibleTabs(build: .direct, osMajorVersion: 26, menuBarAppsAvailable: true), base)
+        XCTAssertEqual(SettingsTab.visibleTabs(build: .direct, osMajorVersion: 27, menuBarAppsAvailable: true), withApps)
         XCTAssertEqual(SettingsTab.visibleTabs(build: .appStore, osMajorVersion: 27, menuBarAppsAvailable: true), base)
-        XCTAssertEqual(SettingsTab.visibleTabs(build: .direct, osMajorVersion: 28, menuBarAppsAvailable: true),
-                       [.general, .menuBarApps, .appearance, .advanced, .about])
     }
 
     // MARK: status card
 
-    // Given every combination of build, OS, install location and permission
+    // Given build, install location and permission
     // When picking the status card
-    // Then macOS 26 is always fine, the App Store build on 27 says so, and the
-    //      direct build asks for the move before the permission
+    // Then the App Store build warns, and the direct build asks for the move
+    // before the permission
     func test_statusCard_picksTheMostBlockingState() {
         func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false) -> SettingsStatus {
             SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications, accessibilityMissing: axMissing)
         }
-        XCTAssertEqual(status(.direct, 26, inApplications: false, axMissing: true), .working)
-        XCTAssertEqual(status(.appStore, 26), .working)
         XCTAssertEqual(status(.appStore, 27), .appStoreOnMacOS27)
         XCTAssertEqual(status(.appStore, 27, inApplications: false, axMissing: true), .appStoreOnMacOS27)
         XCTAssertEqual(status(.direct, 27), .working)
@@ -88,7 +85,6 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(PreviewBoundary.forEngine(native: true), .arrow)
         XCTAssertEqual(PreviewBoundary.forEngine(native: false), .separator)
         XCTAssertTrue(SettingsBuild.direct.usesNativeEngine(osMajorVersion: 27))
-        XCTAssertFalse(SettingsBuild.direct.usesNativeEngine(osMajorVersion: 26))
         XCTAssertFalse(SettingsBuild.appStore.usesNativeEngine(osMajorVersion: 27))
     }
 

@@ -152,7 +152,7 @@ enum PaletteSnapshot {
             NSBezierPath(roundedRect: rect, xRadius: 11, yRadius: 11).fill()
             let style = NSMutableParagraphStyle()
             style.alignment = .center
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 26, weight: .bold),
+            let attributes: [NSAttributedString.Key: Any] = [.font: AppFont.font(ofSize: 26, weight: .bold),
                                                               .foregroundColor: NSColor.white, .paragraphStyle: style]
             let text = NSAttributedString(string: letter, attributes: attributes)
             let height = text.size().height

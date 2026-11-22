@@ -66,20 +66,30 @@ enum ArrowStyle: String, CaseIterable {
         return preview
     }
 
+    /// Drawn size for menu-bar glyphs. The bar itself is ~22pt; stay under that.
+    static let menuBarGlyphSide: CGFloat = 18
+
     // The collapsed arrow points toward the hidden icons ("<" on an LTR menu
     // bar); the expanded one points back. Right-to-left languages mirror both.
     private func image(isCollapsed: Bool, isLTR: Bool) -> NSImage? {
         let pointsLeft = isCollapsed == isLTR
         switch self {
         case .arrow:
-            return NSImage(named: NSImage.Name(pointsLeft ? "ic_expand" : "ic_collapse"))
+            return Self.menuBarSized(NSImage(named: NSImage.Name(pointsLeft ? "ic_expand" : "ic_collapse")))
         case .chevron:
-            return Self.symbol(pointsLeft ? "chevron.left" : "chevron.right", pointSize: 12, weight: .medium)
+            return Self.symbol(pointsLeft ? "chevron.left" : "chevron.right", pointSize: 14, weight: .medium)
         case .dot:
-            return Self.symbol(isCollapsed ? "circle.fill" : "circle", pointSize: 8, weight: .regular)
+            return Self.symbol(isCollapsed ? "circle.fill" : "circle", pointSize: 10, weight: .regular)
         case .line:
-            return Self.lineImage(length: isCollapsed ? 7 : 14)
+            return Self.lineImage(length: isCollapsed ? 16 : 8)
         }
+    }
+
+    /// Copy so `NSImage(named:)` cache is not mutated; scale to `menuBarGlyphSide`.
+    static func menuBarSized(_ image: NSImage?) -> NSImage? {
+        guard let image = image?.copy() as? NSImage else { return nil }
+        image.size = NSSize(width: menuBarGlyphSide, height: menuBarGlyphSide)
+        return image
     }
 
     private static func symbol(_ name: String, pointSize: CGFloat, weight: NSFont.Weight) -> NSImage? {
@@ -89,13 +99,15 @@ enum ArrowStyle: String, CaseIterable {
         return image
     }
 
-    /// A thin horizontal bar drawn as a template: short while collapsed, long
+    /// A thin horizontal bar drawn as a template: long while collapsed, short
     /// while expanded, so the two states still read apart.
     private static func lineImage(length: CGFloat) -> NSImage {
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
-            let bar = NSRect(x: rect.midX - length / 2, y: rect.midY - 0.75, width: length, height: 1.5)
+        let side = menuBarGlyphSide
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            let thickness: CGFloat = 1.75
+            let bar = NSRect(x: rect.midX - length / 2, y: rect.midY - thickness / 2, width: length, height: thickness)
             NSColor.black.setFill()
-            NSBezierPath(roundedRect: bar, xRadius: 0.75, yRadius: 0.75).fill()
+            NSBezierPath(roundedRect: bar, xRadius: thickness / 2, yRadius: thickness / 2).fill()
             return true
         }
         image.isTemplate = true
@@ -104,6 +116,23 @@ enum ArrowStyle: String, CaseIterable {
 }
 
 struct Assets {
+    /// Vertical capsule for the always-hidden / separator status items — same
+    /// proportions as the Settings "Translucent bar" preview (rounded pill).
+    static var separatorLineImage: NSImage {
+        let side = ArrowStyle.menuBarGlyphSide
+        let thickness: CGFloat = 3
+        let length: CGFloat = 12
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            let bar = NSRect(x: rect.midX - thickness / 2, y: rect.midY - length / 2,
+                             width: thickness, height: length)
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: bar, xRadius: thickness / 2, yRadius: thickness / 2).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
     /// Opacity of the arrow while the bar is collapsed and stealth mode is on:
     /// nearly invisible, but still there to find and click.
     static let stealthExpandIconAlpha: CGFloat = 0.05

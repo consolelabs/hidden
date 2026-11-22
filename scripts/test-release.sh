@@ -443,7 +443,7 @@ appcast_run() { # case-name prior-app-key [verify-ok|bad-version] : leaves rc, s
     T=""; make_tmp; setup_traps
     OUT="$d/out"; OP_SOURCE=connect; VER=1.12.0; BUILD=19; PRIOR_TAG=v1.11.2; HELPER="$H"
     EXPORT_APP="$(make_bundle "$d/export" "$PUB")"
-    /usr/libexec/PlistBuddy -c 'Add :LSMinimumSystemVersion string 13.0' "$EXPORT_APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c 'Add :LSMinimumSystemVersion string 27.0' "$EXPORT_APP/Contents/Info.plist"
     cp "$F/notes-1.12.0.html" "$OUT/release-notes.html"
     VZIP="$OUT/Hidden-Bar-v$VER-macos.zip"; cp "$F/payload.bin" "$VZIP"; ZIP_LEN="$(stat -f %z "$VZIP")"; ZIP_SIG="$SIG"
     sed "s|length=\"2026759\"|length=\"$prior_len\"|" "$F/prior-1.xml" > "$T/prior-appcast.xml"

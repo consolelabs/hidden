@@ -90,7 +90,7 @@ class PreferencesViewController: SettingsPaneController {
 
         if context.usesNativeEngine {
             let value = NSTextField(labelWithString: "")
-            value.font = .systemFont(ofSize: NSFont.systemFontSize)
+            value.font = AppFont.font(ofSize: NSFont.systemFontSize)
             accessibilityValue = value
             let capture = boundSwitch(UserDefaults.Key.showWholeBarWhenCaptureStarts,
                                       read: { Preferences.showWholeBarWhenCaptureStarts },
@@ -188,7 +188,7 @@ class PreferencesViewController: SettingsPaneController {
 
     private func addPresentationHowItWorks() {
         let title = NSTextField(labelWithString: "How it works".localized)
-        title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
+        title.font = AppFont.font(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         title.textColor = .secondaryLabelColor
         let labels = Self.howItWorksLines.map { SettingsForm.caption($0.localized) }
         let stack = NSStackView(views: [title] + labels)
@@ -235,11 +235,11 @@ class PreferencesViewController: SettingsPaneController {
         if let accessibilityValue {
             let missing = status == .needsAccessibility || (context.statusOverride == nil && AccessibilityPermission.shared.isMissing)
             let dot = NSAttributedString(string: "● ", attributes: [.foregroundColor: missing ? NSColor.systemOrange : NSColor.systemGreen,
-                                                                   .font: NSFont.systemFont(ofSize: 10)])
+                                                                   .font: AppFont.font(ofSize: 10)])
             let text = NSMutableAttributedString(attributedString: dot)
             text.append(NSAttributedString(string: (missing ? "Off" : "Allowed").localized,
                                            attributes: [.foregroundColor: missing ? NSColor.systemOrange : NSColor.systemGreen,
-                                                        .font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]))
+                                                        .font: AppFont.font(ofSize: NSFont.systemFontSize)]))
             accessibilityValue.attributedStringValue = text
         }
     }

@@ -11,6 +11,8 @@ import AppKit
 
 /// One line of state at the top of General, with at most one button.
 final class StatusCardView: NSView {
+    private let glass = SettingsGlass.make()
+    private let content = NSView()
     private let badge = StatusBadgeView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let captionLabel = SettingsForm.caption("")
@@ -21,7 +23,8 @@ final class StatusCardView: NSView {
     init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.font = AppFont.font(ofSize: NSFont.systemFontSize, weight: .semibold)
         titleLabel.lineBreakMode = .byWordWrapping
         titleLabel.maximumNumberOfLines = 2
         button.bezelStyle = .rounded
@@ -35,23 +38,24 @@ final class StatusCardView: NSView {
         texts.spacing = 2
         for view in [badge, texts, button] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
+            content.addSubview(view)
         }
+        SettingsGlass.install(glass, in: self, content: content)
         texts.setContentHuggingPriority(.defaultLow, for: .horizontal)
         texts.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
         NSLayoutConstraint.activate([
-            badge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            badge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badge.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+            badge.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             badge.widthAnchor.constraint(equalToConstant: 28),
             badge.heightAnchor.constraint(equalToConstant: 28),
             texts.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 14),
-            texts.topAnchor.constraint(equalTo: topAnchor, constant: 11),
-            texts.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -11),
-            button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            button.centerYAnchor.constraint(equalTo: centerYAnchor),
+            texts.topAnchor.constraint(equalTo: content.topAnchor, constant: 11),
+            texts.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -11),
+            button.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            button.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             button.leadingAnchor.constraint(greaterThanOrEqualTo: texts.trailingAnchor, constant: 16),
-            texts.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -14),
+            texts.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -14),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 54),
         ])
     }
@@ -95,12 +99,17 @@ final class StatusCardView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-        SettingsColors.groupFill.setFill()
-        path.fill()
-        (status.isWarning ? NSColor.systemOrange.withAlphaComponent(0.6) : SettingsColors.groupStroke).setStroke()
-        path.lineWidth = 1
+        guard status.isWarning else { return }
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+                                xRadius: SettingsMetrics.groupRadius, yRadius: SettingsMetrics.groupRadius)
+        NSColor.systemOrange.withAlphaComponent(0.65).setStroke()
+        path.lineWidth = 1.5
         path.stroke()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }
 
@@ -188,7 +197,7 @@ final class MenuBarPreviewView: NSView {
 
     private func width(of item: Item) -> CGFloat {
         if case .clock = item {
-            return (Self.clockText as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 13)]).width + 4
+            return (Self.clockText as NSString).size(withAttributes: [.font: AppFont.font(ofSize: 13)]).width + 4
         }
         return 22
     }
@@ -229,7 +238,7 @@ final class MenuBarPreviewView: NSView {
                 NSRect(x: left, y: 30, width: 1, height: 7).fill()
                 NSRect(x: right - 1, y: 30, width: 1, height: 7).fill()
             }
-            let font = zone.isEdge ? NSFont.systemFont(ofSize: 11, weight: .semibold) : NSFont.systemFont(ofSize: 11)
+            let font = zone.isEdge ? AppFont.font(ofSize: 11, weight: .semibold) : AppFont.font(ofSize: 11)
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font, .foregroundColor: zone.isEdge ? NSColor.controlAccentColor : NSColor.secondaryLabelColor,
             ]
@@ -265,7 +274,7 @@ final class MenuBarPreviewView: NSView {
             NSColor.labelColor.setFill()
             NSBezierPath(roundedRect: NSRect(x: frame.midX - 1, y: frame.midY - 7, width: 2, height: 14), xRadius: 1, yRadius: 1).fill()
         case .clock:
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.menuBarFont(ofSize: 13), .foregroundColor: NSColor.labelColor]
+            let attributes: [NSAttributedString.Key: Any] = [.font: AppFont.font(ofSize: 13), .foregroundColor: NSColor.labelColor]
             let size = (Self.clockText as NSString).size(withAttributes: attributes)
             (Self.clockText as NSString).draw(at: NSPoint(x: frame.minX + 2, y: frame.midY - size.height / 2), withAttributes: attributes)
         }
