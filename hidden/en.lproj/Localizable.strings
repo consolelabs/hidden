@@ -79,6 +79,7 @@ Steps to view always hidden icons:
 /* Settings window (1.12) */
 "General" = "General";
 "Icons" = "Icons";
+"Loading…" = "Loading…";
 "Appearance" = "Appearance";
 "Advanced" = "Advanced";
 "About" = "About";

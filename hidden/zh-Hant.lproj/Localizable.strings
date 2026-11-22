@@ -67,6 +67,7 @@
 /* Settings window (1.12) */
 "General" = "一般";
 "Icons" = "圖示";
+"Loading…" = "載入中…";
 "Appearance" = "外觀";
 "Advanced" = "進階";
 "About" = "關於";

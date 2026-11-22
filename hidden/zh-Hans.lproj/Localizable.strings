@@ -54,6 +54,7 @@
 /* Settings window (1.12) */
 "General" = "通用";
 "Icons" = "图标";
+"Loading…" = "加载中…";
 "Appearance" = "外观";
 "Advanced" = "高级";
 "About" = "关于";

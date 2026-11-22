@@ -89,6 +89,10 @@ class PreferencesWindowController: NSWindowController {
     let tabs: [SettingsTab]
     private(set) var selectedTab: SettingsTab = .general
     private var panes: [SettingsTab: NSViewController] = [:]
+    /// Bumps on every `select` so a deferred Icons install is dropped if the
+    /// user already picked another tab.
+    private var paneInstallGeneration = 0
+    private let paneLoading = SettingsPaneLoadingView()
     /// Text-only tabs in a glass pill, level with the traffic lights.
     let tabControl = SettingsTabSegmentedControl()
     private let tabPill = SettingsGlassPillView()
@@ -200,20 +204,78 @@ class PreferencesWindowController: NSWindowController {
     func select(_ tab: SettingsTab, animate: Bool = false) {
         guard let index = tabs.firstIndex(of: tab), let window else { return }
         let switching = tab != selectedTab
-        let old = pane(selectedTab)
+        let previous = panes[selectedTab]
         selectedTab = tab
         let controller = pane(tab)
         tabControl.selectedSegment = index
         // Hidden in the titlebar, but still the window's name in the Window menu and to VoiceOver.
         window.title = tab.titleKey.localized
-        guard switching || old.view.superview == nil else { return }
+        let alreadyShowing = controller.isViewLoaded && controller.view.superview != nil
+        guard switching || !alreadyShowing else { return }
 
-        // Swap panes without AppKit's implicit animations — Liquid Glass + an
-        // animated window resize made every tab click feel sticky.
+        paneInstallGeneration += 1
+        let generation = paneInstallGeneration
+
+        // Clear the previous pane now so the tab pill can paint before Icons
+        // builds its rows (icon loads are 10–20 ms each on first visit).
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
             context.allowsImplicitAnimation = false
-            old.view.removeFromSuperview()
+            if previous?.isViewLoaded == true {
+                previous?.view.removeFromSuperview()
+            }
+            hidePaneLoading()
+            detachPaneScroll()
+        }
+
+        let install = { [weak self] in
+            guard let self,
+                  self.paneInstallGeneration == generation,
+                  self.selectedTab == tab else { return }
+            self.installPane(controller, animate: animate)
+        }
+        // Visible window + first load: defer so mouse-down returns and the
+        // selection pill redraws. Snapshots / unit tests keep the window hidden
+        // and stay synchronous.
+        if !controller.isViewLoaded, window.isVisible {
+            showPaneLoading()
+            DispatchQueue.main.async(execute: install)
+        } else {
+            install()
+        }
+    }
+
+    private func showPaneLoading() {
+        paneLoading.translatesAutoresizingMaskIntoConstraints = false
+        paneLoading.start()
+        if paneLoading.superview !== paneHost {
+            paneHost.addSubview(paneLoading)
+            NSLayoutConstraint.activate([
+                paneLoading.centerXAnchor.constraint(equalTo: paneHost.centerXAnchor),
+                paneLoading.centerYAnchor.constraint(equalTo: paneHost.centerYAnchor),
+                paneLoading.leadingAnchor.constraint(greaterThanOrEqualTo: paneHost.leadingAnchor, constant: SettingsMetrics.sideInset),
+                paneLoading.trailingAnchor.constraint(lessThanOrEqualTo: paneHost.trailingAnchor, constant: -SettingsMetrics.sideInset),
+            ])
+        }
+        // Keep the previous pane height so the window does not jump while loading.
+        if paneHeight?.constant ?? 0 < 120 {
+            paneHeight?.constant = 180
+        }
+    }
+
+    private func hidePaneLoading() {
+        paneLoading.stop()
+        paneLoading.removeFromSuperview()
+    }
+
+    /// Puts `controller` in `paneHost`, sizes the window to it, and turns on
+    /// scrolling when the pane is taller than the cap.
+    private func installPane(_ controller: NSViewController, animate: Bool) {
+        guard let window else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            context.allowsImplicitAnimation = false
+            hidePaneLoading()
             controller.view.removeFromSuperview()
             detachPaneScroll()
             controller.view.translatesAutoresizingMaskIntoConstraints = false
@@ -250,8 +312,6 @@ class PreferencesWindowController: NSWindowController {
             newFrame.size = frame.size
             window.setFrame(newFrame, display: true, animate: animate && window.isVisible)
         }
-        // Prefs already push live updates via notifications. Icons rebuilds in
-        // viewWillAppear when the list may have grown while another tab was up.
     }
 
     /// Puts `pane` in a vertical scroll view the width of the window, pinned to
@@ -345,6 +405,50 @@ final class SettingsGlassPillView: NSView {
             control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -4),
             control.heightAnchor.constraint(greaterThanOrEqualToConstant: 28),
         ])
+    }
+}
+
+/// Spinner + label shown while a deferred Settings pane (Icons) builds its rows.
+final class SettingsPaneLoadingView: NSView {
+    private let spinner = NSProgressIndicator()
+    private let label = NSTextField(labelWithString: "Loading…".localized)
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        spinner.style = .spinning
+        spinner.controlSize = .regular
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        label.font = AppFont.font(ofSize: NSFont.smallSystemFontSize)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .center
+        label.translatesAutoresizingMaskIntoConstraints = false
+        let stack = NSStackView(views: [spinner, label])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Loading…".localized)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func start() {
+        label.stringValue = "Loading…".localized
+        setAccessibilityLabel(label.stringValue)
+        spinner.startAnimation(nil)
+    }
+
+    func stop() {
+        spinner.stopAnimation(nil)
     }
 }
 
