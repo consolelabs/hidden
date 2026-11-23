@@ -68,6 +68,9 @@ private final class FakeVisibility: NativeVisibilityProviding {
 
     var isAvailable = true
     var requests: [Request] = []
+    // Which requests already answered, so settling a list twice is a test bug
+    // rather than a silently repeated activation.
+    private(set) var settled: Set<Int> = []
 
     func activate(allowedSystemItems: [Int],
                   allowedBundleIdentifiers: [String],
@@ -77,13 +80,51 @@ private final class FakeVisibility: NativeVisibilityProviding {
 
     @discardableResult
     func succeed(_ index: Int) -> FakeAssertion {
+        // An engine that asked for nothing used to trap here, which aborted the
+        // whole suite and marked every later test as a crash. Report the missing
+        // activation instead, so one broken case cannot hide the rest.
+        guard requests.indices.contains(index) else {
+            XCTFail("the engine asked for no activation (index \(index), \(requests.count) requests)")
+            return FakeAssertion(allowed: [])
+        }
+        guard settled.insert(index).inserted else {
+            XCTFail("activation \(index) was already answered")
+            return FakeAssertion(allowed: requests[index].bundles)
+        }
         let assertion = FakeAssertion(allowed: requests[index].bundles)
         requests[index].completion(.success(assertion))
         return assertion
     }
 
     func fail(_ index: Int) {
+        guard requests.indices.contains(index) else {
+            XCTFail("the engine asked for no activation (index \(index), \(requests.count) requests)")
+            return
+        }
+        guard settled.insert(index).inserted else {
+            XCTFail("activation \(index) was already answered")
+            return
+        }
         requests[index].completion(.failure(NSError(domain: "test", code: 1)))
+    }
+
+    /// Answers every request still outstanding, including the ones the engine
+    /// drains out of its queue when an earlier activation lands. The engine holds
+    /// one activation at a time and queues the rest, so a test that waits for "the
+    /// bar to settle" cannot know how many requests that takes in advance.
+    @discardableResult
+    func settleEveryRequest(limit: Int = 8) -> [FakeAssertion] {
+        var settledAssertions: [FakeAssertion] = []
+        var rounds = 0
+        while let next = requests.indices.first(where: { !settled.contains($0) }) {
+            rounds += 1
+            guard rounds <= limit else {
+                XCTFail("the engine kept asking for more than \(limit) activations")
+                break
+            }
+            settledAssertions.append(succeed(next))
+        }
+        return settledAssertions
     }
 }
 
@@ -405,7 +446,10 @@ final class MultiDisplayLayoutTests: XCTestCase {
         // side from being displayed there for good.
         inventory.items = [listed("com.saved", on: portrait, fromRight: 150)]
         engine.collapse { _ in }
-        XCTAssertEqual(visibility.requests.last?.bundles, ["com.dwarvesv.minimalbar", "com.saved"])
+        // `com.visible` was in the first read, so its remembered section keeps it
+        // allowed; an app with no icon can be in the list without any effect.
+        XCTAssertEqual(visibility.requests.last?.bundles,
+                       ["com.dwarvesv.minimalbar", "com.saved", "com.visible"])
         XCTAssertEqual(pinned.sections["com.saved"], .visible)
     }
 
@@ -606,7 +650,9 @@ final class FailOpenEngineTests: XCTestCase {
         let engine = makeEngine()
         var results: [CollapseResult] = []
         engine.collapse { results.append($0) }
-        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.apple.controlcenter"])
+        // Control Center's own extras are allowed through the system item tokens,
+        // not as an app: `bundleUniverse` leaves its bundle out of the app list.
+        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar"])
 
         inventory.items = [clock, item("com.hidden", x: 1100)]
         let hiding = visibility.succeed(0)
@@ -1223,16 +1269,19 @@ final class NativeVisibilityEngineTests: XCTestCase {
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
 
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
 
         engine.collapse { _ in }
-        visibility.succeed(visibility.requests.count - 1)
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
 
         engine.expand()
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
     }
 
@@ -1280,28 +1329,33 @@ final class NativeVisibilityEngineTests: XCTestCase {
     }
 
     // Hiding the always-hidden section takes its separator with it, as it did
-    // before macOS 27; it only goes once the icons are actually hidden.
+    // before macOS 27; it only goes once the icons are actually hidden, so every
+    // step here waits for the hold to land.
     func testAlwaysHiddenSeparatorHidesWithItsSection() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
-        XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
+        visibility.settleEveryRequest()
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 16, "the section is shown, so is its separator")
 
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
-        XCTAssertEqual(items.alwaysHiddenItem?.length, 16, "read where it is before hiding anything")
-        visibility.succeed(visibility.requests.count - 1)
+        // With a restriction in place the tuck is applied before the re-hold:
+        // Force Hide often keeps the same allow-list, so the re-hold may ask macOS
+        // nothing and the control would never leave the bar.
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0, "tucked as soon as the preference says so")
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false, "out of the bar, not just zero width")
 
         engine.collapse { _ in }
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0, "does not flash while collapsing")
-        visibility.succeed(visibility.requests.count - 1)
 
         engine.expand()
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0, "does not flash while expanding")
-        visibility.succeed(visibility.requests.count - 1)
-        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
 
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
     }
@@ -1311,7 +1365,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
     func testAlwaysHiddenSeparatorEnabledWhileCollapsedStaysOutOfTheBar() {
         let engine = makeEngine()
         engine.collapse { _ in }
-        visibility.succeed(visibility.requests.count - 1)
+        visibility.settleEveryRequest()
 
         items.alwaysHiddenItem?.isVisible = true
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
@@ -1319,6 +1373,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
 
         engine.expand()
+        visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
     }
@@ -2090,7 +2145,9 @@ final class AppsLaunchedWhileHidingTests: XCTestCase {
 
         inventory.items = [item("com.always", x: 900)]
         _ = collapsed(engine)
-        XCTAssertEqual(visibility.requests.last?.bundles, [own])
+        // The apps the read no longer lists keep the section they were last read
+        // in, which is what places them when they run again while hiding.
+        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.visible"])
 
         engine.applicationLaunched("com.hidden")
         engine.applicationLaunched("com.always")
@@ -2275,6 +2332,7 @@ final class PinnedSectionsTests: XCTestCase {
     private var visibility: FakeVisibility!
     private var observed: InMemorySectionMemory!
     private var table: InMemorySectionMemory!
+    private var placed: InMemoryPlacedSections!
     private var pins = true
     private var dragLocked: Set<String> = []
 
@@ -2286,6 +2344,7 @@ final class PinnedSectionsTests: XCTestCase {
         visibility = FakeVisibility()
         observed = InMemorySectionMemory()
         table = InMemorySectionMemory()
+        placed = InMemoryPlacedSections()
         pins = true
         dragLocked = []
     }
@@ -2299,15 +2358,26 @@ final class PinnedSectionsTests: XCTestCase {
                                       isLTR: { true },
                                       sectionMemory: observed,
                                       pinnedSections: table,
+                                      placedSections: placed,
                                       pinsSections: { [unowned self] in pins },
                                       ignoredDrags: { [unowned self] in dragLocked })
     }
 
+    // Settles anything still in flight first: the engine holds one activation at a
+    // time and queues the rest, so a click that lands on top of a pending hold asks
+    // macOS nothing until that one answers.
     @discardableResult
     private func collapse(_ engine: NativeVisibilityEngine) -> [String] {
+        visibility.settleEveryRequest()
+        let before = visibility.requests.count
         engine.collapse { _ in }
-        visibility.succeed(visibility.requests.count - 1)
-        return visibility.requests.last?.bundles ?? []
+        guard visibility.requests.count > before else {
+            XCTFail("the collapse asked macOS for nothing")
+            return []
+        }
+        let asked = visibility.requests[before].bundles
+        visibility.settleEveryRequest()
+        return asked
     }
 
     private func move(_ bundle: String, to x: CGFloat) {
@@ -2315,21 +2385,25 @@ final class PinnedSectionsTests: XCTestCase {
     }
 
     // Given an app the user keeps visible
-    // When it relaunches while the bar is collapsed and macOS puts its icon far left
-    // Then the next collapse keeps it visible and the table is unchanged
-    func testARelaunchedAppKeepsItsSectionWhereverMacOSPutsItsIcon() {
+    // When it relaunches while the bar is collapsed and macOS puts its icon left
+    // Then the pin follows the icon across the arrow and the collapse still lands
+    //
+    // The read is the truth for an unplaced pin (#366 drift): keeping the old
+    // section here left the icon sitting among the hidden ones. What the user
+    // placed by hand is exempt, see `testResolverKeepsTheSectionTheUserPlaced`.
+    func testARelaunchedAppFollowsItsIconAcrossTheArrow() {
         let engine = makeEngine()
         XCTAssertEqual(collapse(engine), [own, "com.visible"])
         engine.applicationLaunched("com.visible")
         engine.expand()
         move("com.visible", to: 1150)
-        XCTAssertEqual(collapse(engine), [own, "com.visible"])
-        XCTAssertEqual(table.sections["com.visible"], .visible)
-        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(collapse(engine), [own], "the icon sits left of the arrow, so the app hides with it")
+        XCTAssertEqual(table.sections["com.visible"], .hidden, "the table keeps up with the icon")
+        XCTAssertEqual(engine.state, .collapsed, "hiding everything is still a collapse")
 
-        // Later collapses with the icon still there keep it visible too.
+        // Later collapses with the icon still there keep it hidden too.
         engine.expand()
-        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+        XCTAssertEqual(collapse(engine), [own])
     }
 
     // Given an app whose icons Accessibility cannot place (Little Snitch, #502)
@@ -2340,16 +2414,19 @@ final class PinnedSectionsTests: XCTestCase {
         let engine = makeEngine()
         XCTAssertEqual(collapse(engine), [own, "at.obdev.littlesnitch.agent", "com.visible"])
         engine.expand()
-        table.sections["at.obdev.littlesnitch.agent"] = .hidden
+        // A pin the app defaulted to is still a reading. Choosing hidden by hand is
+        // intent, so it goes through the edit that records it as placed.
+        PinnedSectionEdits.set(.hidden, for: "at.obdev.littlesnitch.agent", in: table, placed: placed)
         XCTAssertEqual(collapse(engine), [own, "com.visible"])
         XCTAssertEqual(table.sections["at.obdev.littlesnitch.agent"], .hidden)
     }
 
     // Given an app that recreates its status item without relaunching (BitBar, SwiftBar)
-    // When its icon lands on another side of the arrow without a ⌘-drag
-    // Then every pinned section holds — reflow is not a drag (Ignore drags is
-    // enforced by PinnedDragMonitor when the user does ⌘-drag).
-    func testAnAppIgnoringDragsKeepsItsSectionWhenItsIconMoves() {
+    // When two icons swap sides of the arrow without a ⌘-drag
+    // Then both pins follow their icons, because the read is what the bar shows
+    // ("Ignore drags" stops ⌘-drag from editing the table, in PinnedDragMonitor;
+    // it does not make the sections disagree with where the icons are).
+    func testAReflowThatSwapsIconsSwapsTheirSections() {
         table.sections = ["com.visible": .visible, "com.hidden": .hidden]
         dragLocked = ["com.visible"]
         let engine = makeEngine()
@@ -2357,9 +2434,9 @@ final class PinnedSectionsTests: XCTestCase {
         engine.expand()
         move("com.visible", to: 1120)
         move("com.hidden", to: 1450)
-        XCTAssertEqual(collapse(engine), [own, "com.visible"])
-        XCTAssertEqual(table.sections["com.visible"], .visible, "the flagged app keeps its pinned section")
-        XCTAssertEqual(table.sections["com.hidden"], .hidden, "reflow alone does not rewrite an unflagged pin either")
+        XCTAssertEqual(collapse(engine), [own, "com.hidden"])
+        XCTAssertEqual(table.sections["com.visible"], .hidden, "its icon is left of the arrow now")
+        XCTAssertEqual(table.sections["com.hidden"], .visible, "and this one right of it")
     }
 
     func testTheDragLocksPersistAsABundleList() throws {
@@ -2386,26 +2463,28 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertEqual(observed.sections["com.visible"], .hidden)
     }
 
-    // Reflow (AH icons appearing, macOS shuffling) must not rewrite pins — only
-    // ⌘-drag via PinnedDragMonitor / Settings edits do. A position change on the
-    // next unrestricted read used to look like a drag and shove apps left.
-    func testAPositionChangeWithoutADragDoesNotEditTheTable() {
+    // A reflow (always-hidden icons coming back, macOS shuffling the bar) is not a
+    // ⌘-drag, so a move that stays on the same side of the arrow changes nothing.
+    // A move that crosses it is a different thing: the icon is then in the other
+    // section for real, and the pin follows (see the two tests above).
+    func testAMoveWithinItsOwnSectionLeavesThePinAlone() {
         let engine = makeEngine()
         collapse(engine)
         engine.expand()
-        move("com.hidden", to: 1450)
-        XCTAssertEqual(collapse(engine), [own, "com.visible"], "pin stays hidden; allow-list unchanged")
+        move("com.hidden", to: 1150)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "still left of the arrow; allow-list unchanged")
         XCTAssertEqual(table.sections["com.hidden"], .hidden)
 
         engine.expand()
-        move("com.visible", to: 1120)
-        XCTAssertEqual(collapse(engine), [own, "com.visible"], "pin stays visible despite a leftward reflow")
+        move("com.visible", to: 1350)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "still right of it")
         XCTAssertEqual(table.sections["com.visible"], .visible)
     }
 
     // Given an app Hidden Bar has never seen
-    // When it starts and macOS puts its icon on the hidden side
-    // Then it is shown, and stays shown on later reads of the same position
+    // When it starts
+    // Then it is shown at once, and a read that finds its icon right of the arrow
+    // keeps it visible on the collapses after that
     func testANeverSeenAppStartsVisibleAndStaysVisible() {
         let engine = makeEngine()
         collapse(engine)
@@ -2415,12 +2494,12 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertNil(table.sections["com.new"], "an app without an icon in a read is not added")
 
         engine.expand()
-        inventory.items.append(item("com.new", x: 1150))
+        inventory.items.append(item("com.new", x: 1350))
         XCTAssertEqual(collapse(engine), [own, "com.new", "com.visible"])
         XCTAssertEqual(table.sections["com.new"], .visible)
 
         engine.expand()
-        XCTAssertEqual(collapse(engine), [own, "com.new", "com.visible"], "an unchanged position is not a drag")
+        XCTAssertEqual(collapse(engine), [own, "com.new", "com.visible"], "an unchanged position keeps it visible")
     }
 
     func testAppsAlreadyRunningWithNoTableEntryTakeTheirPosition() {
@@ -2433,7 +2512,10 @@ final class PinnedSectionsTests: XCTestCase {
     func testAPreferencesEditOutlivesTheNextRead() {
         let engine = makeEngine()
         collapse(engine)
-        PinnedSectionEdits.set(.hidden, for: "com.visible", in: table)
+        // `placed` is what marks the pin as the user's intent; without it the next
+        // read puts the app back where its icon is (the read wins for everything
+        // else, see `PinnedSectionResolver.resolve`).
+        PinnedSectionEdits.set(.hidden, for: "com.visible", in: table, placed: placed)
         engine.pinnedSectionsDidChange()
         XCTAssertEqual(visibility.requests.last?.bundles, [own], "applied at once")
         visibility.succeed(visibility.requests.count - 1)
@@ -2449,7 +2531,10 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertEqual(collapse(engine), [own, "com.visible"])
         PinnedSectionEdits.resetAllToVisible(in: table)
         engine.pinnedSectionsDidChange()
-        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.always", "com.hidden", "com.visible"])
+        // `com.gone` is in the table without an icon, so it is in the list too: an
+        // app the bar does not show can be allowed without any visible effect.
+        XCTAssertEqual(visibility.requests.last?.bundles,
+                       [own, "com.always", "com.gone", "com.hidden", "com.visible"])
         visibility.succeed(visibility.requests.count - 1)
         XCTAssertEqual(engine.state, .collapsed)
         XCTAssertEqual(Set(table.sections.values), [.visible])
@@ -2534,17 +2619,21 @@ final class PinnedSectionsTests: XCTestCase {
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         collapse(engine)
         engine.expand()
-        let held = visibility.succeed(visibility.requests.count - 1)
+        let held = visibility.settleEveryRequest().last
 
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
-        XCTAssertTrue(held.isInvalidated, "everything shows")
+        visibility.settleEveryRequest()
+        XCTAssertTrue(held?.isInvalidated ?? false, "everything shows")
         XCTAssertTrue(items.alwaysHiddenItem?.isVisible ?? false, "the separator shows to be dragged")
 
         move("com.always", to: 1450)
         let reads = inventory.snapshots
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
-        XCTAssertGreaterThan(inventory.snapshots, reads, "read from the unrestricted bar")
+        // The reveal still holds a restriction, so positions cannot be read and
+        // the move waits for the next collapse from an unrestricted bar.
+        XCTAssertEqual(inventory.snapshots, reads, "nothing is read while a restriction is held")
         XCTAssertEqual(table.sections["com.always"], .alwaysHidden, "reflow while revealed does not rewrite the pin")
+        visibility.settleEveryRequest()
         XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.visible"])
     }
 
@@ -3814,24 +3903,24 @@ final class PresentationModeEngineTests: XCTestCase {
         XCTAssertEqual(inventory.authorizationRequests, 0)
     }
 
-    // Given two activations in flight (strict, then the normal list again)
-    // When they complete out of order
-    // Then the older one is invalidated and the newer one is the hold
-    func testOutOfOrderCompletionsNeverLeaveTheWrongListHeld() {
+    // Given the strict list in flight
+    // When the mode stops before that activation lands
+    // Then the stop queues behind it, and the normal list is what stays held
+    func testAStopDuringTheStrictActivationEndsOnTheNormalList() {
         let engine = makeEngine()
         collapsed(engine)
         engine.startPresentation()
         let strictIndex = visibility.requests.count - 1
         engine.stopPresentation()
-        let normalIndex = visibility.requests.count - 1
         XCTAssertEqual(visibility.requests[strictIndex].bundles, strict)
-        XCTAssertEqual(visibility.requests[normalIndex].bundles, normalCollapsed)
+        XCTAssertEqual(visibility.requests.count, strictIndex + 1,
+                       "one activation at a time: the stop waits for the strict list to land")
 
-        let newer = visibility.succeed(normalIndex)
-        let older = visibility.succeed(strictIndex)
-        XCTAssertTrue(older.isInvalidated, "the superseded strict list must not land")
-        XCTAssertFalse(newer.isInvalidated)
-        XCTAssertEqual(engine.currentHold?.bundles, ["com.visible"])
+        let strictHold = visibility.succeed(strictIndex)
+        XCTAssertFalse(strictHold.isInvalidated, "the strict list was in flight, so it lands")
+        visibility.settleEveryRequest()
+        XCTAssertEqual(engine.currentHold?.bundles, ["com.visible"], "the queued stop has the last word")
+        XCTAssertEqual(engine.currentPhase(), .off)
     }
 
     // Given the strict list requested
@@ -3870,7 +3959,9 @@ final class PresentationModeEngineTests: XCTestCase {
 
         var results: [CollapseResult] = []
         engine.collapse { results.append($0) }
-        visibility.succeed(visibility.requests.count - 1)
+        // The expand that followed the refusal is still in flight; the collapse
+        // queues behind it, so both have to be answered.
+        visibility.settleEveryRequest()
         XCTAssertEqual(results, [.collapsed])
         XCTAssertEqual(engine.state, .collapsed)
     }
@@ -4166,13 +4257,16 @@ final class PresentationModeEngineTests: XCTestCase {
     func testUserToggleDuringAPaletteSessionDropsItsAppFromTheCollapse() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.settleEveryRequest()
         collapsed(engine)
+        // `allowTemporarily` refuses to start while an activation is in flight, so
+        // every step waits for the bar to land before the next one asks.
         engine.allowTemporarily("com.hidden") { _ in }
-        visibility.succeed(visibility.requests.count - 1)
+        visibility.settleEveryRequest()
         engine.userChangedBar(); engine.expand()
-        visibility.succeed(visibility.requests.count - 1)
+        visibility.settleEveryRequest()
         engine.userChangedBar(); engine.collapse { _ in }
-        visibility.succeed(visibility.requests.count - 1)
+        visibility.settleEveryRequest()
         XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.visible"])
         XCTAssertEqual(engine.currentHold?.bundles, ["com.visible"])
     }

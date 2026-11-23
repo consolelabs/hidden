@@ -119,6 +119,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // activated in, which stays current while nothing newer is in flight.
     private var assertionBundles: [String] = []
     private var assertionSystemItems: [Int] = NativeVisibilityEngine.systemItemsToKeep
+    // The presentation list hides every app on purpose, so its empty app list is
+    // a real state and not the stuck legacy force-hide one the cleanup in
+    // `beginActivation` drops.
+    private var assertionHoldsPresentation = false
     // The hold requested last and not landed yet, so a newer wish is compared
     // with it and not only with what is held.
     private var inFlightHold: NativeHold?
@@ -803,25 +807,36 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     private func beginActivation(_ hold: NativeHold, keepingHeldOnFailure: Bool,
                                  completion: @escaping (Bool) -> Void) {
+        // Read once: the phase may change while the answer is on its way, and the
+        // list being activated was decided from the phase as it is now.
+        let presentingHold = holdsPresentationList
         // A stuck empty allow-list (legacy force-hide bug) intersects any new
-        // assertion down to nothing while both are held — drop it first.
-        if assertion != nil, assertionBundles.isEmpty, !hold.bundles.isEmpty {
+        // assertion down to nothing while both are held — drop it first. The
+        // presentation list hides every app on purpose and must be kept: dropping
+        // it while the mode is on would show every app for a moment.
+        if assertion != nil, assertionBundles.isEmpty, !assertionHoldsPresentation,
+           !hold.bundles.isEmpty {
             assertion?.invalidate()
             assertion = nil
             assertionBundles = []
             assertionSystemItems = Self.systemItemsToKeep
+            assertionHoldsPresentation = false
         }
 
-        // Never install an empty app list outside presentation mode: after relaunch
-        // that leaves only Hidden Bar (and maybe a couple of system tokens), which
-        // looks like "every icon disappeared".
-        if hold.bundles.isEmpty, !holdsPresentationList {
+        // Before the first plausible read this session, an empty app list means a
+        // lost store rather than an answer: holding it leaves only Hidden Bar (and
+        // maybe a couple of system tokens), which looks like "every icon
+        // disappeared". After one, the read is the answer — nothing to keep visible
+        // is a real state (every app pinned hidden, or only Control Center's own
+        // extras right of the arrow), and refusing it left the arrow doing nothing.
+        if hold.bundles.isEmpty, !presentingHold, !didAcceptPlausibleLayout {
             AppLog.publicLine("NativeVisibility: refusing empty app allow-list; leaving the bar unrestricted")
             NSLog("NativeVisibility: refusing empty app allow-list (system \(hold.systemItems.count) tokens)")
             assertion?.invalidate()
             assertion = nil
             assertionBundles = []
             assertionSystemItems = Self.systemItemsToKeep
+            assertionHoldsPresentation = false
             inFlightHold = nil
             watchClock()
             completion(false)
@@ -839,6 +854,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
             guard let self = self else { return }
             guard generation == self.generation else {
                 if case .success(let stale) = result { stale.invalidate() }
+                // Something newer (a read, an expand, a release) already dropped
+                // this answer, so nothing is in flight any more. Leaving the
+                // marker set would hold every later wish in the queue for good:
+                // the collapse queued behind this one would never be asked for.
+                if self.inFlightHold == hold { self.inFlightHold = nil }
+                self.drainQueuedActivation()
                 return
             }
             self.inFlightHold = nil
@@ -848,6 +869,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 self.assertion = newAssertion
                 self.assertionBundles = hold.bundles
                 self.assertionSystemItems = hold.systemItems
+                self.assertionHoldsPresentation = presentingHold
                 self.assertionGeneration = generation
                 if let allowed = self.temporaryAllow, !hold.bundles.contains(allowed.bundle) {
                     self.temporaryAllow = nil
@@ -968,6 +990,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         assertion = nil
         assertionBundles = []
         assertionSystemItems = Self.systemItemsToKeep
+        assertionHoldsPresentation = false
         watchClock()
     }
 
@@ -1251,6 +1274,15 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 }
                 self.layout = layout
                 NSLog("NativeVisibility: pinned sections changed; visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
+            }
+            // The remembered sections too: `sectionMap` unions them in, so a
+            // removed app would still reach the allow-list through its last read
+            // even with both read caches pruned above. An empty table means
+            // nothing has been pinned or read yet (launch, or the beta just
+            // turned on), and the memory is what places an app that starts while
+            // hiding, so it is left alone then.
+            if !table.isEmpty {
+                sectionMemory.sections = sectionMemory.sections.filter { listed($0.key) }
             }
         }
         switch state {
