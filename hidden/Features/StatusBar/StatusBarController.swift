@@ -418,7 +418,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func statusButton(containing point: CGPoint) -> NSStatusBarButton? {
-        for button in [btnExpandCollapse.button, btnSeparate.button].compactMap({ $0 }) {
+        for button in [btnExpandCollapse.button, btnSeparate.button, btnAlwaysHidden?.button].compactMap({ $0 }) {
             guard let window = button.window else { continue }
             let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
             if frame.contains(point) { return button }
