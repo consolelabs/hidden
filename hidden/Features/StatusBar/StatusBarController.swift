@@ -875,6 +875,8 @@ class StatusBarController: MenuBarItemProvider {
     // leaves `.accessory`, so nothing else may drop it.
     @objc private func syncActivationPolicyWithFullStatusBar() {
         guard !isFullBarHeld else { return }
+        // Anything that ends the hold this way must not leave the titles hidden.
+        setMainMenuTitlesHidden(false)
         guard NSApp.activationPolicy() != .accessory else { return }
         let keyWindow = NSApp.isActive ? NSApp.keyWindow : nil
         NSApp.setActivationPolicy(.accessory)
@@ -891,6 +893,10 @@ class StatusBarController: MenuBarItemProvider {
         if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
         }
+        // The bar is the app's own now, so the left side would show this app's
+        // menus. The point of the hold is the icons, so every title goes: the
+        // items stay in the menu, which keeps their shortcuts working.
+        setMainMenuTitlesHidden(true)
         // Cooperative activation: the system keeps the front app's bar unless it
         // counts the click as one on us.
         FullBarActivation.activate(NSApp)
@@ -900,6 +906,7 @@ class StatusBarController: MenuBarItemProvider {
     // the app stops looking like a regular one.
     private func leaveFullBarPolicy() {
         NSLog("FullBar: leaving the bar (policy \(NSApp.activationPolicy().rawValue), active \(NSApp.isActive))")
+        setMainMenuTitlesHidden(false)
         if NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
         }
@@ -911,6 +918,17 @@ class StatusBarController: MenuBarItemProvider {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             NSLog("FullBar: after leaving (policy \(NSApp.activationPolicy().rawValue), active \(NSApp.isActive), held \(self?.isFullBarHeld ?? false))")
         }
+    }
+
+    // Titles of the app's own menu, hidden while the bar is held. Hiding an item
+    // leaves its submenu and key equivalents in place, unlike emptying the menu,
+    // so Quit and Preferences keep working from the keyboard.
+    private func setMainMenuTitlesHidden(_ hidden: Bool) {
+        guard let menu = NSApp.mainMenu else { return }
+        for item in menu.items where item.isHidden != hidden {
+            item.isHidden = hidden
+        }
+        NSLog("FullBar: menu titles \(hidden ? "hidden" : "shown") (\(menu.items.count) items, policy \(NSApp.activationPolicy().rawValue))")
     }
 
     // Shift-click on the arrow: the app switches between active and inactive and
