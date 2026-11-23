@@ -32,6 +32,9 @@ final class StatusBarGlassMenuController {
     private var localMouseMonitor: Any?
     private var keyMonitor: Any?
     private var onOpenChange: ((Bool) -> Void)?
+    /// When true, an outside click at that screen point is left to the caller
+    /// (status-item right-click toggles the menu instead of dismiss-then-reopen).
+    private var shouldIgnoreDismissAt: ((CGPoint) -> Bool)?
     /// Bumped on every show/close so a deferred dismiss-arm from an older open is dropped.
     private var dismissArmToken = 0
 
@@ -39,11 +42,14 @@ final class StatusBarGlassMenuController {
 
     /// - Parameter onOpenChange: called with `true` when shown, `false` when dismissed
     ///   (feeds `isShowingOwnMenu` so reveal/auto-collapse stay quiet).
+    /// - Parameter shouldIgnoreDismissAt: screen points the status item owns for toggle.
     func show(entries: [StatusBarMenuEntry],
               from button: NSStatusBarButton,
+              shouldIgnoreDismissAt: ((CGPoint) -> Bool)? = nil,
               onOpenChange: @escaping (Bool) -> Void) {
         close()
         self.onOpenChange = onOpenChange
+        self.shouldIgnoreDismissAt = shouldIgnoreDismissAt
 
         let content = StatusBarGlassMenuView(entries: entries) { [weak self] in
             self?.close()
@@ -89,6 +95,7 @@ final class StatusBarGlassMenuController {
     func close() {
         dismissArmToken += 1
         removeDismissMonitors()
+        shouldIgnoreDismissAt = nil
         if let panel {
             panel.orderOut(nil)
             self.panel = nil
@@ -148,6 +155,7 @@ final class StatusBarGlassMenuController {
             guard let self, let panel = self.panel else { return }
             let screenPoint = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
                 ?? NSEvent.mouseLocation
+            if self.shouldIgnoreDismissAt?(screenPoint) == true { return }
             if !panel.frame.contains(screenPoint) {
                 self.close()
             }

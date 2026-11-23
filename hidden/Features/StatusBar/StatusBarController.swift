@@ -380,6 +380,12 @@ class StatusBarController: MenuBarItemProvider {
             let now = ProcessInfo.processInfo.systemUptime
             guard now - self.lastRightClickUptime > 0.35 else { return nil }
             self.lastRightClickUptime = now
+            // Toggle closed here when the menu is up; dismiss monitors skip our
+            // status icons so they do not close-then-reopen on the same click.
+            if self.glassMenu.isShown {
+                self.glassMenu.close()
+                return nil
+            }
             if button === self.btnSeparate.button {
                 self.showContextMenu(from: button)
             } else {
@@ -392,7 +398,10 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func statusButtonAtMouse() -> NSStatusBarButton? {
-        let point = NSEvent.mouseLocation
+        statusButton(containing: NSEvent.mouseLocation)
+    }
+
+    private func statusButton(containing point: CGPoint) -> NSStatusBarButton? {
         for button in [btnExpandCollapse.button, btnSeparate.button].compactMap({ $0 }) {
             guard let window = button.window else { continue }
             let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
@@ -488,13 +497,16 @@ class StatusBarController: MenuBarItemProvider {
     // button's action handler (SIGSEGV). The panel dismisses on outside click
     // or Escape; `isShowingOwnMenu` tracks the open state for auto-collapse.
     private func showContextMenu(from button: NSStatusBarButton) {
-        // Same-click twin delivery must not toggle closed (looks like a flash).
+        // Right-click toggles: open when closed, close when already shown.
+        // Same-click twin delivery is debounced in `installRightClickMonitor`.
         if glassMenu.isShown {
-            if ProcessInfo.processInfo.systemUptime - lastRightClickUptime < 0.35 { return }
             glassMenu.close()
             return
         }
-        glassMenu.show(entries: contextMenuEntries(), from: button) { [weak self] open in
+        glassMenu.show(entries: contextMenuEntries(), from: button,
+                       shouldIgnoreDismissAt: { [weak self] point in
+                           self?.statusButton(containing: point) != nil
+                       }) { [weak self] open in
             self?.isShowingOwnMenu = open
         }
     }
