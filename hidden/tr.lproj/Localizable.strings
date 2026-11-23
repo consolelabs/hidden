@@ -327,3 +327,5 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "This replaces the settings you have now with the ones the App Store version saved." = "Bu işlem, mevcut ayarlarınızın yerine App Store sürümünün kaydettiği ayarları koyar.";
 "Restore" = "Geri Yükle";
 "Settings restored: %d" = "Geri yüklenen ayarlar: %d";
+// The arrivals list while it reads the first catalogue.
+"Loading…" = "Yükleniyor…";

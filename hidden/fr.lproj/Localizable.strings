@@ -328,3 +328,5 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "This replaces the settings you have now with the ones the App Store version saved." = "Vos réglages actuels seront remplacés par ceux qu’a enregistrés la version de l’App Store.";
 "Restore" = "Restaurer";
 "Settings restored: %d" = "Réglages restaurés : %d";
+// The arrivals list while it reads the first catalogue.
+"Loading…" = "Chargement…";
