@@ -379,7 +379,7 @@ final class MultiDisplayLayoutTests: XCTestCase {
         XCTAssertEqual(engine.layout?.sections["com.saved-hidden"], .hidden)
     }
 
-    func testOverflowingFirstReadUsesPinnedSectionsWithoutInventingDrags() {
+    func testOverflowingReadKeepsThePinOfAnIconItDidNotList() {
         let inventory = FakeInventory()
         inventory.items = [overflow, listed("com.visible", on: portrait, fromRight: 150)]
         let visibility = FakeVisibility()
@@ -392,16 +392,21 @@ final class MultiDisplayLayoutTests: XCTestCase {
                                           memory: memory, pinned: pinned, pins: true)
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.unknown", "com.visible"])
+        // The overflowing read never listed the icon, so nothing was observed and
+        // the pin is all there is to go on.
         XCTAssertEqual(pinned.sections["com.saved"], .hidden)
         XCTAssertEqual(memory.sections["com.saved"], .visible, "an omitted icon was not observed moving")
         XCTAssertNil(pinned.sections["com.unknown"], "a running app need not own any menu-bar icon")
         guard !visibility.requests.isEmpty else { return }
         visibility.succeed(0)
         engine.expand()
+        // Listed this time, and right of the arrow: a pin the user never placed
+        // follows the icon, which is what stops an icon macOS parks on the hidden
+        // side from being displayed there for good.
         inventory.items = [listed("com.saved", on: portrait, fromRight: 150)]
         engine.collapse { _ in }
-        XCTAssertEqual(visibility.requests.last?.bundles, ["com.dwarvesv.minimalbar"])
-        XCTAssertEqual(pinned.sections["com.saved"], .hidden)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.dwarvesv.minimalbar", "com.saved"])
+        XCTAssertEqual(pinned.sections["com.saved"], .visible)
     }
 
     // Collapsed once on the wide display, then again while the narrow one is
@@ -2609,22 +2614,75 @@ final class PinnedSectionsTests: XCTestCase {
         let resolved = PinnedSectionResolver.resolve(
             read: ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden],
             launchedSinceRead: ["relaunched", "new"], observed: &observed, table: &table)
-        // Existing pins hold; relaunch keeps its pin; new apps take newAppSection /
-        // first read. A moved position alone does not rewrite the table.
-        XCTAssertEqual(resolved, ["moved": .hidden, "still": .visible, "relaunched": .visible, "new": .visible, "running": .alwaysHidden])
+        // A first sighting takes the read, or `newAppSection` right after a launch.
+        // An existing pin follows the icon across the arrow, because macOS parks an
+        // icon that appears again on the hidden side of it; a relaunch is no
+        // exception. A pin in the always-hidden zone does not move, and one the
+        // user placed does not either (both covered on their own).
+        XCTAssertEqual(resolved, ["moved": .visible, "still": .hidden, "relaunched": .hidden,
+                                  "new": .visible, "running": .alwaysHidden])
         XCTAssertEqual(table, resolved)
         XCTAssertEqual(observed, ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden])
     }
 
-    func testResolverKeepsTheSectionOfAnAppIgnoringDrags() {
+    func testANewAppStillTakesItsFirstRead() {
         var observed: [String: MenuBarSection] = ["locked": .visible, "free": .visible]
         var table: [String: MenuBarSection] = ["locked": .visible, "free": .visible]
         let resolved = PinnedSectionResolver.resolve(
             read: ["locked": .hidden, "free": .hidden, "lockedNew": .hidden],
             launchedSinceRead: [], ignoringDrags: ["locked", "lockedNew"], observed: &observed, table: &table)
-        XCTAssertEqual(resolved, ["locked": .visible, "free": .visible, "lockedNew": .hidden],
-                       "existing pins hold through reflow; a new app still takes its first read")
+        XCTAssertEqual(resolved, ["locked": .hidden, "free": .hidden, "lockedNew": .hidden],
+                       "every unplaced pin follows its icon, and a new app takes its first read")
         XCTAssertEqual(observed["locked"], .hidden, "the observed position still follows every read")
+    }
+
+    // macOS re-inserts an icon that comes back at the left end of the bar, which
+    // is the hidden side of the arrow (measured: a status item created now lands
+    // at x=17 while the arrow sits at x=1895). A pin that kept calling that app
+    // visible left its icon showing among the hidden ones, so an unplaced pin
+    // follows the icon across the arrow instead.
+    func testResolverFollowsTheIconAcrossTheArrowForAPinTheUserNeverPlaced() {
+        var observed: [String: MenuBarSection] = ["drifted": .visible]
+        var table: [String: MenuBarSection] = ["drifted": .visible]
+        let resolved = PinnedSectionResolver.resolve(
+            read: ["drifted": .hidden], launchedSinceRead: [],
+            observed: &observed, table: &table)
+        XCTAssertEqual(resolved["drifted"], .hidden, "the icon sits left of the arrow, so the app is hidden")
+        XCTAssertEqual(table["drifted"], .hidden, "and the table remembers it, so the next launch agrees with the bar")
+    }
+
+    func testResolverKeepsTheSectionTheUserPlaced() {
+        var observed: [String: MenuBarSection] = ["placed": .visible]
+        var table: [String: MenuBarSection] = ["placed": .visible]
+        let resolved = PinnedSectionResolver.resolve(
+            read: ["placed": .hidden], launchedSinceRead: [],
+            placedByUser: ["placed"], observed: &observed, table: &table)
+        XCTAssertEqual(resolved["placed"], .visible, "choosing a section by hand is intent, not a reading")
+        XCTAssertEqual(table["placed"], .visible)
+    }
+
+    // The always-hidden separator is read through a frame reused while it is
+    // tucked, so a reflow around it is not a move: pins there stay put.
+    func testResolverKeepsAlwaysHiddenPinsWhateverTheReadSays() {
+        var observed: [String: MenuBarSection] = ["ah": .alwaysHidden]
+        var table: [String: MenuBarSection] = ["ah": .alwaysHidden]
+        let resolved = PinnedSectionResolver.resolve(
+            read: ["ah": .hidden], launchedSinceRead: [],
+            observed: &observed, table: &table)
+        XCTAssertEqual(resolved["ah"], .alwaysHidden)
+    }
+
+    func testPlacedSectionsAreWrittenByHandEditsOnly() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "HiddenBarTests.placed.\(UUID().uuidString)"))
+        let placed = UserDefaultsPlacedSections(defaults: defaults)
+        let table = InMemorySectionMemory()
+
+        PinnedSectionEdits.set(.hidden, for: "com.byHand", in: table, placed: placed)
+        XCTAssertEqual(placed.bundles, ["com.byHand"])
+
+        // Reset is not per-app intent, so it forgets the marks again.
+        PinnedSectionEdits.resetAllToVisible(in: table, placed: placed)
+        XCTAssertTrue(placed.bundles.isEmpty)
     }
 
     private func isolatedLocks() throws -> (UserDefaultsDragLocks, UserDefaults, String) {

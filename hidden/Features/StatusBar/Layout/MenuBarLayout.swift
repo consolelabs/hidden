@@ -347,14 +347,44 @@ final class UserDefaultsDragLocks {
     }
 }
 
+// The apps the user placed on purpose: from Settings, a ⌘-drag, or an answer to
+// the arrivals question. Those sections are intent, and no read may rewrite
+// them. Every other pin follows the icon, because macOS puts an icon that
+// appears again at the left end of the bar: the hidden side of the arrow, where
+// a pin still calling it visible would leave it showing in the wrong zone.
+protocol MenuBarPlacedMemory: AnyObject {
+    var bundles: Set<String> { get set }
+}
+
+final class InMemoryPlacedSections: MenuBarPlacedMemory {
+    var bundles: Set<String> = []
+}
+
+final class UserDefaultsPlacedSections: MenuBarPlacedMemory {
+    static let key = "placedSections"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = AppDefaults.store) {
+        self.defaults = defaults
+    }
+
+    var bundles: Set<String> {
+        get { Set(defaults.stringArray(forKey: Self.key) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Self.key) }
+    }
+}
+
 enum PinnedSectionResolver {
     // Where an app that starts with no pinned section goes.
     static let newAppSection: MenuBarSection = .visible
 
     // Turns one read of the bar into the sections to apply. First sighting of an
     // app fills the table (or `newAppSection` after a launch). Later position
-    // changes do **not** rewrite pins: macOS reflow when always-hidden icons
-    // show or hide looked like a ⌘-drag and shoved apps into the wrong section.
+    // changes do **not** rewrite a pin the user placed, and never rewrite one in
+    // the always-hidden zone: macOS reflow when always-hidden icons show or hide
+    // looked like a ⌘-drag and shoved apps into the wrong section. Every other
+    // pin does follow the icon across the arrow, which is the boundary the user
+    // drags and the one macOS re-inserts icons across.
     // Real ⌘-drags go through `PinnedDragMonitor` / `PinnedSectionEdits`.
     // `observed` still follows every read so relaunches can be told apart from
     // moves. `ignoringDrags` is kept for call-site compatibility; locks are
@@ -362,6 +392,7 @@ enum PinnedSectionResolver {
     static func resolve(read: [String: MenuBarSection],
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
+                        placedByUser: Set<String> = [],
                         observed: inout [String: MenuBarSection],
                         table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
         var resolved: [String: MenuBarSection] = [:]
@@ -373,8 +404,16 @@ enum PinnedSectionResolver {
                 // launch just started — then prefer the default new-app section.
                 // `ignoringDrags` is enforced by PinnedDragMonitor on ⌘-drag.
                 table[bundle] = launched ? newAppSection : position
-            case .some:
-                break
+            case .some(let pinned):
+                // A section the user chose is intent, so it stays. Anything else
+                // follows the icon, but only across the arrow: the always-hidden
+                // separator is read through a frame reused while it is tucked, so
+                // a reflow around it is not a move.
+                let acrossTheArrow = (pinned == .visible || pinned == .hidden)
+                    && (position == .visible || position == .hidden)
+                if !placedByUser.contains(bundle), acrossTheArrow, pinned != position {
+                    table[bundle] = position
+                }
             }
             observed[bundle] = position
             resolved[bundle] = table[bundle]
@@ -390,35 +429,54 @@ enum PinnedSectionResolver {
 // Edits from Preferences (and the debug hooks). The engine applies them when
 // the controller passes on `.pinnedSectionsChanged`.
 enum PinnedSectionEdits {
-    static func set(_ section: MenuBarSection, for bundle: String, in table: MenuBarSectionMemory) {
+    static func set(_ section: MenuBarSection, for bundle: String, in table: MenuBarSectionMemory,
+                    placed: MenuBarPlacedMemory = UserDefaultsPlacedSections()) {
+        // Written by hand: Settings, a ⌘-drag, an answer to the arrivals question.
+        // The read stops moving this app's section from now on.
+        var placedBundles = placed.bundles
+        placedBundles.insert(bundle)
+        placed.bundles = placedBundles
         table.sections[bundle] = section
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
     /// One write + one notification after a control-item drag re-zones many apps.
     static func setMany(_ updates: [(section: MenuBarSection, bundle: String)],
-                        in table: MenuBarSectionMemory) {
+                        in table: MenuBarSectionMemory,
+                        placed: MenuBarPlacedMemory = UserDefaultsPlacedSections()) {
         guard !updates.isEmpty else { return }
         var next = table.sections
+        var placedBundles = placed.bundles
         for update in updates {
             next[update.bundle] = update.section
+            placedBundles.insert(update.bundle)
         }
         table.sections = next
+        placed.bundles = placedBundles
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
+    /// Forgets which apps were placed by hand: "all visible" is no per-app intent.
     static func resetAllToVisible(in table: MenuBarSectionMemory,
-                                  system: MenuBarSystemSectionMemory = UserDefaultsSystemSections()) {
+                                  system: MenuBarSystemSectionMemory = UserDefaultsSystemSections(),
+                                  placed: MenuBarPlacedMemory = UserDefaultsPlacedSections()) {
         table.sections = PinnedSectionResolver.resetAllToVisible(table.sections)
         system.sections = system.sections.mapValues { _ in .visible }
+        placed.bundles = []
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
-    // Forgets an app that is gone: its section and its drag lock. If it runs
-    // again it comes back as a new app (`newAppSection`).
-    static func remove(_ bundle: String, in table: MenuBarSectionMemory, locks: UserDefaultsDragLocks = UserDefaultsDragLocks()) {
+    // Forgets an app that is gone: its section, its drag lock and the fact that
+    // the user placed it. If it runs again it comes back as a new app
+    // (`newAppSection`).
+    static func remove(_ bundle: String, in table: MenuBarSectionMemory,
+                       locks: UserDefaultsDragLocks = UserDefaultsDragLocks(),
+                       placed: MenuBarPlacedMemory = UserDefaultsPlacedSections()) {
         table.sections.removeValue(forKey: bundle)
         locks.bundles.remove(bundle)
+        var placedBundles = placed.bundles
+        placedBundles.remove(bundle)
+        placed.bundles = placedBundles
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 

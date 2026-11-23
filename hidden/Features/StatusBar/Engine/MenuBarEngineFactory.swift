@@ -37,6 +37,7 @@ enum MenuBarEngineFactory {
                                             sectionMemory: UserDefaultsSectionMemory(),
                                             workspaceNotifications: NSWorkspace.shared.notificationCenter,
                                             pinnedSections: UserDefaultsPinnedSections(),
+                                            placedSections: UserDefaultsPlacedSections(),
                                             systemSections: UserDefaultsSystemSections(),
                                             pinsSections: { Preferences.pinnedSectionsEnabled },
                                             ignoredDrags: { UserDefaultsDragLocks().bundles },

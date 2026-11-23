@@ -173,6 +173,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // A layout read discovers new apps and updates `observed`; ⌘-drag / Settings
     // edit the table. Off, sections come from positions as in v1.11.2.
     private let pinnedSections: MenuBarSectionMemory
+    // The pins the user placed by hand. Those are intent; every other pin follows
+    // the icon across the arrow. See `PinnedSectionResolver.resolve`.
+    private let placedSections: MenuBarPlacedMemory
     private let systemSections: MenuBarSystemSectionMemory
     private let ignoredDrags: () -> Set<String>
     private let pinsSections: () -> Bool
@@ -212,6 +215,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
          sectionMemory: MenuBarSectionMemory = InMemorySectionMemory(),
          workspaceNotifications: NotificationCenter? = nil,
          pinnedSections: MenuBarSectionMemory = InMemorySectionMemory(),
+         placedSections: MenuBarPlacedMemory = InMemoryPlacedSections(),
          systemSections: MenuBarSystemSectionMemory = InMemorySystemSections(),
          pinsSections: @escaping () -> Bool = { false },
          ignoredDrags: @escaping () -> Set<String> = { [] },
@@ -220,6 +224,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         self.ignoredDrags = ignoredDrags
         self.agentLaunches = agentLaunches
         self.pinnedSections = pinnedSections
+        self.placedSections = placedSections
         self.systemSections = systemSections
         self.pinsSections = pinsSections
         self.pausesHidingForUnkeepableItems = pausesHidingForUnkeepableItems
@@ -719,12 +724,21 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if self.pinsSections() {
                 var observed = self.sectionMemory.sections
                 var table = self.pinnedSections.sections
+                let pinnedBeforeTheRead = table
                 layout.sections = PinnedSectionResolver.resolve(read: layout.sections,
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
+                                                                placedByUser: self.placedSections.bundles,
                                                                 observed: &observed, table: &table)
                 self.sectionMemory.sections = observed
                 self.pinnedSections.sections = table
+                // How an icon macOS re-inserted on the other side of the arrow
+                // stops being displayed in the wrong zone. A pin the user placed
+                // by hand never appears here.
+                for (bundle, section) in table
+                    where pinnedBeforeTheRead[bundle] != nil && pinnedBeforeTheRead[bundle] != section {
+                    NSLog("NativeVisibility: \(bundle) follows its icon to \(section) (pinned \(pinnedBeforeTheRead[bundle]!))")
+                }
             } else {
                 self.sectionMemory.sections.merge(layout.sections) { _, read in read }
             }
