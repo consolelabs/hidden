@@ -40,8 +40,8 @@ final class ExpandCollapseActionTests: XCTestCase {
     // Shift-click switches the app between active and inactive: it never lands on
     // the section toggle, so no icon is shown or hidden by it.
     func testShiftLeftSwitchesTheAppInsteadOfToggling() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true), .takeFullBar)
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false, shiftPressed: true), .takeFullBar)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true), .toggleFullBar)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false, shiftPressed: true), .toggleFullBar)
     }
 
     func testShiftRightStillShowsContextMenu() {
@@ -92,7 +92,7 @@ final class ExpandCollapseActionTests: XCTestCase {
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, rightClick: choice), .toggle)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true, rightClick: choice), .toggleSeparators)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true, rightClick: choice),
-                           .takeFullBar)
+                           .toggleFullBar)
             for type in [NSEvent.EventType.rightMouseUp, .rightMouseDragged, .leftMouseDragged] {
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: false, rightClick: choice), .ignore)
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: true, rightClick: choice), .ignore)

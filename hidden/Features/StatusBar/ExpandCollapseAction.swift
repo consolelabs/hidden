@@ -14,7 +14,7 @@ enum ExpandCollapseAction: CaseIterable {
     case contextMenu
     case toggleSeparators
     // Shift: the app switches between active and inactive, and nothing else.
-    case takeFullBar
+    case toggleFullBar
     // A drag, or the unused half of a left/right gesture.
     case ignore
 
@@ -78,7 +78,7 @@ enum ExpandCollapseActionResolver {
         }
         if optionPressed { return .toggleSeparators }
         switch eventType {
-        case .leftMouseDown, .leftMouseUp: return shiftPressed ? .takeFullBar : .toggle
+        case .leftMouseDown, .leftMouseUp: return shiftPressed ? .toggleFullBar : .toggle
         case .rightMouseDown: return .contextMenu
         default: return .toggleSeparators
         }

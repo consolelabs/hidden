@@ -643,7 +643,7 @@ class StatusBarController: MenuBarItemProvider {
             let wasCollapsed = isCollapsed
             self.expandCollapseIfNeeded()
             if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
-        case .takeFullBar:
+        case .toggleFullBar:
             // Shift-click only switches the app between active and inactive. It
             // never shows or hides a section, and nothing else follows it.
             self.toggleFullBar()
