@@ -393,6 +393,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // Handing the same list back is what puts the sections where they were, so
     // the controller's Shift-click changes the menus on the left and nothing else.
     func reapplyHeldPresentation() {
+        // macOS matches the list only for an app in an Applications folder, and
+        // nothing is held when hiding is unavailable: neither case may turn into
+        // the one path that installs a restriction anyway.
+        guard visibility.isAvailable, runsFromApplicationsFolder() else {
+            NSLog("NativeVisibility: not handing the list back (available \(visibility.isAvailable), inApplications \(runsFromApplicationsFolder()))")
+            return
+        }
         switch state {
         case .expanded:
             // The list is rebuilt from the reading the sections were arranged
