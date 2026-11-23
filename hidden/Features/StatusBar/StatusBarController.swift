@@ -149,11 +149,11 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     // The preferences window is an ordinary app window, not in the menu bar, so
-    // the mouse-in-menubar guard does not cover it. Only relevant if we ever
-    // promote to `.regular` again; the app stays `.accessory` so auto-collapse
-    // does not dismiss Settings (#170).
+    // the mouse-in-menubar guard does not cover it. Only relevant while a
+    // full-bar Shift-click has the app `.regular`: it can be key then, so
+    // auto-collapse must not dismiss Settings (#170).
     private var isPreferencesWindowVisible: Bool {
-        return false
+        return wantsFullBar && PreferencesWindowController.isVisible
     }
     
     //MARK: - Methods
@@ -642,9 +642,9 @@ class StatusBarController: MenuBarItemProvider {
             self.expandCollapseIfNeeded()
             if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
         case .toggleWithFullBar:
-            // Same as a plain toggle: the app stays `.accessory` so a status-item
-            // click never replaces the frontmost app's menu bar.
-            self.expandCollapseIfNeeded()
+            // Shift-click: the same toggle, but for an expansion it also asks for
+            // the full menu bar, so the frontmost app's menus give way once.
+            self.expandCollapseIfNeeded(fullBarOnce: true)
         case .contextMenu:
             // Right-click opens the app's menu from either control (#356), so
             // settings stay reachable whatever the user aims at.
@@ -773,18 +773,21 @@ class StatusBarController: MenuBarItemProvider {
     // Nothing was hidden (the engine cannot hide on this system, or is waiting for
     // a permission), so show the bar as expanded, and restore the activation
     // policy in case the UI had already switched to collapsed.
-    // Kept for debug dump-state; Shift-click no longer promotes to `.regular`.
+    // Set by a Shift-click expansion only; `didCollapseMenuBar` clears it.
     private var fullBarThisExpansion = false
 
-    /// Always false: Hidden Bar is an LSUIElement / `.accessory` agent. Turning
-    /// `.regular` on expand stole the frontmost app's menu bar when the arrow
-    /// was clicked.
-    private var wantsFullBar: Bool { false }
+    /// True only for the expansion a Shift-click asked for. Every other expand
+    /// stays `.accessory`, so a status-item click never replaces the frontmost
+    /// app's menus. The old "Use the full menu bar on expanding" preference is
+    /// gone: its key is kept for the App Store migration read only.
+    private var wantsFullBar: Bool { fullBarThisExpansion }
 
     private func didFailToCollapseMenuBar() {
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
         }
+        // The bar stays expanded, so the full bar it was asked for stays too.
+        if wantsFullBar { adoptFullBarPolicy() }
     }
 
     private var collapsedArrowImage: NSImage? {
@@ -804,6 +807,9 @@ class StatusBarController: MenuBarItemProvider {
         if let button = btnExpandCollapse.button {
             button.image = collapsedArrowImage
         }
+        // Hand the menu bar back before the flag goes: the next expand is a
+        // plain one unless Shift is pressed again.
+        if wantsFullBar { leaveFullBarPolicy() }
         fullBarThisExpansion = false
         revealController.barDidCollapse()
         #if HIDDENBAR_NATIVE_VISIBILITY
@@ -840,7 +846,7 @@ class StatusBarController: MenuBarItemProvider {
         popupGuard.reset()
         loggedCollapseHolds.removeAll()
         autoCollapseIfNeeded()
-        _ = activatingApp
+        if activatingApp && wantsFullBar { adoptFullBarPolicy() }
         #if HIDDENBAR_NATIVE_VISIBILITY
         presentationController?.barExpanded()
         if userInitiated {
@@ -850,13 +856,39 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
     
-    // Kept for the prefs notification; the app always stays `.accessory`.
+    // Kept for the prefs notification: a full-bar Shift-click expansion is the
+    // only time the app leaves `.accessory`, so nothing else may drop it.
     @objc private func syncActivationPolicyWithFullStatusBar() {
+        guard !wantsFullBar else { return }
         guard NSApp.activationPolicy() != .accessory else { return }
         let keyWindow = NSApp.isActive ? NSApp.keyWindow : nil
         NSApp.setActivationPolicy(.accessory)
         if let keyWindow {
             DispatchQueue.main.async { keyWindow.bringToFront() }
+        }
+    }
+
+    // Shift-click asks for the full menu bar: the app owns the bar for this one
+    // expansion, so the frontmost app's own menus give way and leave their width
+    // to the icons. The sections are not changed; only the left side is.
+    // macOS 27 only grants activation to the app the user just interacted with,
+    // which is why this runs from the click and never at launch.
+    private func adoptFullBarPolicy() {
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+        // Cooperative activation: the system keeps the front app's bar unless it
+        // counts the click as one on us.
+        FullBarActivation.activate(NSApp)
+    }
+
+    // Hands the bar back once the expansion that asked for it is over.
+    private func leaveFullBarPolicy() {
+        if NSApp.activationPolicy() != .accessory {
+            NSApp.setActivationPolicy(.accessory)
+        }
+        if NSApp.isActive {
+            NSApp.deactivate()
         }
     }
 
@@ -1437,6 +1469,10 @@ extension StatusBarController {
             "engine": String(describing: type(of: menuBarEngine)),
             "state": String(describing: menuBarEngine.state),
             "activationPolicy": policies[NSApp.activationPolicy()] ?? "unknown",
+            // The two readings that tell whether a full-bar expansion was really
+            // granted: macOS 27 may keep the front app's bar despite the policy.
+            "isActive": NSApp.isActive,
+            "frontmostBundle": NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none",
             "useFullStatusBarOnExpand": Preferences.useFullStatusBarOnExpandEnabled,
             "fullBarThisExpansion": fullBarThisExpansion,
             "alwaysHiddenSectionEnabled": Preferences.alwaysHiddenSectionEnabled,
