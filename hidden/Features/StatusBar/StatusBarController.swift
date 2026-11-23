@@ -708,8 +708,13 @@ class StatusBarController: MenuBarItemProvider {
     func showHideSeparatorsAndAlwayHideArea() {
         if Preferences.areSeparatorsHidden {
             Preferences.areSeparatorsHidden = false
+            // The expand below holds the new list itself. Rebuilding the expanded
+            // hold here as well applied the same list a second time, 60 ms later,
+            // and macOS reflowed the bar for each one: the icons arrived in two
+            // waves. `hideSeparators` skips the same refresh for the same reason.
             menuBarEngine.updateAlwaysHiddenSection(
-                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
+                enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false,
+                refreshExpanded: false)
             menuBarEngine.userChangedBar()
             if isCollapsed {
                 expandMenubar(userInitiated: true, revealAlwaysHidden: true)
