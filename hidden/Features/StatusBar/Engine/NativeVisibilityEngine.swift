@@ -568,10 +568,14 @@ final class NativeVisibilityEngine: MenuBarEngine {
         let presenting = holdsPresentationList
         let mustHold = hidesAlwaysHiddenSection || presenting || hasForcedHidden || hasAlwaysHiddenContent
         guard mustHold, visibility.isAvailable, runsFromApplicationsFolder() else {
+            NSLog("NativeVisibility: expanded presentation has nothing to hold (mustHold \(mustHold), available \(visibility.isAvailable), inApplications \(runsFromApplicationsFolder()))")
             return revealAll()
         }
         guard inventory.isAuthorized else {
-            guard presenting, let wanted = hold(whenBar: .expanded, layout: nil) else { return revealAll() }
+            guard presenting, let wanted = hold(whenBar: .expanded, layout: nil) else {
+                NSLog("NativeVisibility: expanded presentation needs Accessibility")
+                return revealAll()
+            }
             return activate(wanted) { [weak self] succeeded in
                 self?.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
             }
@@ -581,9 +585,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
             // Before the first plausible arrow read, a nil layout + Force Hide
             // would hold pins only and blank the bar at launch.
             if layout == nil, !self.didAcceptPlausibleLayout {
+                NSLog("NativeVisibility: expanded presentation has no plausible layout yet")
                 return
             }
             guard let wanted = self.hold(whenBar: .expanded, layout: layout) else {
+                NSLog("NativeVisibility: expanded presentation computed no hold (state \(self.state))")
                 return self.revealAll()
             }
             self.activate(wanted) { [weak self] succeeded in
@@ -612,6 +618,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     private func revealAll() {
+        NSLog("NativeVisibility: releasing the hold, so the whole bar shows (state \(state))")
         releaseAssertion()
         setSeparatorsVisible(true)
     }
