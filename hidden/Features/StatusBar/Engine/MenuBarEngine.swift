@@ -173,6 +173,5 @@ enum MenuBarOrder {
 // The controller owns and recreates the status items; engines only borrow them.
 protocol MenuBarItemProvider: AnyObject {
     var toggleItem: NSStatusItem { get }
-    var separatorItem: NSStatusItem { get }
     var alwaysHiddenItem: NSStatusItem? { get }
 }

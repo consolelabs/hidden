@@ -24,18 +24,16 @@ class StatusBarController: MenuBarItemProvider {
     //MARK: - BarItems
 
     private let btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private let btnSeparate = NSStatusBar.system.statusItem(withLength: 1)
     private var btnAlwaysHidden:NSStatusItem? = nil
 
     //MARK: - Notch Overflow
     private var notchOverflowController = NotchOverflowController()
     
     var toggleItem: NSStatusItem { btnExpandCollapse }
-    var separatorItem: NSStatusItem { btnSeparate }
     var alwaysHiddenItem: NSStatusItem? { btnAlwaysHidden }
     
-    // How hiding is achieved (separator lengths) lives in the engine; this class
-    // owns the items, the UI, and when to collapse or expand.
+    // How hiding is achieved lives in the engine; this class owns the items, the
+    // UI, and when to collapse or expand.
     private lazy var menuBarEngine: MenuBarEngine = engineFactory(self)
 
     // Read only when the auto-hide timer fires.
@@ -276,10 +274,6 @@ class StatusBarController: MenuBarItemProvider {
         // autosaveName, leaving the app running but unreachable. These items are
         // the app's only UI, so they self-restore at launch.
         btnExpandCollapse.isVisible = true
-        btnSeparate.isVisible = true
-        // Create the engine now so one that does not use the separator (macOS 27
-        // native hiding) takes it back out before it is ever drawn.
-        _ = menuBarEngine
         // A click on the macOS 27 clock expands and collapses the bar as the arrow does.
         if let native = menuBarEngine as? NativeVisibilityEngine {
             native.expandBar = { [weak self] in self?.expandMenubar() }
@@ -359,14 +353,6 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func setupUI() {
-        if let button = btnSeparate.button {
-            button.image = self.imgIconLine
-            button.target = self
-            button.action = #selector(self.showContextMenuFromSeparator(sender:))
-            // Left only via sendAction; right-click uses `rightClickMonitor`.
-            button.sendAction(on: [.leftMouseDown])
-        }
-
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
             button.target = self
@@ -382,7 +368,6 @@ class StatusBarController: MenuBarItemProvider {
         // preferences domain, so a test host leaves its items unnamed.
         if AppDefaults.allowsHostSideEffects {
             btnExpandCollapse.autosaveName = "hiddenbar_expandcollapse";
-            btnSeparate.autosaveName = "hiddenbar_separate";
         }
     }
 
@@ -402,11 +387,7 @@ class StatusBarController: MenuBarItemProvider {
                 self.glassMenu.close()
                 return nil
             }
-            if button === self.btnSeparate.button {
-                self.showContextMenu(from: button)
-            } else {
-                self.performExpandCollapseAction(on: button, event: event)
-            }
+            self.performExpandCollapseAction(on: button, event: event)
             return nil
         }) {
             rightClickMonitors.append(monitor)
@@ -418,7 +399,8 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func statusButton(containing point: CGPoint) -> NSStatusBarButton? {
-        for button in [btnExpandCollapse.button, btnSeparate.button, btnAlwaysHidden?.button].compactMap({ $0 }) {
+        let buttons = [btnExpandCollapse.button, btnAlwaysHidden?.button]
+        for button in buttons.compactMap({ $0 }) {
             guard let window = button.window else { continue }
             let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
             if frame.contains(point) { return button }
@@ -637,8 +619,8 @@ class StatusBarController: MenuBarItemProvider {
             // click never replaces the frontmost app's menu bar.
             self.expandCollapseIfNeeded()
         case .contextMenu:
-            // Right-click opens the same context menu the separator has (#356),
-            // making settings reachable from the control everyone clicks.
+            // Right-click opens the app's menu from either control (#356), so
+            // settings stay reachable whatever the user aims at.
             // The separators/always-hidden toggle stays on option-click.
             // With right-click set to the always-hidden icons, Option-right-click.
             showContextMenu(from: sender)
@@ -647,28 +629,6 @@ class StatusBarController: MenuBarItemProvider {
             // picked "Show always-hidden icons" for it.
             self.showHideSeparatorsAndAlwayHideArea()
         }
-    }
-
-    /// Drain the left-click until mouse-up; nil if the pointer left the icon.
-    private static func waitForLeftMouseUp(in button: NSStatusBarButton) -> NSEvent? {
-        guard let window = button.window else { return nil }
-        while let next = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
-                                          until: .distantFuture, inMode: .eventTracking, dequeue: true) {
-            guard next.type == .leftMouseUp else { continue }
-            let loc = button.convert(next.locationInWindow, from: nil)
-            return button.bounds.contains(loc) ? next : nil
-        }
-        return nil
-    }
-
-    @objc private func showContextMenuFromSeparator(sender: NSStatusBarButton) {
-        // Left: open on mouse-up in the icon. Right: `rightClickMonitor`.
-        if NSApp.currentEvent?.type == .leftMouseDown {
-            guard Self.waitForLeftMouseUp(in: sender) != nil else { return }
-        } else if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.type == .rightMouseUp {
-            return
-        }
-        showContextMenu(from: sender)
     }
 
     // Liquid Glass menu centered under the status icon. Not NSMenu.popUp /

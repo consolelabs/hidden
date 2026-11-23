@@ -17,12 +17,10 @@ import XCTest
 private final class FakeItems: MenuBarItemProvider {
     private let bar = NSStatusBar()
     let toggleItem: NSStatusItem
-    let separatorItem: NSStatusItem
     var alwaysHiddenItem: NSStatusItem?
 
     init() {
         toggleItem = bar.statusItem(withLength: NSStatusItem.variableLength)
-        separatorItem = bar.statusItem(withLength: 1)
         alwaysHiddenItem = bar.statusItem(withLength: 20)
     }
 }
@@ -959,14 +957,10 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .calibrating)
         XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
         XCTAssertEqual(visibility.requests.first?.systemItems, NativeVisibilityEngine.systemItemsToKeep)
-        XCTAssertFalse(items.separatorItem.isVisible, "the arrow is the boundary; no separator needed")
 
         visibility.succeed(0)
         XCTAssertEqual(engine.state, .collapsed)
         XCTAssertEqual(results, [.collapsed])
-
-        engine.expand()
-        XCTAssertFalse(items.separatorItem.isVisible)
     }
 
     func testCollapseOmitsForceHiddenSystemItem() {

@@ -15,13 +15,13 @@ import AppKit
 // result does not depend on display width, the notch or the frontmost app's menus.
 //
 // The arrow is the boundary: apps left of it (LTR) are hidden, apps right of it
-// stay visible. The regular separator is not needed and is taken out of the
-// bar; even at zero width macOS keeps a gap for it. The always-hidden
-// separator, when enabled, marks the third section; it shows while that section
-// is shown so it can be ⌘-dragged, and is taken out of the bar while the section
-// is hidden (collapsed, or expanded with "hide separators" on), where macOS has
-// already removed everything it would separate. macOS puts it back where the
-// user left it, which is what defines that section.
+// stay visible. There is no regular separator: even at zero width macOS kept a
+// gap for one. The always-hidden separator, when enabled, marks the third
+// section; it shows while that section is shown so it can be ⌘-dragged, and is
+// taken out of the bar while the section is hidden (collapsed, or expanded with
+// "hide separators" on), where macOS has already removed everything it would
+// separate. macOS puts it back where the user left it, which is what defines
+// that section.
 //
 // Limits, all from what macOS 27 exposes:
 // - Hiding is per app: an app with several icons hides or shows them together
@@ -236,7 +236,6 @@ final class NativeVisibilityEngine: MenuBarEngine {
         self.runsFromApplicationsFolder = runsFromApplicationsFolder
         self.sectionMemory = sectionMemory
         self.workspaceNotifications = workspaceNotifications
-        items.separatorItem.isVisible = false
         observeLaunches()
         captureActivity.onChange = { [weak self] in
             self?.captureActivityDidChange()
@@ -801,7 +800,6 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // The always-hidden separator is taken out of the bar while its section is
     // hidden; a zero-width item would still be there and clickable.
     private func setSeparatorsVisible(_ visible: Bool) {
-        items?.separatorItem.isVisible = false
         let shown = visible && alwaysHiddenEnabled
         items?.alwaysHiddenItem?.length = shown ? expandedLength : 0
         items?.alwaysHiddenItem?.isVisible = shown
