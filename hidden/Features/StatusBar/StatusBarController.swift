@@ -405,24 +405,34 @@ class StatusBarController: MenuBarItemProvider {
         let event = NSApp.currentEvent
         // Left: wait for mouse-up still inside the icon. VoiceOver (nil): act now.
         // Right-click is handled by `rightClickMonitor`, not sendAction.
-        let effective: NSEvent?
+        // Capture Option/Shift at mouse-down: they are often released before up,
+        // and a lost Option would turn an always-hidden toggle into a plain click.
         if event?.type == .leftMouseDown {
-            effective = Self.waitForLeftMouseUp(in: sender)
-            guard effective != nil else { return }
-        } else if event?.type == .rightMouseDown || event?.type == .rightMouseUp {
+            let optionAtDown = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
+            let shiftAtDown = ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
+            guard let up = Self.waitForLeftMouseUp(in: sender) else { return }
+            let optionPressed = optionAtDown
+                || ExpandCollapseActionResolver.isOptionPressed(eventFlags: up.modifierFlags, liveFlags: NSEvent.modifierFlags)
+            let shiftPressed = shiftAtDown
+                || ExpandCollapseActionResolver.isShiftPressed(eventFlags: up.modifierFlags, liveFlags: NSEvent.modifierFlags)
+            performExpandCollapseAction(on: sender, event: up, optionPressed: optionPressed, shiftPressed: shiftPressed)
             return
-        } else {
-            effective = event
         }
-        performExpandCollapseAction(on: sender, event: effective)
+        if event?.type == .rightMouseDown || event?.type == .rightMouseUp {
+            return
+        }
+        performExpandCollapseAction(on: sender, event: event)
     }
 
-    private func performExpandCollapseAction(on sender: NSStatusBarButton, event: NSEvent?) {
+    private func performExpandCollapseAction(on sender: NSStatusBarButton, event: NSEvent?,
+                                             optionPressed: Bool? = nil, shiftPressed: Bool? = nil) {
         // AXPress synthesis carries no NSEvent; the resolver maps nil to .toggle
         // so VoiceOver can operate the bar.
-        let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
-        let shiftPressed = ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
-        let action = ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: optionPressed, shiftPressed: shiftPressed,
+        let option = optionPressed
+            ?? ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
+        let shift = shiftPressed
+            ?? ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
+        let action = ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: option, shiftPressed: shift,
                                                          rightClick: Preferences.rightClickAction)
         // Context menu toggles itself; any other press dismisses it first.
         if action != .contextMenu { glassMenu.close() }
@@ -939,6 +949,16 @@ extension StatusBarController {
         toggleStatusBarIfNeeded()
     }
 
+    @objc private func alwaysHiddenControlPressed(sender: NSStatusBarButton) {
+        if NSApp.currentEvent?.type == .leftMouseDown {
+            guard Self.waitForLeftMouseUp(in: sender) != nil else { return }
+        } else if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.type == .rightMouseUp {
+            return
+        }
+        guard !Preferences.areSeparatorsHidden else { return }
+        hideSeparators()
+    }
+
     private func toggleStatusBarIfNeeded(refreshExpanded: Bool = true) {
         if Preferences.alwaysHiddenSectionEnabled {
             if let existing = self.btnAlwaysHidden {
@@ -948,6 +968,11 @@ extension StatusBarController {
             if let button = btnAlwaysHidden?.button {
                 button.image = self.imgIconLine
                 button.appearsDisabled = true
+                // While the always-hidden section is showing, a click on this
+                // control tucks it again (same as Option-click on the arrow).
+                button.target = self
+                button.action = #selector(alwaysHiddenControlPressed(sender:))
+                button.sendAction(on: [.leftMouseDown])
             }
             if AppDefaults.allowsHostSideEffects {
                 self.btnAlwaysHidden?.autosaveName = "hiddenbar_terminate"
