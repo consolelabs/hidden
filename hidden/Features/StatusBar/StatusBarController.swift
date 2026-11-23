@@ -279,7 +279,7 @@ class StatusBarController: MenuBarItemProvider {
         if let native = menuBarEngine as? NativeVisibilityEngine {
             native.expandBar = { [weak self] in self?.expandMenubar() }
             native.collapseBar = { [weak self] in self?.collapseMenuBar() }
-            native.expandBarForCapture = { [weak self] in self?.expandMenubar(activatingApp: false) }
+            native.expandBarForCapture = { [weak self] in self?.expandMenubar() }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] _ in
                 native?.pinnedSectionsDidChange()
             }
@@ -643,10 +643,9 @@ class StatusBarController: MenuBarItemProvider {
             self.expandCollapseIfNeeded()
             if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
         case .takeFullBar:
-            // Shift-click changes nothing on screen: it only takes focus, so the
-            // bar becomes the app's own and the frontmost app's menus give way.
-            // Every section stays exactly where the user left it.
-            self.takeFullBar()
+            // Shift-click only switches the app between active and inactive. It
+            // never shows or hides a section, and nothing else follows it.
+            self.toggleFullBar()
         case .contextMenu:
             // Right-click opens the app's menu from either control (#356), so
             // settings stay reachable whatever the user aims at.
@@ -771,19 +770,17 @@ class StatusBarController: MenuBarItemProvider {
         noHidePolicy.recordShown(reason)
     }
 
-    /// True while a Shift-click holds the bar for the app: set by that click,
-    /// cleared when the focus goes or the bar collapses. Every other path stays
-    /// `.accessory`, so a status-item click never replaces the frontmost app's
-    /// menus. The old "Use the full menu bar on expanding" preference is gone:
-    /// its key is kept for the App Store migration read only.
+    /// True while the app is the active one: set by a Shift-click, cleared by the
+    /// next one or when the focus goes elsewhere. Expanding, collapsing and every
+    /// other path leave it alone, so nothing but Shift-click changes it. The old
+    /// "Use the full menu bar on expanding" preference is gone: its key is kept
+    /// for the App Store migration read only.
     private var isFullBarHeld = false
 
     private func didFailToCollapseMenuBar() {
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
         }
-        // The bar stays expanded, so a held full bar stays with it.
-        if isFullBarHeld { adoptFullBarPolicy() }
     }
 
     private var collapsedArrowImage: NSImage? {
@@ -803,12 +800,6 @@ class StatusBarController: MenuBarItemProvider {
         if let button = btnExpandCollapse.button {
             button.image = collapsedArrowImage
         }
-        // Collapsing hands the bar back: nothing is expanded any more, so there is
-        // nothing for the app to own until the next Shift-click.
-        if isFullBarHeld {
-            isFullBarHeld = false
-            leaveFullBarPolicy()
-        }
         revealController.barDidCollapse()
         #if HIDDENBAR_NATIVE_VISIBILITY
         if userInitiated {
@@ -820,8 +811,7 @@ class StatusBarController: MenuBarItemProvider {
 
     /// - Parameter revealAlwaysHidden: Option-click path only. A plain expand
     ///   always tucks always-hidden icons, even if a stuck preference says otherwise (#224).
-    private func expandMenubar(activatingApp: Bool = true, userInitiated: Bool = false,
-                               revealAlwaysHidden: Bool = false) {
+    private func expandMenubar(userInitiated: Bool = false, revealAlwaysHidden: Bool = false) {
         guard self.isCollapsed else {return}
         #if HIDDENBAR_NATIVE_VISIBILITY
         // Read before the engine expands: it is what the bar hid until now.
@@ -844,7 +834,6 @@ class StatusBarController: MenuBarItemProvider {
         popupGuard.reset()
         loggedCollapseHolds.removeAll()
         autoCollapseIfNeeded()
-        if activatingApp && isFullBarHeld { adoptFullBarPolicy() }
         #if HIDDENBAR_NATIVE_VISIBILITY
         presentationController?.barExpanded()
         if userInitiated {
@@ -854,8 +843,8 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
     
-    // Kept for the prefs notification: a full-bar Shift-click expansion is the
-    // only time the app leaves `.accessory`, so nothing else may drop it.
+    // Kept for the prefs notification: a Shift-click is the only time the app
+    // leaves `.accessory`, so nothing else may drop it.
     @objc private func syncActivationPolicyWithFullStatusBar() {
         guard !isFullBarHeld else { return }
         guard NSApp.activationPolicy() != .accessory else { return }
@@ -866,11 +855,8 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    // Shift-click asks for the full menu bar and nothing else: no section is shown
-    // or hidden, the bar is not expanded or collapsed. The app only takes focus,
-    // so the bar becomes its own and the frontmost app's menus give way, leaving
-    // their width to the icons. It is held until the focus goes or the bar
-    // collapses.
+    // The active half of a Shift-click: the bar becomes the app's own, so the
+    // frontmost app's menus give way.
     // macOS 27 only grants activation to the app the user just interacted with,
     // which is why this runs from the click and never at launch.
     private func adoptFullBarPolicy() {
@@ -882,7 +868,8 @@ class StatusBarController: MenuBarItemProvider {
         FullBarActivation.activate(NSApp)
     }
 
-    // Hands the bar back once the expansion that asked for it is over.
+    // The inactive half of a Shift-click: the bar goes back to the front app and
+    // the app stops looking like a regular one.
     private func leaveFullBarPolicy() {
         if NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
@@ -892,13 +879,18 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    // Shift-click on the arrow.
-    private func takeFullBar() {
+    // Shift-click on the arrow: the app switches between active and inactive and
+    // nothing else. No section is shown or hidden and the bar keeps its state.
+    private func toggleFullBar() {
+        guard !isFullBarHeld && !NSApp.isActive else {
+            isFullBarHeld = false
+            leaveFullBarPolicy()
+            return
+        }
         isFullBarHeld = true
         adoptFullBarPolicy()
-        // A refused activation must not leave the Dock icon behind: nothing would
-        // take the focus away later, so the hold drops itself when the app never
-        // became active.
+        // A refused activation must not leave the `.regular` policy and its Dock
+        // icon behind: nothing else would end the hold then.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self = self, self.isFullBarHeld, !NSApp.isActive else { return }
             self.isFullBarHeld = false
@@ -1290,8 +1282,9 @@ extension StatusBarController {
         case "toggle":
             expandCollapseIfNeeded()
         case "full-bar":
-            // What Shift-click on the arrow runs: focus only, no section moves.
-            takeFullBar()
+            // What Shift-click on the arrow runs: the active/inactive switch,
+            // and nothing else.
+            toggleFullBar()
         case "toggle-always-hidden":
             // What Option-click on the arrow runs.
             showHideSeparatorsAndAlwayHideArea()

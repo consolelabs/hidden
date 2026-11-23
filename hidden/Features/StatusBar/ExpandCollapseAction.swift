@@ -13,7 +13,7 @@ enum ExpandCollapseAction: CaseIterable {
     case toggle
     case contextMenu
     case toggleSeparators
-    // Shift: the app takes the bar, and nothing is shown or hidden.
+    // Shift: the app switches between active and inactive, and nothing else.
     case takeFullBar
     // A drag, or the unused half of a left/right gesture.
     case ignore

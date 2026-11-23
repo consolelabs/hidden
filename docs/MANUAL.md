@@ -15,10 +15,11 @@ Everything Hidden Bar can do, including the parts with no UI.
   "Right-click on the arrow": Show always-hidden icons): right-click then does
   what Option-click does, as it did before 1.11, so no keyboard is needed.
   The menu moves to **Option-right-click**. The default stays Show menu.
-- **Shift-click the arrow**: take the full menu bar without changing what is
-  shown. Nothing is expanded or collapsed and no section moves: the app only
-  takes focus, so the bar becomes its own and the frontmost app's menus give
-  way for as long as it keeps it.
+- **Shift-click the arrow**: switch Hidden Bar between active and inactive, and
+  nothing else. It never expands, collapses or changes a section. While the app
+  is active the bar is its own, so the frontmost app's menus give way; macOS 27
+  then shows only Hidden Bar's own items, so the bar reads as nearly empty until
+  you Shift-click again or click another app.
 
 ### macOS 27, direct download build
 

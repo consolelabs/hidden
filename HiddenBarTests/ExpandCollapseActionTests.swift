@@ -37,8 +37,9 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true), .toggleSeparators)
     }
 
-    // Shift-click takes the bar and changes nothing on screen: it is not a toggle.
-    func testShiftLeftTakesTheFullBarWithoutToggling() {
+    // Shift-click switches the app between active and inactive: it never lands on
+    // the section toggle, so no icon is shown or hidden by it.
+    func testShiftLeftSwitchesTheAppInsteadOfToggling() {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true), .takeFullBar)
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false, shiftPressed: true), .takeFullBar)
     }
