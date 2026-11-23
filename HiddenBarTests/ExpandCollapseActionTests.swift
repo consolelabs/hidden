@@ -16,7 +16,9 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false), .toggle)
     }
 
-    func testLeftClickTogglesOnMouseUp() {
+    func testLeftClickTogglesOnMouseDownOrUp() {
+        // Controller expands on down and collapses on up; both are valid presses.
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false), .toggle)
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false), .toggle)
     }
 
@@ -72,15 +74,16 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: true, rightClick: .showAlwaysHidden), .contextMenu)
     }
 
-    // The choice is about the right button only: left clicks and leftover downs keep their meaning.
+    // The choice is about the right button only: left clicks keep their meaning.
     func testRightClickChoiceLeavesOtherPressesAlone() {
         for choice in RightClickAction.allCases {
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false, rightClick: choice), .toggle)
+            XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false, rightClick: choice), .toggle)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, rightClick: choice), .toggle)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true, rightClick: choice), .toggleSeparators)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true, rightClick: choice),
                            .toggleWithFullBar)
-            for type in [NSEvent.EventType.leftMouseDown, .rightMouseUp, .rightMouseDragged] {
+            for type in [NSEvent.EventType.rightMouseUp, .rightMouseDragged, .leftMouseDragged] {
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: false, rightClick: choice), .ignore)
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: true, rightClick: choice), .ignore)
             }
@@ -124,10 +127,9 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(closing, [.contextMenu])
     }
 
-    // Left acts on mouse-up; right on mouse-down. The other half of each gesture
-    // (and any drag) must not fire again.
-    func testOtherHalfOfGestureAndDragDoNothing() {
-        let leftovers: [NSEvent.EventType] = [.leftMouseDown, .leftMouseDragged, .rightMouseUp, .rightMouseDragged]
+    // Drags and right mouse-up must not fire; left down/up are both valid presses.
+    func testDragAndRightMouseUpDoNothing() {
+        let leftovers: [NSEvent.EventType] = [.leftMouseDragged, .rightMouseUp, .rightMouseDragged]
         for type in leftovers {
             for option in [false, true] {
                 for shift in [false, true] {

@@ -48,7 +48,7 @@ class StatusBarController: MenuBarItemProvider {
     private var isCollapsed: Bool {
         return menuBarEngine.state == .collapsed
     }
-    
+
     private var isBtnAlwaysHiddenValidPosition: Bool {
         if !Preferences.alwaysHiddenSectionEnabled { return true }
         return menuBarEngine.isAlwaysHiddenSeparatorPlaced
@@ -122,6 +122,16 @@ class StatusBarController: MenuBarItemProvider {
     /// Status-item `sendAction` often never delivers `rightMouseDown`; catch it here.
     private var rightClickMonitors: [Any] = []
     private var lastRightClickUptime: TimeInterval = 0
+    /// Tracks left clicks on the control items: the press is only remembered (or
+    /// answers a show at once), the hide runs on the release.
+    /// See `installControlClickMonitor`.
+    private var controlClickMonitor: Any?
+    private var pendingTarget: ControlClickTarget?
+    private var pendingTimestamp: TimeInterval?
+    private var pendingModifiers: NSEvent.ModifierFlags = []
+    /// Set when the press already showed the icons, so its release hides nothing.
+    private var pressAlreadyHandled = false
+    private var releaseWatchdog: Timer?
     private var pinnedSectionsObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
     #if HIDDENBAR_NATIVE_VISIBILITY
@@ -201,6 +211,10 @@ class StatusBarController: MenuBarItemProvider {
         }
         rightClickMonitors.forEach { NSEvent.removeMonitor($0) }
         rightClickMonitors.removeAll()
+        if let monitor = controlClickMonitor { NSEvent.removeMonitor(monitor) }
+        controlClickMonitor = nil
+        releaseWatchdog?.invalidate()
+        releaseWatchdog = nil
         #if HIDDENBAR_NATIVE_VISIBILITY
         pinnedDragMonitor?.stop()
         #endif
@@ -357,10 +371,12 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.collapseImage
             button.target = self
             button.action = #selector(self.btnExpandCollapsePressed(sender:))
+            // Press only: the handler tracks the release itself when hiding.
             button.sendAction(on: [.leftMouseDown])
         }
 
         installRightClickMonitor()
+        installControlClickMonitor()
         
         // macOS persists an autosaved item's position and visibility in the app's
         // preferences domain, so a test host leaves its items unnamed.
@@ -409,28 +425,191 @@ class StatusBarController: MenuBarItemProvider {
         }
         return nil
     }
-    
+
+    // A status item's own action fires while the press is still down, and it cannot
+    // wait for the release in the window queue: by then that queue already holds a
+    // release-shaped event, so the wait ends immediately and the item acts on the
+    // press. Click tracking runs on our own event stream instead: the press is only
+    // remembered, and the item acts on the real release. Showing is the exception,
+    // since it reacts to the press so the icons arrive at once.
+    private func installControlClickMonitor() {
+        guard controlClickMonitor == nil else { return }
+        controlClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] event in
+                self?.trackControlClick(event)
+                return event
+            }
+    }
+
+    /// The control items a click can belong to.
+    private enum ControlClickTarget: Equatable {
+        case arrow
+        case alwaysHidden
+    }
+
+    private func trackControlClick(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown:
+            clearPendingPress()
+            pressAlreadyHandled = false
+            guard let target = clickTarget(atEvent: event) else { return }
+            // ⌘-drag re-zones the menu bar: leave that press to the system.
+            guard !event.modifierFlags.contains(.command) else { return }
+            pendingTarget = target
+            pendingModifiers = event.modifierFlags
+            // The arrow shows on the press: the bar fills out away from it, so
+            // nothing moves under the pointer. The always-hidden control only ever
+            // tucks its section away, which waits for the release like any hide.
+            if target == .arrow, isCollapsed, let button = btnExpandCollapse.button {
+                pressAlreadyHandled = true
+                performExpandCollapseAction(
+                    on: button, event: event,
+                    optionPressed: ExpandCollapseActionResolver.isOptionPressed(
+                        eventFlags: event.modifierFlags, liveFlags: NSEvent.modifierFlags),
+                    shiftPressed: ExpandCollapseActionResolver.isShiftPressed(
+                        eventFlags: event.modifierFlags, liveFlags: NSEvent.modifierFlags))
+                return
+            }
+            pendingTimestamp = event.timestamp
+            startReleaseWatchdog()
+        case .leftMouseDragged:
+            // Dragged off the item: this gesture no longer counts as a click.
+            guard pendingTimestamp != nil, clickTarget(atEvent: event) == nil else { return }
+            clearPendingPress()
+        case .leftMouseUp:
+            // A press that already showed its icons is spent: its release hides nothing.
+            guard !pressAlreadyHandled, let pressTimestamp = pendingTimestamp,
+                  let target = clickTarget(atEvent: event), target == pendingTarget,
+                  // The release has to be the one that follows this press.
+                  event.timestamp >= pressTimestamp else {
+                clearPendingPress()
+                return
+            }
+            finishClick(on: target, releaseEvent: event, releaseModifiers: event.modifierFlags)
+        default:
+            break
+        }
+    }
+
+    // The press is over: run its action. `releaseEvent` is nil when the release was
+    // recovered by the watchdog rather than delivered as an event.
+    private func finishClick(on target: ControlClickTarget, releaseEvent: NSEvent?,
+                             releaseModifiers: NSEvent.ModifierFlags) {
+        guard pendingTimestamp != nil else { return }
+        let modifiersAtPress = pendingModifiers
+        clearPendingPress()
+        releaseWatchdog?.invalidate()
+        releaseWatchdog = nil
+        switch target {
+        case .arrow:
+            guard let button = btnExpandCollapse.button else { return }
+            // Option and Shift are often released before the button: keep what the
+            // press saw too, or an Option-click would degrade into a plain click.
+            let optionPressed = ExpandCollapseActionResolver.isOptionPressed(
+                eventFlags: modifiersAtPress, liveFlags: NSEvent.modifierFlags)
+                || ExpandCollapseActionResolver.isOptionPressed(
+                    eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
+            let shiftPressed = ExpandCollapseActionResolver.isShiftPressed(
+                eventFlags: modifiersAtPress, liveFlags: NSEvent.modifierFlags)
+                || ExpandCollapseActionResolver.isShiftPressed(
+                    eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
+            performExpandCollapseAction(on: button, event: releaseEvent,
+                                        optionPressed: optionPressed, shiftPressed: shiftPressed)
+        case .alwaysHidden:
+            hideAlwaysHiddenSection()
+        }
+    }
+
+    // The status item's own tracking may consume the release, leaving the click open
+    // forever. Poll the pointer while the press is pending and finish the click from
+    // where the release landed.
+    private func startReleaseWatchdog() {
+        releaseWatchdog?.invalidate()
+        releaseWatchdog = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
+            guard let self = self else {
+                timer.invalidate()
+                return
+            }
+            guard let target = self.pendingTarget else {
+                timer.invalidate()
+                self.releaseWatchdog = nil
+                return
+            }
+            guard NSEvent.pressedMouseButtons & 1 == 0 else { return }
+            timer.invalidate()
+            self.releaseWatchdog = nil
+            guard self.pointerTarget() == target else {
+                self.clearPendingPress()
+                return
+            }
+            self.finishClick(on: target, releaseEvent: nil, releaseModifiers: NSEvent.modifierFlags)
+        }
+    }
+
+    private func clearPendingPress() {
+        pendingTimestamp = nil
+        pendingTarget = nil
+    }
+
+    private func clickTarget(atEvent event: NSEvent) -> ControlClickTarget? {
+        if isPointInside(btnExpandCollapse.button, atEvent: event) { return .arrow }
+        if isPointInside(btnAlwaysHidden?.button, atEvent: event) { return .alwaysHidden }
+        return nil
+    }
+
+    private func pointerTarget() -> ControlClickTarget? {
+        let pointer = NSEvent.mouseLocation
+        if isPointInside(btnExpandCollapse.button, atScreenPoint: pointer) { return .arrow }
+        if isPointInside(btnAlwaysHidden?.button, atScreenPoint: pointer) { return .alwaysHidden }
+        return nil
+    }
+
+    // Status-item clicks normally carry our own window; the ones that arrive
+    // without it are resolved from the live pointer instead.
+    private func isPointInside(_ button: NSStatusBarButton?, atEvent event: NSEvent) -> Bool {
+        guard let button = button, let window = button.window else { return false }
+        let locationInWindow = event.window === window
+            ? event.locationInWindow
+            : window.convertPoint(fromScreen: NSEvent.mouseLocation)
+        return button.bounds.contains(button.convert(locationInWindow, from: nil))
+    }
+
+    private func isPointInside(_ button: NSStatusBarButton?, atScreenPoint point: CGPoint) -> Bool {
+        guard let button = button, let window = button.window else { return false }
+        let locationInWindow = window.convertPoint(fromScreen: point)
+        return button.bounds.contains(button.convert(locationInWindow, from: nil))
+    }
+
     @objc func btnExpandCollapsePressed(sender: NSStatusBarButton) {
         let event = NSApp.currentEvent
-        // Left: wait for mouse-up still inside the icon. VoiceOver (nil): act now.
         // Right-click is handled by `rightClickMonitor`, not sendAction.
-        // Capture Option/Shift at mouse-down: they are often released before up,
-        // and a lost Option would turn an always-hidden toggle into a plain click.
-        if event?.type == .leftMouseDown {
-            let optionAtDown = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
-            let shiftAtDown = ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
-            guard let up = Self.waitForLeftMouseUp(in: sender) else { return }
-            let optionPressed = optionAtDown
-                || ExpandCollapseActionResolver.isOptionPressed(eventFlags: up.modifierFlags, liveFlags: NSEvent.modifierFlags)
-            let shiftPressed = shiftAtDown
-                || ExpandCollapseActionResolver.isShiftPressed(eventFlags: up.modifierFlags, liveFlags: NSEvent.modifierFlags)
-            performExpandCollapseAction(on: sender, event: up, optionPressed: optionPressed, shiftPressed: shiftPressed)
-            return
-        }
         if event?.type == .rightMouseDown || event?.type == .rightMouseUp {
             return
         }
-        performExpandCollapseAction(on: sender, event: event)
+        // A real left click is owned by `trackControlClick`: it shows on the press
+        // and hides on the release. This action then only answers accessibility
+        // presses, which arrive without an event at all.
+        if event != nil && (pendingTimestamp != nil || pressAlreadyHandled) { return }
+        guard let press = event else {
+            // AXPress synthesis (VoiceOver) carries no NSEvent: act as a plain click.
+            pressAlreadyHandled = false
+            performExpandCollapseAction(on: sender, event: nil)
+            return
+        }
+        guard press.type == .leftMouseDown else { return }
+        // ⌘-drag re-zones the menu bar. Leave the press alone so the drag reads a
+        // layout this click did not change.
+        guard !press.modifierFlags.contains(.command) else { return }
+        // The monitor did not see this press (an unusual delivery). Answer it here
+        // rather than wait for a release: the window queue hands over a
+        // release-shaped event at press time, so that wait ends immediately and
+        // would act on the press anyway.
+        performExpandCollapseAction(
+            on: sender, event: press,
+            optionPressed: ExpandCollapseActionResolver.isOptionPressed(
+                eventFlags: press.modifierFlags, liveFlags: NSEvent.modifierFlags),
+            shiftPressed: ExpandCollapseActionResolver.isShiftPressed(
+                eventFlags: press.modifierFlags, liveFlags: NSEvent.modifierFlags))
     }
 
     private func performExpandCollapseAction(on sender: NSStatusBarButton, event: NSEvent?,
@@ -553,7 +732,11 @@ class StatusBarController: MenuBarItemProvider {
         if AccessibilityPermission.shared.arrowClickOpensPreferences(isCollapsed: isCollapsed) {
             Util.showPrefWindow()
         }
-        self.isCollapsed ? self.expandMenubar(userInitiated: true) : self.collapseMenuBar(userInitiated: true)
+        if isCollapsed {
+            expandMenubar(userInitiated: true)
+        } else {
+            collapseMenuBar(userInitiated: true)
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.isToggle = false
         }
@@ -962,11 +1145,18 @@ extension StatusBarController {
     }
 
     @objc private func alwaysHiddenControlPressed(sender: NSStatusBarButton) {
-        if NSApp.currentEvent?.type == .leftMouseDown {
-            guard Self.waitForLeftMouseUp(in: sender) != nil else { return }
-        } else if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.type == .rightMouseUp {
-            return
-        }
+        let event = NSApp.currentEvent
+        // Right-click is handled by `rightClickMonitor`, not sendAction.
+        if event?.type == .rightMouseDown || event?.type == .rightMouseUp { return }
+        // A real left click is owned by `trackControlClick`, which tucks the section
+        // on the release. This action then only answers accessibility presses.
+        if event != nil && (pendingTimestamp != nil || pressAlreadyHandled) { return }
+        hideAlwaysHiddenSection()
+    }
+
+    // The always-hidden control has one job: tuck the section it sits in. That is a
+    // hide, so it waits for the release like any other hide.
+    private func hideAlwaysHiddenSection() {
         guard !Preferences.areSeparatorsHidden else { return }
         hideSeparators()
     }
