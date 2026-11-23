@@ -16,6 +16,13 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false), .toggle)
     }
 
+    // A release the status item's tracking consumed is recovered without an event
+    // too, and that must not demote an Option-click to a plain one: Option used to
+    // collapse the whole bar there instead of revealing the always-hidden icons.
+    func testNilEventKeepsOptionOnTheSeparatorToggle() {
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: true), .toggleSeparators)
+    }
+
     func testLeftClickTogglesOnMouseDownOrUp() {
         // Controller expands on down and collapses on up; both are valid presses.
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false), .toggle)

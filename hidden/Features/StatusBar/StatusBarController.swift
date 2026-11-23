@@ -652,9 +652,14 @@ class StatusBarController: MenuBarItemProvider {
             // With right-click set to the always-hidden icons, Option-right-click.
             showContextMenu(from: sender)
         case .toggleSeparators:
-            // Option-click lands here, and a plain right-click when the user
-            // picked "Show always-hidden icons" for it.
-            self.showHideSeparatorsAndAlwayHideArea()
+            // Option-click asks for more, so it never takes the section away; a
+            // plain right-click that the user pointed at the always-hidden icons
+            // keeps toggling them.
+            if option {
+                self.revealAlwaysHiddenSection()
+            } else {
+                self.showHideSeparatorsAndAlwayHideArea()
+            }
         }
     }
 
@@ -692,6 +697,23 @@ class StatusBarController: MenuBarItemProvider {
         } else {
             hideSeparators()
         }
+    }
+
+    /// Option-click on the arrow is "show more": it brings the always-hidden
+    /// section back and never tucks it away again. Tucking it is the
+    /// always-hidden control's plain click, so this gesture stays additive.
+    private func revealAlwaysHiddenSection() {
+        if isCollapsed {
+            menuBarEngine.userChangedBar()
+            expandMenubar(userInitiated: true, revealAlwaysHidden: true)
+            return
+        }
+        guard Preferences.areSeparatorsHidden else { return }
+        Preferences.areSeparatorsHidden = false
+        menuBarEngine.updateAlwaysHiddenSection(
+            enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
+        menuBarEngine.userChangedBar()
+        menuBarEngine.expand()
     }
 
     /// - Parameter refreshExpanded: rebuild the expanded hold so always-hidden
