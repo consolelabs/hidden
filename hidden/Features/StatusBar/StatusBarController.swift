@@ -163,6 +163,9 @@ class StatusBarController: MenuBarItemProvider {
          },
          autoHideDeferral: (() -> Bool)? = nil,
          noHideNotice: NoHideNoticePresenting? = nil) {
+        // One line per process holds the proof that a Shift-click never rebuilds
+        // the controller: it appears at launch and must never appear again.
+        NSLog("HiddenBar: StatusBarController init (status items created once)")
         self.engineFactory = engineFactory
         self.scheduleAutoHide = scheduleAutoHide
         self.autoHideDeferral = autoHideDeferral
@@ -884,16 +887,21 @@ class StatusBarController: MenuBarItemProvider {
     // nothing else. No section is shown or hidden and the bar keeps its state.
     private func toggleFullBar() {
         guard !isFullBarHeld && !NSApp.isActive else {
+            NSLog("FullBar: leaving the active state (held \(isFullBarHeld), active \(NSApp.isActive), policy \(NSApp.activationPolicy().rawValue))")
             isFullBarHeld = false
             leaveFullBarPolicy()
+            NSLog("FullBar: handed back (accessory \(NSApp.activationPolicy() == .accessory), active \(NSApp.isActive))")
             return
         }
+        NSLog("FullBar: taking the active state (held \(isFullBarHeld), active \(NSApp.isActive), policy \(NSApp.activationPolicy().rawValue))")
         isFullBarHeld = true
         adoptFullBarPolicy()
+        NSLog("FullBar: asked for the bar (policy \(NSApp.activationPolicy().rawValue), active \(NSApp.isActive))")
         // A refused activation must not leave the `.regular` policy and its Dock
         // icon behind: nothing else would end the hold then.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self = self, self.isFullBarHeld, !NSApp.isActive else { return }
+            NSLog("FullBar: the activation was refused; dropping the hold")
             self.isFullBarHeld = false
             self.leaveFullBarPolicy()
         }
@@ -912,9 +920,11 @@ class StatusBarController: MenuBarItemProvider {
     // same list goes back at once, and once more after the system has finished
     // that re-own, so the sections stay exactly where the user left them.
     @objc private func adoptHeldPresentationOnActivation() {
+        NSLog("FullBar: became active, engine \(menuBarEngine.state); handing the held list back")
         menuBarEngine.reapplyHeldPresentation()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
             guard let self = self, NSApp.isActive else { return }
+            NSLog("FullBar: handing the held list back again (engine \(self.menuBarEngine.state))")
             self.menuBarEngine.reapplyHeldPresentation()
         }
     }

@@ -393,6 +393,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     func reapplyHeldPresentation() {
         switch state {
         case .expanded:
+            NSLog("NativeVisibility: handing the expanded list back after activation")
             applyExpandedPresentation()
         case .collapsed:
             // The collapse list is computed from the same reading, so this only
