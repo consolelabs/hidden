@@ -66,6 +66,7 @@ class StatusBarController: MenuBarItemProvider {
             isCollapsed: { [weak self] in self?.isCollapsed ?? false },
             isOwnMenuOpen: { [weak self] in self?.isShowingOwnMenu ?? false },
             show: { [weak self] in
+                NSLog("Bar: a reveal gesture asked to expand")
                 self?.menuBarEngine.userChangedBar()
                 self?.expandMenubar()
             },
@@ -249,6 +250,7 @@ class StatusBarController: MenuBarItemProvider {
                 guard let self = self else { return }
                 self.hoverDwellTimer = nil
                 if self.isCollapsed && self.isMouseInMenuBar {
+                    NSLog("Bar: the pointer rested on the bar, expanding")
                     self.menuBarEngine.userChangedBar()
                     self.expandMenubar()
                 }
@@ -281,9 +283,18 @@ class StatusBarController: MenuBarItemProvider {
         btnExpandCollapse.isVisible = true
         // A click on the macOS 27 clock expands and collapses the bar as the arrow does.
         if let native = menuBarEngine as? NativeVisibilityEngine {
-            native.expandBar = { [weak self] in self?.expandMenubar() }
-            native.collapseBar = { [weak self] in self?.collapseMenuBar() }
-            native.expandBarForCapture = { [weak self] in self?.expandMenubar() }
+            native.expandBar = { [weak self] in
+                NSLog("Bar: the engine asked to expand")
+                self?.expandMenubar()
+            }
+            native.collapseBar = { [weak self] in
+                NSLog("Bar: the engine asked to collapse")
+                self?.collapseMenuBar()
+            }
+            native.expandBarForCapture = { [weak self] in
+                NSLog("Bar: a microphone or camera asked to expand")
+                self?.expandMenubar()
+            }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] _ in
                 native?.pinnedSectionsDidChange()
             }
@@ -735,6 +746,7 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     private func collapseMenuBar(userInitiated: Bool = false, automatic: Bool = false) {
+        NSLog("Bar: collapse asked (userInitiated \(userInitiated), automatic \(automatic), state \(menuBarEngine.state), pointerInBar \(isMouseInMenuBar))")
         guard !isCollapsed else { return }
         guard menuBarEngine.isArrangementValid && menuBarEngine.state != .calibrating else {
             if automatic { autoCollapseIfNeeded() }
@@ -754,6 +766,7 @@ class StatusBarController: MenuBarItemProvider {
 
         menuBarEngine.collapse { [weak self] result in
             guard let self = self else { return }
+            NSLog("Bar: collapse finished \(result)")
             switch result {
             case .collapsed, .collapsedNothingHidden:
                 self.didCollapseMenuBar(userInitiated: userInitiated)
@@ -816,6 +829,7 @@ class StatusBarController: MenuBarItemProvider {
     /// - Parameter revealAlwaysHidden: Option-click path only. A plain expand
     ///   always tucks always-hidden icons, even if a stuck preference says otherwise (#224).
     private func expandMenubar(userInitiated: Bool = false, revealAlwaysHidden: Bool = false) {
+        NSLog("Bar: expand asked (userInitiated \(userInitiated), revealAlwaysHidden \(revealAlwaysHidden), state \(menuBarEngine.state), pointerInBar \(isMouseInMenuBar))")
         guard self.isCollapsed else {return}
         #if HIDDENBAR_NATIVE_VISIBILITY
         // Read before the engine expands: it is what the bar hid until now.
@@ -875,11 +889,17 @@ class StatusBarController: MenuBarItemProvider {
     // The inactive half of a Shift-click: the bar goes back to the front app and
     // the app stops looking like a regular one.
     private func leaveFullBarPolicy() {
+        NSLog("FullBar: leaving the bar (policy \(NSApp.activationPolicy().rawValue), active \(NSApp.isActive))")
         if NSApp.activationPolicy() != .accessory {
             NSApp.setActivationPolicy(.accessory)
         }
         if NSApp.isActive {
             NSApp.deactivate()
+        }
+        // deactivate() lands on a later turn, so the state is read back then: a
+        // deactivation macOS refused would keep the bar the app's own.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            NSLog("FullBar: after leaving (policy \(NSApp.activationPolicy().rawValue), active \(NSApp.isActive), held \(self?.isFullBarHeld ?? false))")
         }
     }
 
@@ -890,7 +910,6 @@ class StatusBarController: MenuBarItemProvider {
             NSLog("FullBar: leaving the active state (held \(isFullBarHeld), active \(NSApp.isActive), policy \(NSApp.activationPolicy().rawValue))")
             isFullBarHeld = false
             leaveFullBarPolicy()
-            NSLog("FullBar: handed back (accessory \(NSApp.activationPolicy() == .accessory), active \(NSApp.isActive))")
             return
         }
         NSLog("FullBar: taking the active state (held \(isFullBarHeld), active \(NSApp.isActive), policy \(NSApp.activationPolicy().rawValue))")

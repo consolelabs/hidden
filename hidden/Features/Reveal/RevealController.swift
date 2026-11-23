@@ -147,6 +147,7 @@ final class RevealController {
             case .hide:
                 guard RevealPolicy.allowsScrollHide(target: target, barIsCollapsed: self.host.isCollapsed(),
                                                     ownMenuIsOpen: self.host.isOwnMenuOpen()) else { return }
+                NSLog("Reveal: scroll asked to hide")
                 self.host.hide()
             }
         }
@@ -174,6 +175,7 @@ final class RevealController {
         }
         if RevealPolicy.allowsOffBarHide(clickIsInMenuBar: false, revealedByGesture: revealedByGesture,
                                          barIsCollapsed: false, ownMenuIsOpen: host.isOwnMenuOpen()) {
+            NSLog("Reveal: click off the bar asked to hide")
             host.hideOffMenuBar()
         }
     }
@@ -188,6 +190,7 @@ final class RevealController {
     private func revealIfAllowed(_ trigger: RevealTrigger, target: HitTarget) {
         guard RevealPolicy.allowsShow(trigger, target: target, barIsCollapsed: host.isCollapsed(),
                                       ownMenuIsOpen: host.isOwnMenuOpen()) else { return }
+        NSLog("Reveal: \(trigger) asked to show (target \(target))")
         triggerCounts[trigger, default: 0] += 1
         revealedByGesture = true
         host.show()

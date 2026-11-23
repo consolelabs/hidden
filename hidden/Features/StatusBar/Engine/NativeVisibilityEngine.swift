@@ -256,6 +256,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     func collapse(completion report: @escaping (CollapseResult) -> Void) {
+        NSLog("NativeVisibility: collapse() (was \(state), presentation \(holdsPresentationList ? "on" : "off"))")
         // Presentation mode shows "could not hide" when a collapse that should
         // have hidden everything did not.
         let completion: (CollapseResult) -> Void = { [weak self] result in
@@ -377,6 +378,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     func expand() {
+        NSLog("NativeVisibility: expand() (was \(state), forceHidden \(showsForceHidden))")
         // The deepest reveal lasts one expanded period: collapsing and expanding
         // again puts the force-hidden icons away as usual.
         showsForceHidden = false
@@ -420,6 +422,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool = true) {
+        NSLog("NativeVisibility: always-hidden asked (enabled \(enabled), separatorHidden \(separatorHidden), refreshExpanded \(refreshExpanded), state \(state))")
         let changed = alwaysHiddenEnabled != enabled || alwaysHiddenSeparatorHidden != separatorHidden
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
