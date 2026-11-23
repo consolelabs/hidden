@@ -42,7 +42,11 @@ final class ArrivalsController {
     private let choice: () -> NewAppDefault
     private let pinsSections: () -> Bool
     private let lookup: (String) -> MenuBarCatalogEntry?
+    // `place` is an answer the user gave; `placeByDefault` is a section the app
+    // picked for them (the new-app default, or that default on expiry). Only the
+    // first is intent, so only it stops a later read from following the icon.
     private let place: (MenuBarSection, String) -> Void
+    private let placeByDefault: (MenuBarSection, String) -> Void
     private let now: () -> Date
     private var observer: NSObjectProtocol?
 
@@ -53,6 +57,7 @@ final class ArrivalsController {
          pinsSections: @escaping () -> Bool = { Preferences.pinnedSectionsEnabled },
          lookup: @escaping (String) -> MenuBarCatalogEntry? = { MenuBarItemCatalog.shared.entry(for: $0) },
          place: ((MenuBarSection, String) -> Void)? = nil,
+         placeByDefault: ((MenuBarSection, String) -> Void)? = nil,
          now: @escaping () -> Date = Date.init) {
         self.store = UserDefaultsArrivalsPending(defaults: defaults)
         self.center = center
@@ -61,6 +66,9 @@ final class ArrivalsController {
         self.pinsSections = pinsSections
         self.lookup = lookup
         self.place = place ?? { section, bundle in PinnedSectionEdits.set(section, for: bundle, in: table) }
+        self.placeByDefault = placeByDefault ?? { section, bundle in
+            PinnedSectionEdits.set(section, for: bundle, in: table, byUser: false)
+        }
         self.now = now
         inbox = ArrivalsInbox(pending: store.bundles)
     }
@@ -94,7 +102,7 @@ final class ArrivalsController {
     func catalogChanged(arrivals: [String]) {
         var next = inbox
         let placements = next.receive(arrivals, choice: choice(), pinsSections: pinsSections(), table: table.sections)
-        apply(next, placements: placements)
+        apply(next, placements: placements, byUser: false)
     }
 
     // Lapsed questions, and questions about apps the user removed from the Icons list.
@@ -102,21 +110,21 @@ final class ArrivalsController {
         var next = inbox
         next.prune(keeping: table.sections)
         let placements = next.expire(now: now(), firstSeen: { self.lookup($0)?.firstSeen }, choice: choice(), table: table.sections)
-        apply(next, placements: placements)
+        apply(next, placements: placements, byUser: false)
     }
 
     @discardableResult
     func answer(_ bundle: String, _ answer: ArrivalAnswer) -> Bool {
         var next = inbox
         guard let placement = next.answer(bundle, answer) else { return false }
-        apply(next, placements: [placement])
+        apply(next, placements: [placement], byUser: true)
         return true
     }
 
     func answerAll(_ answer: ArrivalAnswer) {
         var next = inbox
         let placements = next.answerAll(answer)
-        apply(next, placements: placements)
+        apply(next, placements: placements, byUser: true)
     }
 
     // The waiting apps, newest first, as the prompt lists them.
@@ -137,12 +145,16 @@ final class ArrivalsController {
                            firstSeen: now(), isRunning: resolver.isRunning(bundle), iconCount: count)
     }
 
-    private func apply(_ next: ArrivalsInbox, placements: [ArrivalsInbox.Placement]) {
+    private func apply(_ next: ArrivalsInbox, placements: [ArrivalsInbox.Placement], byUser: Bool) {
         let changed = next.pending != inbox.pending
         inbox = next
         if changed { store.bundles = next.pending }
         for placement in placements {
-            place(placement.section, placement.bundle)
+            if byUser {
+                place(placement.section, placement.bundle)
+            } else {
+                placeByDefault(placement.section, placement.bundle)
+            }
         }
         if changed { center.post(name: .arrivalsChanged, object: self) }
     }
@@ -153,7 +165,7 @@ final class ArrivalsController {
     func debugInject(_ bundle: String) {
         var next = inbox
         next.inject(bundle)
-        apply(next, placements: [ArrivalsInbox.Placement(bundle: bundle, section: .visible)])
+        apply(next, placements: [ArrivalsInbox.Placement(bundle: bundle, section: .visible)], byUser: false)
     }
 
     var debugState: [String: Any] {

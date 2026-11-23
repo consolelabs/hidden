@@ -2680,6 +2680,10 @@ final class PinnedSectionsTests: XCTestCase {
         PinnedSectionEdits.set(.hidden, for: "com.byHand", in: table, placed: placed)
         XCTAssertEqual(placed.bundles, ["com.byHand"])
 
+        // A section the app defaulted to is not intent: the read may move it later.
+        PinnedSectionEdits.set(.visible, for: "com.byDefault", in: table, placed: placed, byUser: false)
+        XCTAssertEqual(placed.bundles, ["com.byHand"])
+
         // Reset is not per-app intent, so it forgets the marks again.
         PinnedSectionEdits.resetAllToVisible(in: table, placed: placed)
         XCTAssertTrue(placed.bundles.isEmpty)

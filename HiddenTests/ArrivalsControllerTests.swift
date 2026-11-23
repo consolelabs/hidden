@@ -61,10 +61,15 @@ final class ArrivalsControllerTests: XCTestCase {
     }
 
     private func makeController(place: ((MenuBarSection, String) -> Void)? = nil) -> ArrivalsController {
+        // Both paths write the same in-memory table here: which of them records
+        // intent is `PinnedSectionEdits`' business, tested with the resolver.
+        let write: (MenuBarSection, String) -> Void = place ?? { [unowned self] section, bundle in
+            table.sections[bundle] = section
+        }
         let controller = ArrivalsController(defaults: defaults, center: center, table: table,
                                             choice: { [unowned self] in choice }, pinsSections: { [unowned self] in pinsSections },
                                             lookup: { [unowned self] in catalog.entry(for: $0) },
-                                            place: place ?? { [unowned self] section, bundle in table.sections[bundle] = section },
+                                            place: write, placeByDefault: write,
                                             now: { [unowned self] in clock })
         controller.start()
         return controller

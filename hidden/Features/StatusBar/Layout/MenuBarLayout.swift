@@ -430,12 +430,17 @@ enum PinnedSectionResolver {
 // the controller passes on `.pinnedSectionsChanged`.
 enum PinnedSectionEdits {
     static func set(_ section: MenuBarSection, for bundle: String, in table: MenuBarSectionMemory,
-                    placed: MenuBarPlacedMemory = UserDefaultsPlacedSections()) {
+                    placed: MenuBarPlacedMemory = UserDefaultsPlacedSections(),
+                    byUser: Bool = true) {
         // Written by hand: Settings, a ⌘-drag, an answer to the arrivals question.
         // The read stops moving this app's section from now on.
-        var placedBundles = placed.bundles
-        placedBundles.insert(bundle)
-        placed.bundles = placedBundles
+        // A section the app itself defaulted to is not intent, so it stays
+        // movable: `byUser` false leaves the mark alone.
+        if byUser {
+            var placedBundles = placed.bundles
+            placedBundles.insert(bundle)
+            placed.bundles = placedBundles
+        }
         table.sections[bundle] = section
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
