@@ -744,6 +744,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 layout.sections[bundle] = self.rememberedSection(of: bundle)
             }
             NSLog("NativeVisibility: arrow at x=\(boundary.midX); visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
+            // The order on screen, left to right, with the arrow in it: a section
+            // list alone cannot show an icon parked on the wrong side of it.
+            NSLog("NativeVisibility: bar order \(Self.describeBarOrder(inventory, arrow: boundary, own: self.ownBundleIdentifier))")
             if !layout.unnameableVisibleItems.isEmpty || !layout.unprovenVisibleSystemItems.isEmpty {
                 NSLog("NativeVisibility: visible without a bundle id \(layout.unnameableVisibleItems); visible system extras to check \(layout.unprovenVisibleSystemItems)")
             }
@@ -890,6 +893,24 @@ final class NativeVisibilityEngine: MenuBarEngine {
     var isArrangementKnown: Bool {
         guard let arrow = items?.toggleItem, let frame = itemFrame(arrow) else { return false }
         return Self.isPlausibleArrowFrame(frame, displays: displays(), isLTR: isLTR())
+    }
+
+    /// The bar as the user sees it, left to right, with the arrow marked where it
+    /// sits. A section list cannot show an icon parked on the wrong side of the
+    /// arrow, which is what makes a bar look shuffled after macOS reflows it.
+    static func describeBarOrder(_ inventory: [MenuBarInventoryItem], arrow: CGRect,
+                                 own: String?) -> String {
+        var parts: [(x: CGFloat, text: String)] = []
+        for item in inventory {
+            if let own, item.bundleIdentifier == own { continue }
+            guard !item.isUnreadable else { continue }
+            let name = item.ownerName ?? item.bundleIdentifier.map {
+                $0.split(separator: ".").suffix(2).joined(separator: ".")
+            } ?? "?"
+            parts.append((item.frame.midX, "\(name)@\(Int(item.frame.midX))"))
+        }
+        parts.append((arrow.midX, "ARROW@\(Int(arrow.midX))"))
+        return parts.sorted { $0.x < $1.x }.map(\.text).joined(separator: " ")
     }
 
     /// Status items sit on the trailing half of the menu bar. Reject the
