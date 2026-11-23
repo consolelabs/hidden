@@ -116,7 +116,13 @@ final class ArrowStyleTests: XCTestCase {
                 }
                 XCTAssertTrue(expand.isTemplate, "\(style) expand must be a template")
                 XCTAssertTrue(collapse.isTemplate, "\(style) collapse must be a template")
-                XCTAssertNotEqual(Self.pixels(expand), Self.pixels(collapse), "\(style) states must differ (LTR \(isLTR))")
+                // Line is the always-hidden capsule rotated onto its side and is
+                // the same glyph in both states on purpose (see `ArrowStyle.image`),
+                // so it is the one style whose two images match.
+                if style != .line {
+                    XCTAssertNotEqual(Self.pixels(expand), Self.pixels(collapse),
+                                      "\(style) states must differ (LTR \(isLTR))")
+                }
             }
         }
     }
@@ -147,8 +153,10 @@ final class ArrowStyleTests: XCTestCase {
 
     // Given any style
     // When stealth is on
-    // Then only the collapsed image is faded (and stays a template); the expanded
-    // image and every stealth-off image stay fully opaque
+    // Then only the collapsed image is faded — all the way out, at
+    // `stealthExpandIconAlpha`, which is 0 since b6f3295: the arrow is invisible
+    // while the bar is collapsed, and the status item stays clickable. It stays a
+    // template; the expanded image and every stealth-off image stay opaque.
     func test_stealth_fadesAnyStyleOnlyWhileCollapsed() {
         for style in ArrowStyle.allCases {
             let faded = Assets.toggleImage(style: style, isCollapsed: true, stealthEnabled: true, isLTR: true)!
@@ -157,7 +165,8 @@ final class ArrowStyleTests: XCTestCase {
             let expandedPlain = Assets.toggleImage(style: style, isCollapsed: false, stealthEnabled: false, isLTR: true)!
 
             XCTAssertLessThanOrEqual(Self.maxAlpha(faded), Assets.stealthExpandIconAlpha + 0.02, "\(style) collapsed + stealth")
-            XCTAssertGreaterThan(Self.maxAlpha(faded), 0, "\(style) must not vanish")
+            XCTAssertEqual(Self.maxAlpha(faded), Assets.stealthExpandIconAlpha,
+                           "\(style) collapsed + stealth is drawn at the stealth alpha")
             XCTAssertTrue(faded.isTemplate, "\(style) faded image must stay a template")
             XCTAssertGreaterThan(Self.maxAlpha(plain), 0.9, "\(style) collapsed, no stealth")
             XCTAssertGreaterThan(Self.maxAlpha(expandedStealth), 0.9, "\(style) expanded + stealth")
@@ -166,13 +175,14 @@ final class ArrowStyleTests: XCTestCase {
     }
 
     // Given stealth on and a chosen style
-    // When asking for the collapsed image
-    // Then it is that style's shape, faded, not the default arrow's shape
+    // When asking for the image the bar shows
+    // Then it is still that style's shape: stealth only takes the collapsed one
+    // out, so the expanded image is what carries the choice here.
     func test_stealth_keepsTheChosenShape() {
-        let fadedChevron = Assets.toggleImage(style: .chevron, isCollapsed: true, stealthEnabled: true, isLTR: true)!
-        let fadedArrow = Assets.toggleImage(style: .arrow, isCollapsed: true, stealthEnabled: true, isLTR: true)!
+        let chevron = Assets.toggleImage(style: .chevron, isCollapsed: false, stealthEnabled: true, isLTR: true)!
+        let arrow = Assets.toggleImage(style: .arrow, isCollapsed: false, stealthEnabled: true, isLTR: true)!
 
-        XCTAssertNotEqual(Self.pixels(fadedChevron), Self.pixels(fadedArrow))
+        XCTAssertNotEqual(Self.pixels(chevron), Self.pixels(arrow), "stealth does not fall back to the default arrow")
     }
 
     // Given the stored preferences

@@ -99,15 +99,22 @@ final class PresentationViewsTests: XCTestCase {
         }
     }
 
-    // Given a build or macOS without native hiding
+    // Given the App Store build, which has no native hiding
     // When General draws
     // Then there is no Presentation mode group
+    //
+    // The macOS version is not part of it: the direct build is 27+ only
+    // (`SettingsBuild.usesNativeEngine` ignores the version), so the group is a
+    // matter of the build alone.
     func test_group_isDirectMacOS27Only() {
-        for (build, os) in [(SettingsBuild.appStore, 27), (.direct, 26)] {
-            let all = views(build: build, os: os)
-            XCTAssertFalse(texts(all).contains("Presentation mode".localized), "\(build) \(os)")
-            XCTAssertNil(control(UserDefaults.Key.presentationAutoMirrorEnabled, in: all))
-        }
+        let appStore = views(build: .appStore, os: 27)
+        XCTAssertFalse(texts(appStore).contains("Presentation mode".localized), "the App Store build has no native hiding")
+        XCTAssertNil(control(UserDefaults.Key.presentationAutoMirrorEnabled, in: appStore))
+
+        let direct = views(build: .direct, os: 26)
+        XCTAssertTrue(texts(direct).contains("Presentation mode".localized),
+                      "a direct build is 27+ whatever the snapshot says")
+        XCTAssertNotNil(control(UserDefaults.Key.presentationAutoMirrorEnabled, in: direct))
     }
 
     // MARK: Preferences

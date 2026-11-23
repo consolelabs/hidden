@@ -23,7 +23,6 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.isAutoStart,                      // Start Hidden Bar when I log in
         UserDefaults.Key.isShowPreference,                 // Show preferences on launch
         UserDefaults.Key.alwaysHiddenSectionEnabled,       // Enable always hidden section
-        UserDefaults.Key.useFullStatusBarOnExpandEnabled,  // Use the full MenuBar on expanding
         UserDefaults.Key.stealthExpandIconEnabled,         // Fade the arrow while collapsed
         UserDefaults.Key.hoverToExpand,                    // Expand the bar when the pointer rests...
         UserDefaults.Key.revealOnScrollEnabled,            // Scroll down on the menu bar
@@ -34,8 +33,18 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.showWholeBarWhenCaptureStarts,    // macOS 27 direct only
         UserDefaults.Key.pinnedSectionsEnabled,            // Pinned sections (beta), macOS 27 direct only
         UserDefaults.Key.presentationAutoMirrorEnabled,    // Presentation mode: turn on while a display is mirrored, macOS 27 direct only
-        "SUEnableAutomaticChecks",                         // Sparkle, direct only
     ]
+    // Two keys left the window on purpose, so they are not in the list above:
+    // - `useFullStatusBarOnExpandEnabled`: "full menu bar on expand" is gone
+    //   (70f53b1). The app stays LSUIElement / .accessory, so clicking the arrow
+    //   never replaces the frontmost app's menus; the preference still exists for
+    //   the menu's own toggle but no longer has a row.
+    // - `SUEnableAutomaticChecks`: its write path is Sparkle's own
+    //   (`UpdateController`), compiled in for the Direct-Direct configurations
+    //   only. The Debug app target the tests link has no Sparkle, so the About
+    //   switch reads false and writes nothing there. `test_autoCheckSwitch` checks
+    //   what this build can show instead of demanding a write.
+    static let sparkleAutoCheckKey = "SUEnableAutomaticChecks"
     static let legacyOtherKeys = [
         UserDefaults.Key.isAutoHide, UserDefaults.Key.numberOfSecondForAutoHide, // checkbox + delay popup
         UserDefaults.Key.arrowStyle,                                              // arrow style popup
@@ -128,6 +137,26 @@ final class SettingsWindowTests: XCTestCase {
             click(toggle)
             XCTAssertEqual(AppDefaults.store.bool(forKey: key), before, "\(key) did not change back")
         }
+    }
+
+    // Given the direct build, then the App Store build
+    // When the About pane draws
+    // Then the auto-check switch is the direct build's alone, under the Sparkle key
+    //
+    // What it writes belongs to Sparkle (`UpdateController`), which only the
+    // Direct-Direct configurations compile in. This Debug app target has none, so
+    // the switch reads off and writes nothing: it is checked here rather than in
+    // the flip test above, which needs a stored value to change.
+    func test_autoCheckSwitch_isTheDirectBuildsSparkleSwitch() {
+        let direct = allViews(PreferencesWindowController(context: fullContext()))
+        let toggle = control(Self.sparkleAutoCheckKey, in: direct)
+        XCTAssertNotNil(toggle, "the direct build offers the auto-check switch")
+        XCTAssertEqual((toggle as? NSSwitch)?.state, .off, "no Sparkle in this build, so it reads off")
+
+        var store = fullContext()
+        store.build = .appStore
+        XCTAssertNil(control(Self.sparkleAutoCheckKey, in: allViews(PreferencesWindowController(context: store))),
+                     "the App Store build updates through the store")
     }
 
     // Given the "Hide icons again" popup
@@ -706,7 +735,12 @@ final class SettingsWindowTests: XCTestCase {
     func test_menuBarApps_listScrollerSitsInsideItsCard() throws {
         let bundles = (0..<30).map { "com.test.app\($0)" }
         let pane = MenuBarAppsSettingsViewController(context: fullContext(), store: FakeAppsStore(bundles: bundles, running: Set(bundles)))
-        let host = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 900))
+        // The window is as wide as a card plus the pane's side insets
+        // (`SettingsMetrics.contentWidth + 2 * sideInset`); a host narrower than
+        // that squeezes every card to the host's width instead.
+        let host = NSView(frame: NSRect(x: 0, y: 0,
+                                        width: SettingsMetrics.contentWidth + 2 * SettingsMetrics.sideInset,
+                                        height: 900))
         host.addSubview(pane.view)
         pane.view.frame = host.bounds
         forceAlwaysVisibleScrollers(in: pane.view)

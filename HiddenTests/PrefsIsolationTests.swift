@@ -115,7 +115,11 @@ final class PrefsIsolationTests: XCTestCase {
     func test_hostStatusItems_areNotAutosaved() throws {
         let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
         let names = ["hiddenbar_expandcollapse", "hiddenbar_separate", "hiddenbar_terminate"]
-        for item in [delegate.statusBarController.toggleItem, delegate.statusBarController.separatorItem] {
+        // The arrow and the always-hidden control are the items this process
+        // creates; the always-hidden one is nil unless that section is enabled.
+        let items = [delegate.statusBarController.toggleItem,
+                     delegate.statusBarController.alwaysHiddenItem].compactMap { $0 }
+        for item in items {
             XCTAssertFalse(names.contains(item.autosaveName ?? ""), "autosaved as \(item.autosaveName ?? "")")
         }
     }

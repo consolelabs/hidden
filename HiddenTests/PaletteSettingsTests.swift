@@ -111,13 +111,19 @@ final class PaletteSettingsTests: XCTestCase {
         XCTAssertLessThan(tops[1] - tops[0], 60, "directly under the existing shortcut row")
     }
 
-    // Given a build or OS without the native engine
+    // Given a build without the native engine
     // When reading the General tab
     // Then there is no recorder: the palette lists apps from Accessibility, which only the native engine reads
+    //
+    // The OS version plays no part any more: the direct build is macOS 27+ only
+    // (`SettingsBuild.usesNativeEngine` ignores the version), so a direct build
+    // draws the row whatever version a snapshot asks for.
     func test_otherBuildsHaveNoRow() {
         XCTAssertNil(recorder(in: views(build: .appStore, os: 27)))
         XCTAssertNil(recorder(in: views(build: .appStore, os: 26)))
-        XCTAssertNil(recorder(in: views(build: .direct, os: 26)))
+        XCTAssertNotNil(recorder(in: views(build: .direct, os: 27)))
+        XCTAssertNotNil(recorder(in: views(build: .direct, os: 26)),
+                        "a direct build is 27+ whatever the snapshot says")
     }
 
     // Given the recorder

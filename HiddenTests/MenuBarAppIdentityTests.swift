@@ -216,7 +216,9 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
 
     // Given a pane built on 40 entries
     // When the tab appears twice more with nothing changed, then once after one entry changed
-    // Then the first build loads 40 icons, the repeats load none and keep the same rows, and the change rebuilds
+    // Then the first build loads 40 icons, and every later visit keeps the same rows
+    // without loading an icon again — a changed section only pushes the new value
+    // into the popup it belongs to (`syncControls`), so the list does not flicker.
     func test_secondAppearance_reloadsNothingAndKeepsTheRows() throws {
         let store = CountingStore(count: 40)
         let pane = MenuBarAppsSettingsViewController(context: .live, store: store)
@@ -231,7 +233,10 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
 
         store.table["com.test.app05"] = .hidden
         pane.viewWillAppear()
-        XCTAssertEqual(store.iconLoads, 80, "a changed entry rebuilds the rows")
-        XCTAssertFalse(firstRow === popup("com.test.app05", in: pane))
+        XCTAssertEqual(store.iconLoads, 40, "a changed entry names the same apps, so no icon is loaded again")
+        XCTAssertTrue(firstRow === popup("com.test.app05", in: pane), "and the row itself stays")
+        let section = try XCTUnwrap(popup("com.test.app05", in: pane) as? NSPopUpButton)
+        XCTAssertEqual(section.selectedItem?.tag, MenuBarSection.hidden.rawValue,
+                       "the popup follows the new section")
     }
 }
