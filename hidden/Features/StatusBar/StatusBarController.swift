@@ -454,7 +454,12 @@ class StatusBarController: MenuBarItemProvider {
             // ⌘-drag re-zones the menu bar: leave that press to the system.
             guard !event.modifierFlags.contains(.command) else { return }
             pendingTarget = target
-            pendingModifiers = event.modifierFlags
+            // A status-item press carries no modifier flags on macOS 27 (#434),
+            // so the live keyboard state is folded in here, while the key is
+            // still down. Reading it on the release instead is too late: that
+            // path can be up to a watchdog tick later, by which time Shift or
+            // Option are often already off and the click reads as a plain one.
+            pendingModifiers = event.modifierFlags.union(NSEvent.modifierFlags)
             // Showing answers the press: the bar fills out away from the pointer,
             // so nothing moves under it. Hiding waits for the release.
             if target == .arrow, isCollapsed, let button = btnExpandCollapse.button {
@@ -647,6 +652,7 @@ class StatusBarController: MenuBarItemProvider {
             ?? ExpandCollapseActionResolver.isShiftPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
         let action = ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: option, shiftPressed: shift,
                                                          rightClick: Preferences.rightClickAction)
+        NSLog("Click: \(action) (option \(option), shift \(shift), event \(event.map { "\($0.type.rawValue)" } ?? "none"))")
         // Context menu toggles itself; any other press dismisses it first.
         if action != .contextMenu { glassMenu.close() }
         if action.closesArrowPopovers { closeArrowPopovers() }
