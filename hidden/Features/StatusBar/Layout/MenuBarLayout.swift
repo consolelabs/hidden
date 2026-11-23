@@ -17,7 +17,8 @@ enum MenuBarSection: Int, Comparable {
     case visible
     case hidden
     case alwaysHidden
-    /// Never shown: not on expand, Option-reveal, or "Show everything".
+    /// Kept out of every ordinary reveal. Only the deepest one, asked for from the
+    /// always-hidden control, brings it back.
     case forcedHidden
 
     static func < (lhs: MenuBarSection, rhs: MenuBarSection) -> Bool {
@@ -76,24 +77,31 @@ enum MenuBarSystemModule: Int, CaseIterable {
 }
 
 /// Bar open/closed state used when folding section groups into one allow-list
-/// (FancyTool-style: visible ∪ collapsible ∪ alwaysHidden; forcedHidden never joins).
+/// (FancyTool-style: visible ∪ collapsible ∪ alwaysHidden; forcedHidden joins only
+/// for `.everything`).
 enum MenuBarSectionBarState: Equatable {
     case collapsed
     case expanded(showAlwaysHidden: Bool)
+    /// Expanded with the always-hidden and the force-hidden sections both shown:
+    /// the deepest reveal, taken from the always-hidden control.
+    case everything
 }
 
 /// Whether one section is shown for the current bar state.
 enum MenuBarSectionVisibility {
     static func isShown(_ section: MenuBarSection, bar: MenuBarSectionBarState) -> Bool {
         switch section {
-        case .forcedHidden: return false
         case .visible: return true
         case .hidden:
             if case .collapsed = bar { return false }
             return true
         case .alwaysHidden:
-            if case .expanded(let show) = bar { return show }
-            return false
+            switch bar {
+            case .collapsed: return false
+            case .expanded(let show): return show
+            case .everything: return true
+            }
+        case .forcedHidden: return bar == .everything
         }
     }
 }
@@ -112,7 +120,7 @@ enum SystemItemAllowList {
 }
 
 /// App bundles allowed for a bar state, from a section map (pinned / remembered /
-/// layout). Same three-group fold as FancyTool: never includes `.forcedHidden`.
+/// layout). Same fold as FancyTool; `.forcedHidden` joins only for `.everything`.
 enum MenuBarSectionGroups {
     static func allowedBundles(sections: [String: MenuBarSection],
                                bar: MenuBarSectionBarState) -> [String] {

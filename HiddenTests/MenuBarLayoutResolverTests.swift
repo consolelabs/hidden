@@ -152,7 +152,7 @@ final class SystemItemAllowListTests: XCTestCase {
         )
     }
 
-    func test_forceHiddenClockIsOmittedInEveryBarState() {
+    func test_forceHiddenClockStaysOutOfEveryOrdinaryBarState() {
         let overrides = [MenuBarSystemModule.clock.token: MenuBarSection.forcedHidden]
         for bar: SystemItemAllowList.BarState in [.collapsed, .expanded(showAlwaysHidden: false), .expanded(showAlwaysHidden: true)] {
             XCTAssertFalse(
@@ -160,6 +160,15 @@ final class SystemItemAllowListTests: XCTestCase {
                 "force-hidden clock must stay out for \(bar)"
             )
         }
+    }
+
+    // The always-hidden control's Option-click is the one way back to a
+    // force-hidden extra.
+    func test_forceHiddenClockReturnsOnlyForTheDeepestReveal() {
+        let overrides = [MenuBarSystemModule.clock.token: MenuBarSection.forcedHidden]
+        XCTAssertTrue(
+            SystemItemAllowList.allowed(overrides: overrides, bar: .everything)
+                .contains(MenuBarSystemModule.clock.token))
     }
 
     func test_forceHiddenControlCenterOmitsBothBentoTokens() {
@@ -194,7 +203,8 @@ final class SystemItemAllowListTests: XCTestCase {
     }
 }
 
-/// FancyTool-style section groups → app allow-list (forcedHidden never joins).
+/// FancyTool-style section groups → app allow-list (forcedHidden joins only for
+/// the deepest reveal).
 final class MenuBarSectionGroupsTests: XCTestCase {
 
     private let sections: [String: MenuBarSection] = [
@@ -220,6 +230,12 @@ final class MenuBarSectionGroupsTests: XCTestCase {
         XCTAssertEqual(
             MenuBarSectionGroups.allowedBundles(sections: sections, bar: .expanded(showAlwaysHidden: true)),
             ["com.always", "com.hidden", "com.visible"])
+    }
+
+    func test_theDeepestRevealCarriesForcedBundlesToo() {
+        XCTAssertEqual(
+            MenuBarSectionGroups.allowedBundles(sections: sections, bar: .everything),
+            ["com.always", "com.forced", "com.hidden", "com.visible"])
     }
 }
 

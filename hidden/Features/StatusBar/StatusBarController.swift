@@ -439,9 +439,8 @@ class StatusBarController: MenuBarItemProvider {
             guard !event.modifierFlags.contains(.command) else { return }
             pendingTarget = target
             pendingModifiers = event.modifierFlags
-            // The arrow shows on the press: the bar fills out away from it, so
-            // nothing moves under the pointer. The always-hidden control only ever
-            // tucks its section away, which waits for the release like any hide.
+            // Showing answers the press: the bar fills out away from the pointer,
+            // so nothing moves under it. Hiding waits for the release.
             if target == .arrow, isCollapsed, let button = btnExpandCollapse.button {
                 pressAlreadyHandled = true
                 performExpandCollapseAction(
@@ -450,6 +449,17 @@ class StatusBarController: MenuBarItemProvider {
                         eventFlags: event.modifierFlags, liveFlags: NSEvent.modifierFlags),
                     shiftPressed: ExpandCollapseActionResolver.isShiftPressed(
                         eventFlags: event.modifierFlags, liveFlags: NSEvent.modifierFlags))
+                return
+            }
+            // The always-hidden control's Option-click is a show too: the icons
+            // beyond its section come back at once. Its plain click (tuck) and the
+            // Option-click that puts those icons away wait for the release.
+            if target == .alwaysHidden,
+               ExpandCollapseActionResolver.isOptionPressed(
+                   eventFlags: event.modifierFlags, liveFlags: NSEvent.modifierFlags),
+               !menuBarEngine.isForceHiddenRevealed {
+                pressAlreadyHandled = true
+                toggleForceHiddenReveal()
                 return
             }
             pendingTimestamp = event.timestamp
@@ -485,21 +495,38 @@ class StatusBarController: MenuBarItemProvider {
         switch target {
         case .arrow:
             guard let button = btnExpandCollapse.button else { return }
-            // Option and Shift are often released before the button: keep what the
-            // press saw too, or an Option-click would degrade into a plain click.
-            let optionPressed = ExpandCollapseActionResolver.isOptionPressed(
-                eventFlags: modifiersAtPress, liveFlags: NSEvent.modifierFlags)
-                || ExpandCollapseActionResolver.isOptionPressed(
-                    eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
-            let shiftPressed = ExpandCollapseActionResolver.isShiftPressed(
-                eventFlags: modifiersAtPress, liveFlags: NSEvent.modifierFlags)
-                || ExpandCollapseActionResolver.isShiftPressed(
-                    eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
             performExpandCollapseAction(on: button, event: releaseEvent,
-                                        optionPressed: optionPressed, shiftPressed: shiftPressed)
+                                        optionPressed: isOptionHeld(pressModifiers: modifiersAtPress,
+                                                                    releaseModifiers: releaseModifiers),
+                                        shiftPressed: isShiftHeld(pressModifiers: modifiersAtPress,
+                                                                  releaseModifiers: releaseModifiers))
         case .alwaysHidden:
-            hideAlwaysHiddenSection()
+            // Option asks for more instead of less: the force-hidden icons beyond
+            // this section come back too.
+            if isOptionHeld(pressModifiers: modifiersAtPress, releaseModifiers: releaseModifiers) {
+                toggleForceHiddenReveal()
+            } else {
+                hideAlwaysHiddenSection()
+            }
         }
+    }
+
+    // Option and Shift are often released before the button: keep what the press
+    // saw too, or an Option-click would degrade into a plain click.
+    private func isOptionHeld(pressModifiers: NSEvent.ModifierFlags,
+                              releaseModifiers: NSEvent.ModifierFlags) -> Bool {
+        return ExpandCollapseActionResolver.isOptionPressed(
+            eventFlags: pressModifiers, liveFlags: NSEvent.modifierFlags)
+            || ExpandCollapseActionResolver.isOptionPressed(
+                eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
+    }
+
+    private func isShiftHeld(pressModifiers: NSEvent.ModifierFlags,
+                             releaseModifiers: NSEvent.ModifierFlags) -> Bool {
+        return ExpandCollapseActionResolver.isShiftPressed(
+            eventFlags: pressModifiers, liveFlags: NSEvent.modifierFlags)
+            || ExpandCollapseActionResolver.isShiftPressed(
+                eventFlags: releaseModifiers, liveFlags: NSEvent.modifierFlags)
     }
 
     // The status item's own tracking may consume the release, leaving the click open
@@ -1108,17 +1135,35 @@ extension StatusBarController {
         let event = NSApp.currentEvent
         // Right-click is handled by `rightClickMonitor`, not sendAction.
         if event?.type == .rightMouseDown || event?.type == .rightMouseUp { return }
-        // A real left click is owned by `trackControlClick`, which tucks the section
-        // on the release. This action then only answers accessibility presses.
+        // A real left click is owned by `trackControlClick`, which acts on the
+        // release. This action then only answers accessibility presses.
         if event != nil && (pendingTimestamp != nil || pressAlreadyHandled) { return }
-        hideAlwaysHiddenSection()
+        // An accessibility press carries no press event: the live flags are all
+        // there is to tell Option from a plain click.
+        if isOptionHeld(pressModifiers: event?.modifierFlags ?? [],
+                        releaseModifiers: NSEvent.modifierFlags) {
+            toggleForceHiddenReveal()
+        } else {
+            hideAlwaysHiddenSection()
+        }
     }
 
-    // The always-hidden control has one job: tuck the section it sits in. That is a
-    // hide, so it waits for the release like any other hide.
+    // A plain click on the always-hidden control tucks the section it sits in. That
+    // is a hide, so it waits for the release like any other hide.
     private func hideAlwaysHiddenSection() {
         guard !Preferences.areSeparatorsHidden else { return }
         hideSeparators()
+    }
+
+    // Option-click on the always-hidden control asks for more instead of less: the
+    // force-hidden icons beyond that section come back too, until the next expand.
+    // Another Option-click puts them away again.
+    private func toggleForceHiddenReveal() {
+        // The control is only on the bar while its own section shows; the guard
+        // keeps a stray press from revealing icons over a collapsed bar.
+        guard !isCollapsed, !Preferences.areSeparatorsHidden else { return }
+        menuBarEngine.userChangedBar()
+        menuBarEngine.setForceHiddenRevealed(!menuBarEngine.isForceHiddenRevealed)
     }
 
     private func toggleStatusBarIfNeeded(refreshExpanded: Bool = true) {

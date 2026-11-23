@@ -1161,6 +1161,60 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertFalse(try! XCTUnwrap(expand?.systemItems).contains(MenuBarSystemModule.clock.token))
     }
 
+    // Option-click on the always-hidden control brings the force-hidden icons back
+    // on top of the expanded bar, and only for that expand: the next one tucks them.
+    func testForceHiddenRevealAddsTheIconsUntilTheNextExpand() {
+        let system = InMemorySystemSections()
+        system.sections[MenuBarSystemModule.clock.token] = .forcedHidden
+        let pins = InMemorySectionMemory()
+        pins.sections = [
+            "com.visible": .visible,
+            "com.forced": .forcedHidden,
+        ]
+        let statusItems = items!
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.forced"] },
+            isLTR: { true },
+            pinnedSections: pins, systemSections: system, pinsSections: { true })
+        engine.scheduleVisibilityCheck = { $0() }
+
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+
+        XCTAssertFalse(engine.isForceHiddenRevealed, "a plain expand stays a plain expand")
+        XCTAssertFalse(Set(visibility.requests.last?.bundles ?? []).contains("com.forced"))
+
+        engine.setForceHiddenRevealed(true)
+        visibility.succeed(visibility.requests.count - 1)
+
+        XCTAssertTrue(engine.isForceHiddenRevealed)
+        let revealed = visibility.requests.last
+        XCTAssertTrue(Set(revealed?.bundles ?? []).contains("com.forced"),
+                      "the forced app comes back with the always-hidden section")
+        XCTAssertTrue(try! XCTUnwrap(revealed?.systemItems).contains(MenuBarSystemModule.clock.token),
+                      "so does the forced system extra")
+
+        engine.setForceHiddenRevealed(false)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertFalse(engine.isForceHiddenRevealed)
+        XCTAssertFalse(Set(visibility.requests.last?.bundles ?? []).contains("com.forced"))
+
+        engine.setForceHiddenRevealed(true)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        XCTAssertFalse(engine.isForceHiddenRevealed, "the reveal lasts one expanded period")
+    }
+
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)

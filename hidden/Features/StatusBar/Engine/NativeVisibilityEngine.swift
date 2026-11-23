@@ -147,6 +147,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private var alwaysHiddenEnabled = false
     // Matches #224 / registered defaults: tucked until Option-click reveals it.
     private var alwaysHiddenSeparatorHidden = true
+    // The deepest reveal, asked for from the always-hidden control: force-hidden
+    // icons join the expanded bar until the next expand or collapse.
+    private var showsForceHidden = false
     /// Last plausible always-hidden separator frame. While the control is tucked
     /// (#224) its status item has no frame; without a cached boundary every icon
     /// left of the arrow reads as `.hidden` and used to corrupt pinned sections.
@@ -374,14 +377,35 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     func expand() {
+        // The deepest reveal lasts one expanded period: collapsing and expanding
+        // again puts the force-hidden icons away as usual.
+        showsForceHidden = false
         state = .expanded
         applyExpandedPresentation()
+    }
+
+    var isForceHiddenRevealed: Bool { return showsForceHidden }
+
+    func setForceHiddenRevealed(_ revealed: Bool) {
+        guard showsForceHidden != revealed else { return }
+        showsForceHidden = revealed
+        switch state {
+        case .expanded:
+            applyExpandedPresentation()
+        case .collapsed, .calibrating, .unavailable:
+            // Nothing is held: the flag rides along to the next expanded hold,
+            // where `expand()` clears it first unless asked again.
+            break
+        }
     }
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool = true) {
         let changed = alwaysHiddenEnabled != enabled || alwaysHiddenSeparatorHidden != separatorHidden
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
+        // Force-hidden icons sit beyond the always-hidden section: tucking that
+        // section ends their reveal as well.
+        if separatorHidden { showsForceHidden = false }
         if !enabled { lastAlwaysHiddenSeparatorFrame = nil }
         switch state {
         case .collapsed:
@@ -430,6 +454,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
         case .collapsed, .calibrating, .unavailable:
             return .collapsed
         case .expanded:
+            // Force-hidden icons only come back for the deepest reveal, and the
+            // always-hidden section is the one they sit beyond.
+            if showsForceHidden { return .everything }
             return .expanded(showAlwaysHidden: !hidesAlwaysHiddenSection)
         }
     }

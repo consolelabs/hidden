@@ -64,6 +64,12 @@ protocol MenuBarEngine: AnyObject {
     // always-hidden section), the recovery for icons lost there.
     var offersShowEverything: Bool { get }
 
+    // The deepest reveal: the bar stays expanded and the force-hidden icons come
+    // back on top of the always-hidden section, until the next expand or collapse.
+    // The always-hidden control's Option-click asks for it.
+    func setForceHiddenRevealed(_ revealed: Bool)
+    var isForceHiddenRevealed: Bool { get }
+
     // The palette opens a hidden app's own menu: this lets that one app's icon
     // show until `endTemporaryAllow`. `.alreadyShown` when nothing is hiding it,
     // `.unavailable` when the engine cannot lift one app (nothing changed then).
@@ -81,6 +87,8 @@ extension MenuBarEngine {
     func userChangedBar() {}
     func separatorsHiddenForCollapse(current: Bool) -> Bool { return current }
     var offersShowEverything: Bool { return false }
+    func setForceHiddenRevealed(_ revealed: Bool) {}
+    var isForceHiddenRevealed: Bool { return false }
     func allowTemporarily(_ bundle: String, completion: @escaping (PaletteLift) -> Void) { completion(.unavailable) }
     func endTemporaryAllow() {}
 
