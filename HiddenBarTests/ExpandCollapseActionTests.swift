@@ -23,6 +23,16 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: true), .toggleSeparators)
     }
 
+    // A click on an expanded bar is answered on the release, and the status item
+    // swallows that release: the watchdog recovers it with no event behind it.
+    // Shift has to survive that recover, or the click collapses the bar instead of
+    // handing it to the app.
+    func testNilEventKeepsShiftOnTheFullBarSwitch() {
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false, shiftPressed: true), .toggleFullBar)
+        // Option still wins, as it does on a delivered release.
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: true, shiftPressed: true), .toggleSeparators)
+    }
+
     func testLeftClickTogglesOnMouseDownOrUp() {
         // Controller expands on down and collapses on up; both are valid presses.
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false), .toggle)

@@ -58,8 +58,9 @@ enum ExpandCollapseActionResolver {
     // A nil event type means there is no real NSEvent behind the press: assistive
     // synthesis (VoiceOver AXPress), or a release the status item's own tracking
     // consumed and the click watchdog recovered. Treat it as a plain left click so
-    // VoiceOver users can toggle the bar at all, but keep Option: a recovered
-    // release must not turn an Option-click into a plain one.
+    // VoiceOver users can toggle the bar at all, but keep Option and Shift: a
+    // recovered release must not turn an Option-click into a plain one, nor a
+    // Shift-click (only reaches the watchdog on an expanded bar) into a collapse.
     // Left: the controller passes mouse-down to expand and mouse-up to collapse.
     // Right-click is handled on mouse-down. Drags and right mouse-up are ignored.
     // With right-click set to show the always-hidden icons, the two swap: a
@@ -67,7 +68,8 @@ enum ExpandCollapseActionResolver {
     static func action(eventType: NSEvent.EventType?, optionPressed: Bool, shiftPressed: Bool = false,
                        rightClick: RightClickAction = .default) -> ExpandCollapseAction {
         guard let eventType = eventType else {
-            return optionPressed ? .toggleSeparators : .toggle
+            if optionPressed { return .toggleSeparators }
+            return shiftPressed ? .toggleFullBar : .toggle
         }
         switch eventType {
         case .leftMouseDragged, .rightMouseUp, .rightMouseDragged: return .ignore

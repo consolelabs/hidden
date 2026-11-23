@@ -139,3 +139,6 @@ DerivedData/
 /docs/specs/
 /docs/implementation-notes/
 /.planning/
+
+# Local build/test logs from the debugging scripts
+*.build.log
