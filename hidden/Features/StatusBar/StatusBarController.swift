@@ -184,6 +184,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.addObserver(self, selector: #selector(refreshArrow), name: .stealthExpandIconToggle, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshArrow), name: .arrowStyleChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resignFullBar), name: NSApplication.didResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(adoptHeldPresentationOnActivation), name: NSApplication.didBecomeActiveNotification, object: nil)
         watchAccessibilityPermission()
         startArrivals()
         #if DEBUG
@@ -904,6 +905,18 @@ class StatusBarController: MenuBarItemProvider {
         guard isFullBarHeld else { return }
         isFullBarHeld = false
         leaveFullBarPolicy()
+    }
+
+    // Becoming the active app gives macOS the bar, and the restriction the engine
+    // holds stops naming any app but this one, so every other icon leaves it. The
+    // same list goes back at once, and once more after the system has finished
+    // that re-own, so the sections stay exactly where the user left them.
+    @objc private func adoptHeldPresentationOnActivation() {
+        menuBarEngine.reapplyHeldPresentation()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self, NSApp.isActive else { return }
+            self.menuBarEngine.reapplyHeldPresentation()
+        }
     }
 
     private func syncAutoHideState() -> Bool {

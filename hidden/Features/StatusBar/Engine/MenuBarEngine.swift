@@ -17,6 +17,11 @@ protocol MenuBarEngine: AnyObject {
     func collapse(completion: @escaping (CollapseResult) -> Void)
     func expand()
 
+    // The app became the active one: macOS gives the bar to its new owner and
+    // drops what a held restriction allowed, so every item except the app's own
+    // leaves the bar until the same list is handed back.
+    func reapplyHeldPresentation()
+
     /// - Parameter refreshExpanded: when the bar is already expanded, rebuild the
     ///   expanded hold so always-hidden icons appear or vanish immediately. Pass
     ///   `false` when a collapse follows right away: refreshing first races the
@@ -91,6 +96,7 @@ extension MenuBarEngine {
     var isForceHiddenRevealed: Bool { return false }
     func allowTemporarily(_ bundle: String, completion: @escaping (PaletteLift) -> Void) { completion(.unavailable) }
     func endTemporaryAllow() {}
+    func reapplyHeldPresentation() {}
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
         updateAlwaysHiddenSection(enabled: enabled, separatorHidden: separatorHidden, refreshExpanded: true)

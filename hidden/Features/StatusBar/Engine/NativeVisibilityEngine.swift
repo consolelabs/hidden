@@ -386,6 +386,25 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     var isForceHiddenRevealed: Bool { return showsForceHidden }
 
+    // Becoming the active app gives macOS the bar again, and the restriction it
+    // holds stops naming any app but this one: every other icon leaves the bar.
+    // Handing the same list back is what puts the sections where they were, so
+    // the controller's Shift-click changes the menus on the left and nothing else.
+    func reapplyHeldPresentation() {
+        switch state {
+        case .expanded:
+            applyExpandedPresentation()
+        case .collapsed:
+            // The collapse list is computed from the same reading, so this only
+            // replaces the assertion instead of deciding anything new.
+            guard let wanted = hold(whenBar: .collapsed, layout: layout) else { return }
+            NSLog("NativeVisibility: handing the collapse list back after activation (\(wanted.bundles.count) apps)")
+            activate(wanted, keepingHeldOnFailure: true) { _ in }
+        case .calibrating, .unavailable:
+            break
+        }
+    }
+
     func setForceHiddenRevealed(_ revealed: Bool) {
         guard showsForceHidden != revealed else { return }
         showsForceHidden = revealed
