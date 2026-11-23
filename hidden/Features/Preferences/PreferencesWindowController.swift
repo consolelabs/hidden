@@ -276,6 +276,8 @@ class PreferencesWindowController: NSWindowController {
             context.duration = 0
             context.allowsImplicitAnimation = false
             hidePaneLoading()
+            // Fill captions before measuring so long locales get a tall enough window.
+            (controller as? SettingsPaneController)?.refreshAll()
             controller.view.removeFromSuperview()
             detachPaneScroll()
             controller.view.translatesAutoresizingMaskIntoConstraints = false
