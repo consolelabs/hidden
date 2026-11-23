@@ -13,7 +13,8 @@ enum ExpandCollapseAction: CaseIterable {
     case toggle
     case contextMenu
     case toggleSeparators
-    case toggleWithFullBar
+    // Shift: the app takes the bar, and nothing is shown or hidden.
+    case takeFullBar
     // A drag, or the unused half of a left/right gesture.
     case ignore
 
@@ -49,7 +50,7 @@ enum ExpandCollapseActionResolver {
         return (eventFlags?.contains(.option) ?? false) || liveFlags.contains(.option)
     }
 
-    // Same live-flags fallback as Option, for the one-shot full menu bar click.
+    // Same live-flags fallback as Option, for the Shift full-bar click.
     static func isShiftPressed(eventFlags: NSEvent.ModifierFlags?, liveFlags: NSEvent.ModifierFlags) -> Bool {
         return (eventFlags?.contains(.shift) ?? false) || liveFlags.contains(.shift)
     }
@@ -77,7 +78,7 @@ enum ExpandCollapseActionResolver {
         }
         if optionPressed { return .toggleSeparators }
         switch eventType {
-        case .leftMouseDown, .leftMouseUp: return shiftPressed ? .toggleWithFullBar : .toggle
+        case .leftMouseDown, .leftMouseUp: return shiftPressed ? .takeFullBar : .toggle
         case .rightMouseDown: return .contextMenu
         default: return .toggleSeparators
         }

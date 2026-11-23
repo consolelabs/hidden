@@ -37,8 +37,10 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true), .toggleSeparators)
     }
 
-    func testShiftLeftTogglesWithFullBar() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true), .toggleWithFullBar)
+    // Shift-click takes the bar and changes nothing on screen: it is not a toggle.
+    func testShiftLeftTakesTheFullBarWithoutToggling() {
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true), .takeFullBar)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseDown, optionPressed: false, shiftPressed: true), .takeFullBar)
     }
 
     func testShiftRightStillShowsContextMenu() {
@@ -89,7 +91,7 @@ final class ExpandCollapseActionTests: XCTestCase {
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, rightClick: choice), .toggle)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true, rightClick: choice), .toggleSeparators)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true, rightClick: choice),
-                           .toggleWithFullBar)
+                           .takeFullBar)
             for type in [NSEvent.EventType.rightMouseUp, .rightMouseDragged, .leftMouseDragged] {
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: false, rightClick: choice), .ignore)
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: true, rightClick: choice), .ignore)
