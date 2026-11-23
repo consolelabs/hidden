@@ -32,6 +32,8 @@ final class StatusBarGlassMenuController {
     private var localMouseMonitor: Any?
     private var keyMonitor: Any?
     private var onOpenChange: ((Bool) -> Void)?
+    /// Bumped on every show/close so a deferred dismiss-arm from an older open is dropped.
+    private var dismissArmToken = 0
 
     var isShown: Bool { panel != nil }
 
@@ -78,10 +80,14 @@ final class StatusBarGlassMenuController {
         panel.orderFront(nil)
         self.panel = panel
         onOpenChange(true)
-        installDismissMonitors()
+        // Opening click is outside the panel (status item). Arm dismiss only
+        // after every button is up, plus one quiet beat — otherwise the same
+        // press flashes the menu open and closed.
+        armDismissMonitors()
     }
 
     func close() {
+        dismissArmToken += 1
         removeDismissMonitors()
         if let panel {
             panel.orderOut(nil)
@@ -118,6 +124,24 @@ final class StatusBarGlassMenuController {
         return parts.joined()
     }
 
+    private func armDismissMonitors() {
+        dismissArmToken += 1
+        let token = dismissArmToken
+        func poll() {
+            guard token == dismissArmToken, panel != nil else { return }
+            if NSEvent.pressedMouseButtons != 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: poll)
+                return
+            }
+            // Quiet beat after mouse-up so the opening event cannot hit new monitors.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self, token == self.dismissArmToken, self.panel != nil else { return }
+                self.installDismissMonitors()
+            }
+        }
+        DispatchQueue.main.async(execute: poll)
+    }
+
     private func installDismissMonitors() {
         removeDismissMonitors()
         let dismissIfOutside: (NSEvent) -> Void = { [weak self] event in
@@ -125,7 +149,7 @@ final class StatusBarGlassMenuController {
             let screenPoint = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) }
                 ?? NSEvent.mouseLocation
             if !panel.frame.contains(screenPoint) {
-                DispatchQueue.main.async { self.close() }
+                self.close()
             }
         }
         // Global for clicks in other apps (LSUIElement); local for our own windows.

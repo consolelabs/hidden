@@ -14,8 +14,7 @@ enum ExpandCollapseAction: CaseIterable {
     case contextMenu
     case toggleSeparators
     case toggleWithFullBar
-    // A press that is only half a click (a mouse-down or a drag): the action
-    // runs on the mouse-up, so nothing happens here.
+    // Left mouse-down / right mouse-up / a drag: the action already ran (or will).
     case ignore
 
     // Only a plain click that expands the bar may follow with the arrivals
@@ -58,22 +57,25 @@ enum ExpandCollapseActionResolver {
     // A nil event type means there is no real NSEvent behind the press, which is
     // what assistive synthesis (VoiceOver AXPress) produces: treat it as a plain
     // left click so VoiceOver users can toggle the bar at all.
-    // With right-click set to show the always-hidden icons, the two swap: a
-    // right-click toggles them and Option-right-click opens the menu.
+    // The status item tracks a left press to mouse-up inside the icon, then
+    // hands that up event here. Right-click is handled on mouse-down. Leftover
+    // halves of either gesture are ignored. With right-click set to show the
+    // always-hidden icons, the two swap: a right-click toggles them and
+    // Option-right-click opens the menu.
     static func action(eventType: NSEvent.EventType?, optionPressed: Bool, shiftPressed: Bool = false,
                        rightClick: RightClickAction = .default) -> ExpandCollapseAction {
         guard let eventType = eventType else { return .toggle }
         switch eventType {
-        case .leftMouseDown, .leftMouseDragged, .rightMouseDown, .rightMouseDragged: return .ignore
+        case .leftMouseDown, .leftMouseDragged, .rightMouseUp, .rightMouseDragged: return .ignore
         default: break
         }
-        if eventType == .rightMouseUp && rightClick == .showAlwaysHidden {
+        if eventType == .rightMouseDown && rightClick == .showAlwaysHidden {
             return optionPressed ? .contextMenu : .toggleSeparators
         }
         if optionPressed { return .toggleSeparators }
         switch eventType {
         case .leftMouseUp: return shiftPressed ? .toggleWithFullBar : .toggle
-        case .rightMouseUp: return .contextMenu
+        case .rightMouseDown: return .contextMenu
         default: return .toggleSeparators
         }
     }

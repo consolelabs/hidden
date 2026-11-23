@@ -48,8 +48,6 @@ final class PresentationController {
 
     deinit {
         prefsObserver.map(NotificationCenter.default.removeObserver)
-        capsuleClickMonitors.forEach { NSEvent.removeMonitor($0) }
-        capsuleClickMonitors.removeAll()
     }
 
     var isOn: Bool { return engine.isPresentationOn }
@@ -116,8 +114,6 @@ final class PresentationController {
             tip = nil
             if let item = capsule { NSStatusBar.system.removeStatusItem(item) }
             capsule = nil
-            capsuleClickMonitors.forEach { NSEvent.removeMonitor($0) }
-            capsuleClickMonitors.removeAll()
         case .presenting, .paused, .couldNotHide:
             let item = capsule ?? makeCapsule()
             item.button?.image = PresentationCapsule.image(for: phase)
@@ -136,45 +132,30 @@ final class PresentationController {
         }
     }
 
-    private var capsuleClickMonitors: [Any] = []
-
     private func makeCapsule() -> NSStatusItem {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = item.button {
-            button.target = self
-            button.action = #selector(capsuleClicked)
-            // Mouse-up via monitors; keep action for VoiceOver performClick.
-            button.sendAction(on: [])
-            button.imagePosition = .imageOnly
-        }
+        item.button?.target = self
+        item.button?.action = #selector(capsuleClicked)
+        item.button?.sendAction(on: [.leftMouseDown])
+        item.button?.imagePosition = .imageOnly
         capsule = item
-        installCapsuleClickMonitor()
         return item
     }
 
-    private func installCapsuleClickMonitor() {
-        capsuleClickMonitors.forEach { NSEvent.removeMonitor($0) }
-        capsuleClickMonitors.removeAll()
-        let handle: (NSEvent) -> Void = { [weak self] _ in
-            guard let self, NSEvent.pressedMouseButtons == 0 else { return }
-            guard let button = self.capsule?.button,
-                  button.window?.frame.contains(NSEvent.mouseLocation) == true else { return }
-            self.capsuleClicked()
-        }
-        let mask: NSEvent.EventTypeMask = [.leftMouseUp]
-        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handle) {
-            capsuleClickMonitors.append(monitor)
-        }
-        if let monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in
-            handle(event)
-            return event
-        }) {
-            capsuleClickMonitors.append(monitor)
-        }
-    }
-
     @objc private func capsuleClicked() {
-        guard NSEvent.pressedMouseButtons == 0 else { return }
+        // Left: act only when mouse-up lands still inside the capsule.
+        if NSApp.currentEvent?.type == .leftMouseDown {
+            guard let button = capsule?.button, let window = button.window else { return }
+            var releasedInside = false
+            while let next = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
+                                              until: .distantFuture, inMode: .eventTracking, dequeue: true) {
+                guard next.type == .leftMouseUp else { continue }
+                let loc = button.convert(next.locationInWindow, from: nil)
+                releasedInside = button.bounds.contains(loc)
+                break
+            }
+            guard releasedInside else { return }
+        }
         if panel?.isShown == true { return panel?.close() ?? () }
         showPanel()
     }

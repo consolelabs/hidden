@@ -16,12 +16,12 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false), .toggle)
     }
 
-    func testLeftClickToggles() {
+    func testLeftClickTogglesOnMouseUp() {
         XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false), .toggle)
     }
 
-    func testRightClickShowsContextMenu() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false), .contextMenu)
+    func testRightClickShowsContextMenuOnMouseDown() {
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false), .contextMenu)
     }
 
     func testOptionLeftTogglesSeparators() {
@@ -33,7 +33,7 @@ final class ExpandCollapseActionTests: XCTestCase {
     }
 
     func testShiftRightStillShowsContextMenu() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false, shiftPressed: true), .contextMenu)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false, shiftPressed: true), .contextMenu)
     }
 
     func testOptionWinsOverShift() {
@@ -46,7 +46,7 @@ final class ExpandCollapseActionTests: XCTestCase {
     }
 
     func testOptionRightTogglesSeparators() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: true), .toggleSeparators)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: true), .toggleSeparators)
     }
 
     // "Right-click on the arrow": the menu unless the user picks the
@@ -56,23 +56,23 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(RightClickAction(storedValue: nil), .showMenu)
         XCTAssertEqual(RightClickAction(storedValue: "nonsense"), .showMenu)
         XCTAssertEqual(RightClickAction(storedValue: RightClickAction.showAlwaysHidden.rawValue), .showAlwaysHidden)
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false, rightClick: .showMenu), .contextMenu)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false, rightClick: .showMenu), .contextMenu)
     }
 
     func testRightClickShowsAlwaysHiddenIconsWhenChosen() {
-        let action = ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false, rightClick: .showAlwaysHidden)
+        let action = ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false, rightClick: .showAlwaysHidden)
         XCTAssertEqual(action, .toggleSeparators)
         XCTAssertFalse(action.mayShowArrivalsPrompt)
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false, shiftPressed: true,
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false, shiftPressed: true,
                                                            rightClick: .showAlwaysHidden), .toggleSeparators)
     }
 
     // With right-click taken, the menu stays one Option away.
     func testOptionRightClickShowsTheMenuWhenRightClickShowsAlwaysHidden() {
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: true, rightClick: .showAlwaysHidden), .contextMenu)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: true, rightClick: .showAlwaysHidden), .contextMenu)
     }
 
-    // The choice is about the right button only: left clicks and half clicks keep their meaning.
+    // The choice is about the right button only: left clicks and leftover downs keep their meaning.
     func testRightClickChoiceLeavesOtherPressesAlone() {
         for choice in RightClickAction.allCases {
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: nil, optionPressed: false, rightClick: choice), .toggle)
@@ -80,14 +80,14 @@ final class ExpandCollapseActionTests: XCTestCase {
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: true, rightClick: choice), .toggleSeparators)
             XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .leftMouseUp, optionPressed: false, shiftPressed: true, rightClick: choice),
                            .toggleWithFullBar)
-            for type in [NSEvent.EventType.rightMouseDown, .rightMouseDragged] {
+            for type in [NSEvent.EventType.leftMouseDown, .rightMouseUp, .rightMouseDragged] {
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: false, rightClick: choice), .ignore)
                 XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: true, rightClick: choice), .ignore)
             }
         }
     }
 
-    // #434: on macOS 27 the button's mouse-up event arrives with no modifier
+    // #434: on macOS 27 the button's mouse event can arrive with no modifier
     // flags while Option is physically held; the live flags must still count.
     func testOptionDetectedFromLiveFlagsWhenEventFlagsAreEmpty() {
         XCTAssertTrue(ExpandCollapseActionResolver.isOptionPressed(eventFlags: [], liveFlags: .option))
@@ -105,13 +105,13 @@ final class ExpandCollapseActionTests: XCTestCase {
     func testOtherMouseEventTogglesSeparators() {
         // Preserves the old else-branch: any non-left/right click lands on the
         // separators toggle.
-        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .otherMouseUp, optionPressed: false), .toggleSeparators)
+        XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: .otherMouseDown, optionPressed: false), .toggleSeparators)
     }
 
     // A right-click shows the context menu and nothing else: it never lets the
     // arrivals question open, and it clears any popover hanging from the arrow.
     func testRightClickNeverOpensTheArrivalsPromptOrAnyPopover() {
-        let action = ExpandCollapseActionResolver.action(eventType: .rightMouseUp, optionPressed: false)
+        let action = ExpandCollapseActionResolver.action(eventType: .rightMouseDown, optionPressed: false)
         XCTAssertEqual(action, .contextMenu)
         XCTAssertFalse(action.mayShowArrivalsPrompt)
         XCTAssertTrue(action.closesArrowPopovers)
@@ -124,12 +124,11 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertEqual(closing, [.contextMenu])
     }
 
-    // The action runs on the mouse-up. A mouse-down or a drag of either button,
-    // with or without Option or Shift, must not toggle anything: Option made the
-    // down toggle the separators and the up toggle them back.
-    func testHalfAClickDoesNothing() {
-        let halves: [NSEvent.EventType] = [.rightMouseDown, .rightMouseDragged, .leftMouseDown, .leftMouseDragged]
-        for type in halves {
+    // Left acts on mouse-up; right on mouse-down. The other half of each gesture
+    // (and any drag) must not fire again.
+    func testOtherHalfOfGestureAndDragDoNothing() {
+        let leftovers: [NSEvent.EventType] = [.leftMouseDown, .leftMouseDragged, .rightMouseUp, .rightMouseDragged]
+        for type in leftovers {
             for option in [false, true] {
                 for shift in [false, true] {
                     XCTAssertEqual(ExpandCollapseActionResolver.action(eventType: type, optionPressed: option, shiftPressed: shift),

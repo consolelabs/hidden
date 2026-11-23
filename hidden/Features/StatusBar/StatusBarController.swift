@@ -44,10 +44,6 @@ class StatusBarController: MenuBarItemProvider {
     })
     
     private let imgIconLine = Assets.separatorLineImage
-    /// Mouse-up monitors for the arrow / separator. AppKit can deliver the
-    /// button `action` on press even with `sendAction(on: [.leftMouseUp])`;
-    /// we disable mouse-driven actions and handle clicks here instead.
-    private var statusItemClickMonitors: [Any] = []
     
     private var isCollapsed: Bool {
         return menuBarEngine.state == .collapsed
@@ -123,6 +119,9 @@ class StatusBarController: MenuBarItemProvider {
     #endif
 
     private var hoverMonitor: Any?
+    /// Status-item `sendAction` often never delivers `rightMouseDown`; catch it here.
+    private var rightClickMonitors: [Any] = []
+    private var lastRightClickUptime: TimeInterval = 0
     private var pinnedSectionsObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
     #if HIDDENBAR_NATIVE_VISIBILITY
@@ -200,8 +199,8 @@ class StatusBarController: MenuBarItemProvider {
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
         }
-        statusItemClickMonitors.forEach { NSEvent.removeMonitor($0) }
-        statusItemClickMonitors.removeAll()
+        rightClickMonitors.forEach { NSEvent.removeMonitor($0) }
+        rightClickMonitors.removeAll()
         #if HIDDENBAR_NATIVE_VISIBILITY
         pinnedDragMonitor?.stop()
         #endif
@@ -348,21 +347,20 @@ class StatusBarController: MenuBarItemProvider {
     private func setupUI() {
         if let button = btnSeparate.button {
             button.image = self.imgIconLine
-            // Keep target/action for VoiceOver performClick; mouse clicks go
-            // through statusItemClickMonitors so they only run on mouse-up.
             button.target = self
             button.action = #selector(self.showContextMenuFromSeparator(sender:))
-            button.sendAction(on: [])
+            // Left only via sendAction; right-click uses `rightClickMonitor`.
+            button.sendAction(on: [.leftMouseDown])
         }
 
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
             button.target = self
             button.action = #selector(self.btnExpandCollapsePressed(sender:))
-            button.sendAction(on: [])
+            button.sendAction(on: [.leftMouseDown])
         }
 
-        installStatusItemClickMonitors()
+        installRightClickMonitor()
         
         // macOS persists an autosaved item's position and visibility in the app's
         // preferences domain, so a test host leaves its items unnamed.
@@ -372,47 +370,54 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    private func installStatusItemClickMonitors() {
-        statusItemClickMonitors.forEach { NSEvent.removeMonitor($0) }
-        statusItemClickMonitors.removeAll()
-        let mask: NSEvent.EventTypeMask = [.leftMouseUp, .rightMouseUp]
-        let handle: (NSEvent) -> Void = { [weak self] event in
-            self?.handleStatusItemMouseUp(event)
-        }
-        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handle) {
-            statusItemClickMonitors.append(monitor)
-        }
-        if let monitor = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in
-            handle(event)
-            return event
+    private func installRightClickMonitor() {
+        rightClickMonitors.forEach { NSEvent.removeMonitor($0) }
+        rightClickMonitors.removeAll()
+        // Local only: local+global both saw the same click and the second call
+        // toggled the menu closed (flash). Status-item windows belong to us.
+        if let monitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] event in
+            guard let self, let button = self.statusButtonAtMouse() else { return event }
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - self.lastRightClickUptime > 0.35 else { return nil }
+            self.lastRightClickUptime = now
+            if button === self.btnSeparate.button {
+                self.showContextMenu(from: button)
+            } else {
+                self.performExpandCollapseAction(on: button, event: event)
+            }
+            return nil
         }) {
-            statusItemClickMonitors.append(monitor)
+            rightClickMonitors.append(monitor)
         }
     }
 
-    private func handleStatusItemMouseUp(_ event: NSEvent) {
-        // Only react once the button is released; pressedMouseButtons is already
-        // clear for a real mouse-up.
-        guard NSEvent.pressedMouseButtons == 0 else { return }
+    private func statusButtonAtMouse() -> NSStatusBarButton? {
         let point = NSEvent.mouseLocation
-        if let button = btnExpandCollapse.button,
-           button.window?.frame.contains(point) == true {
-            handleExpandCollapseClick(sender: button, event: event)
-            return
+        for button in [btnExpandCollapse.button, btnSeparate.button].compactMap({ $0 }) {
+            guard let window = button.window else { continue }
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            if frame.contains(point) { return button }
         }
-        if let button = btnSeparate.button,
-           button.window?.frame.contains(point) == true {
-            showContextMenu(from: button)
-        }
+        return nil
     }
     
     @objc func btnExpandCollapsePressed(sender: NSStatusBarButton) {
-        // VoiceOver / AXPress: no mouse held. Ignore stray AppKit press delivery.
-        guard NSEvent.pressedMouseButtons == 0 else { return }
-        handleExpandCollapseClick(sender: sender, event: NSApp.currentEvent)
+        let event = NSApp.currentEvent
+        // Left: wait for mouse-up still inside the icon. VoiceOver (nil): act now.
+        // Right-click is handled by `rightClickMonitor`, not sendAction.
+        let effective: NSEvent?
+        if event?.type == .leftMouseDown {
+            effective = Self.waitForLeftMouseUp(in: sender)
+            guard effective != nil else { return }
+        } else if event?.type == .rightMouseDown || event?.type == .rightMouseUp {
+            return
+        } else {
+            effective = event
+        }
+        performExpandCollapseAction(on: sender, event: effective)
     }
 
-    private func handleExpandCollapseClick(sender: NSStatusBarButton, event: NSEvent?) {
+    private func performExpandCollapseAction(on sender: NSStatusBarButton, event: NSEvent?) {
         // AXPress synthesis carries no NSEvent; the resolver maps nil to .toggle
         // so VoiceOver can operate the bar.
         let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
@@ -446,8 +451,25 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
+    /// Drain the left-click until mouse-up; nil if the pointer left the icon.
+    private static func waitForLeftMouseUp(in button: NSStatusBarButton) -> NSEvent? {
+        guard let window = button.window else { return nil }
+        while let next = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
+                                          until: .distantFuture, inMode: .eventTracking, dequeue: true) {
+            guard next.type == .leftMouseUp else { continue }
+            let loc = button.convert(next.locationInWindow, from: nil)
+            return button.bounds.contains(loc) ? next : nil
+        }
+        return nil
+    }
+
     @objc private func showContextMenuFromSeparator(sender: NSStatusBarButton) {
-        guard NSEvent.pressedMouseButtons == 0 else { return }
+        // Left: open on mouse-up in the icon. Right: `rightClickMonitor`.
+        if NSApp.currentEvent?.type == .leftMouseDown {
+            guard Self.waitForLeftMouseUp(in: sender) != nil else { return }
+        } else if NSApp.currentEvent?.type == .rightMouseDown || NSApp.currentEvent?.type == .rightMouseUp {
+            return
+        }
         showContextMenu(from: sender)
     }
 
@@ -456,7 +478,9 @@ class StatusBarController: MenuBarItemProvider {
     // button's action handler (SIGSEGV). The panel dismisses on outside click
     // or Escape; `isShowingOwnMenu` tracks the open state for auto-collapse.
     private func showContextMenu(from button: NSStatusBarButton) {
+        // Same-click twin delivery must not toggle closed (looks like a flash).
         if glassMenu.isShown {
+            if ProcessInfo.processInfo.systemUptime - lastRightClickUptime < 0.35 { return }
             glassMenu.close()
             return
         }
