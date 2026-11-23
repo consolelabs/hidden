@@ -395,8 +395,18 @@ final class NativeVisibilityEngine: MenuBarEngine {
     func reapplyHeldPresentation() {
         switch state {
         case .expanded:
-            NSLog("NativeVisibility: handing the expanded list back after activation")
-            applyExpandedPresentation()
+            // The list is rebuilt from the reading the sections were arranged
+            // from, exactly like the collapse below: a fresh read here would
+            // measure a bar macOS has just stripped down to the arrow, and every
+            // icon it no longer lists would be placed in the wrong section.
+            guard let wanted = hold(whenBar: .expanded, layout: layout) else {
+                NSLog("NativeVisibility: no expanded list to hand back (cached reading \(layout == nil ? "missing" : "present"))")
+                return revealAll()
+            }
+            NSLog("NativeVisibility: handing the expanded list back after activation (\(wanted.bundles.count) apps)")
+            activate(wanted) { [weak self] succeeded in
+                self?.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
+            }
         case .collapsed:
             // The collapse list is computed from the same reading, so this only
             // replaces the assertion instead of deciding anything new.
