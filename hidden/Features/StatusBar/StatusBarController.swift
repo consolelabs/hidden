@@ -23,7 +23,9 @@ class StatusBarController: MenuBarItemProvider {
 
     //MARK: - BarItems
 
-    private let btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    // Re-created by the placement probe, so the system can be asked where it puts
+    // a status item that appears now.
+    private var btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var btnAlwaysHidden:NSStatusItem? = nil
 
     //MARK: - Notch Overflow
@@ -202,6 +204,19 @@ class StatusBarController: MenuBarItemProvider {
             self?.collapseAtLaunch(retriesLeft: 52)
         }
 
+        // Diagnostic only: a status item that appears now is placed by macOS, and
+        // where it lands decides whether our own control can be moved back to the
+        // boundary instead of dragging other apps' icons. Run with
+        // HB_PLACEMENT_PROBE=1.
+        if ProcessInfo.processInfo.environment["HB_PLACEMENT_PROBE"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+                self?.runPlacementProbe(named: "with autosave name", keepAutosaveName: true)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+                self?.runPlacementProbe(named: "without autosave name", keepAutosaveName: false)
+            }
+        }
+
         autoCollapseIfNeeded()
     }
 
@@ -310,6 +325,27 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
+    /// Diagnostic only (`HB_PLACEMENT_PROBE=1`): remove the arrow and create it
+    /// again, so the log says where macOS puts a status item that appears now.
+    /// Nothing in the app calls this: it measures a rule, it does not fix one.
+    private func runPlacementProbe(named label: String, keepAutosaveName: Bool) {
+        let before = arrowMidX().map { String(Int($0)) } ?? "unknown"
+        NSStatusBar.system.removeStatusItem(btnExpandCollapse)
+        btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        configureToggleItem(named: keepAutosaveName)
+        NSLog("PlacementProbe: \(label): arrow was at x=\(before)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            let after = self?.arrowMidX().map { String(Int($0)) } ?? "unknown"
+            NSLog("PlacementProbe: \(label): arrow now at x=\(after)")
+        }
+    }
+
+    /// Where the arrow sits now, in screen coordinates.
+    private func arrowMidX() -> CGFloat? {
+        guard let button = btnExpandCollapse.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil)).midX
+    }
+
     #if HIDDENBAR_NATIVE_VISIBILITY
     private func startPinnedDragMonitor() {
         pinnedDragMonitor?.stop()
@@ -369,6 +405,15 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func setupUI() {
+        configureToggleItem()
+
+        installRightClickMonitor()
+        installControlClickMonitor()
+    }
+
+    /// Everything the arrow needs after it is (re)created. `named` false leaves the
+    /// autosave name off, so macOS places the item as a new one.
+    private func configureToggleItem(named: Bool = true) {
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
             button.target = self
@@ -376,13 +421,9 @@ class StatusBarController: MenuBarItemProvider {
             // Press only: the handler tracks the release itself when hiding.
             button.sendAction(on: [.leftMouseDown])
         }
-
-        installRightClickMonitor()
-        installControlClickMonitor()
-        
         // macOS persists an autosaved item's position and visibility in the app's
         // preferences domain, so a test host leaves its items unnamed.
-        if AppDefaults.allowsHostSideEffects {
+        if AppDefaults.allowsHostSideEffects && named {
             btnExpandCollapse.autosaveName = "hiddenbar_expandcollapse";
         }
     }
