@@ -14,6 +14,17 @@ import XCTest
 
 // MARK: - Fakes
 
+// Counts arrow reads. The launch hide must not touch the item: that is what creates it.
+private final class ArrowAccessItems: MenuBarItemProvider {
+    private let inner = FakeItems()
+    private(set) var toggleReads = 0
+    var toggleItem: NSStatusItem {
+        toggleReads += 1
+        return inner.toggleItem
+    }
+    var alwaysHiddenItem: NSStatusItem? { inner.alwaysHiddenItem }
+}
+
 private final class FakeItems: MenuBarItemProvider {
     private let bar = NSStatusBar()
     let toggleItem: NSStatusItem
@@ -1052,13 +1063,51 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertFalse(NativeVisibilityEngine.isPlausibleArrowFrame(ghost, displays: [mainDisplay], isLTR: false))
     }
 
-    // A ghost read must not rewrite pins into always-hidden (first-launch blank bar).
-    func testGhostArrowDoesNotSeedPinnedSections() {
+    // A ghost read must not rewrite pins. The unread arrow hides from Settings.
+    func testHideBeforeArrowExistsDoesNotReadTheArrow() {
         let pins = InMemorySectionMemory()
-        pins.sections = ["com.visible": .visible]
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        let statusItems = ArrowAccessItems()
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        var hid: Bool?
+        engine.hideBeforeArrowExists { hid = $0 }
+        XCTAssertEqual(statusItems.toggleReads, 0)
+        XCTAssertEqual(inventory.snapshots, 0)
+        XCTAssertNil(hid, "the arrow is created only after macOS accepts the list")
+        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
+        visibility.succeed(0)
+        XCTAssertEqual(hid, true)
+        XCTAssertEqual(statusItems.toggleReads, 0)
+        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden])
+    }
+
+    func testHideBeforeArrowExistsDoesNothingWhenNoSectionsAreSaved() {
+        let pins = InMemorySectionMemory()
+        let engine = NativeVisibilityEngine(
+            items: ArrowAccessItems(), inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            displays: { [mainDisplay] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        var hid: Bool?
+        engine.hideBeforeArrowExists { hid = $0 }
+        XCTAssertEqual(hid, false)
+        XCTAssertTrue(visibility.requests.isEmpty)
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testGhostArrowHidesFromSavedSectionsWithoutRewritingThem() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden, "com.always": .alwaysHidden]
         let ghost = CGRect(x: 9, y: 0, width: 16, height: 24)
         let statusItems = items!
-        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100), item("com.always", x: 900)]
+        inventory.items = [item("com.visible", x: 900), item("com.hidden", x: 1400), item("com.always", x: 1500)]
         let engine = NativeVisibilityEngine(
             items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
             captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
@@ -1071,10 +1120,66 @@ final class NativeVisibilityEngineTests: XCTestCase {
             pinnedSections: pins, pinsSections: { true })
         var results: [CollapseResult] = []
         engine.collapse { results.append($0) }
-        XCTAssertTrue(visibility.requests.isEmpty)
-        XCTAssertEqual(results, [.unavailable])
-        XCTAssertEqual(pins.sections["com.visible"], .visible, "ghost must not move pins")
-        XCTAssertNil(pins.sections["com.always"], "ghost must not seed always-hidden pins")
+        XCTAssertEqual(inventory.snapshots, 0, "the hide does not wait for an arrow read")
+        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
+        visibility.succeed(0)
+        XCTAssertEqual(results, [.collapsed])
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden, "com.always": .alwaysHidden],
+                       "a ghost must not move or seed pins")
+        statusItems.toggleItem.isVisible = true
+        XCTAssertFalse(engine.realignCollapsedBarToArrow(), "the arrow is still a ghost")
+    }
+
+    // Once the arrow is on the bar, the follow-up read adds an app Settings has
+    // not named yet and leaves the saved sections where they were.
+    func testRealignAfterTheArrowAppearsKeepsSavedSections() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        var arrow = CGRect(x: 9, y: 0, width: 16, height: 24)
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { _ in arrow },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden", "com.new"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        arrow = separator
+        statusItems.toggleItem.isVisible = true
+        inventory.items.append(item("com.new", x: 1600))
+        XCTAssertTrue(engine.realignCollapsedBarToArrow())
+        visibility.succeed(visibility.requests.count - 1)
+        let bundles = visibility.requests.last?.bundles ?? []
+        XCTAssertTrue(bundles.contains("com.visible"))
+        XCTAssertTrue(bundles.contains("com.new"), "an app the read finds on the visible side is allowed")
+        XCTAssertFalse(bundles.contains("com.hidden"))
+        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden],
+                       "the follow-up read must not rewrite saved sections")
+    }
+
+    func testRealignShowsTheBarWhenTheArrowIsNotVisible() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible]
+        let statusItems = items!
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { _ in CGRect(x: 9, y: 0, width: 16, height: 24) },
+            displays: { [mainDisplay] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        statusItems.toggleItem.isVisible = false
+        XCTAssertTrue(engine.realignCollapsedBarToArrow())
+        XCTAssertEqual(engine.state, .expanded)
     }
 
     // After one plausible read, Force Hide still collapses if a later ghost appears.

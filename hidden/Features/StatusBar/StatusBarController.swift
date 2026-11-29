@@ -23,7 +23,9 @@ class StatusBarController: MenuBarItemProvider {
 
     //MARK: - BarItems
 
-    private let btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    // Created after the saved sections are applied. An eager item shows up
+    // before the hide, which is the flash at launch.
+    private var btnExpandCollapse: NSStatusItem!
     private var btnAlwaysHidden:NSStatusItem? = nil
 
     //MARK: - Notch Overflow
@@ -164,9 +166,6 @@ class StatusBarController: MenuBarItemProvider {
          },
          autoHideDeferral: (() -> Bool)? = nil,
          noHideNotice: NoHideNoticePresenting? = nil) {
-        // One line per process holds the proof that a Shift-click never rebuilds
-        // the controller: it appears at launch and must never appear again.
-        NSLog("HiddenBar: StatusBarController init (status items created once)")
         self.engineFactory = engineFactory
         self.scheduleAutoHide = scheduleAutoHide
         self.autoHideDeferral = autoHideDeferral
@@ -175,8 +174,21 @@ class StatusBarController: MenuBarItemProvider {
         #else
         self.noHideNotice = noHideNotice
         #endif
+        // Saved sections name the allow-list. Apply that before the arrow exists.
+        menuBarEngine.hideBeforeArrowExists { [weak self] hid in
+            self?.installChrome(alreadyHidden: hid)
+        }
+    }
+
+    // Status items and monitors. After a launch hide, or at once when the saved
+    // sections could not be applied. The log line is the proof a Shift-click
+    // never rebuilds the controller: it appears once per process.
+    private func installChrome(alreadyHidden: Bool) {
+        btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        NSLog("HiddenBar: StatusBarController init (status items created once)")
         setupUI()
         restoreRemovedStatusItems()
+        Preferences.areSeparatorsHidden = true
         setupAlwayHideStatusBar()
         syncHoverToExpand()
         revealController.sync()
@@ -194,14 +206,16 @@ class StatusBarController: MenuBarItemProvider {
         #if DEBUG
         installDebugHooks()
         #endif
-        // Sections are read from where the items sit; poll until the arrow leaves
-        // the left-edge autosave ghost, then collapse. No fixed 1s wait: that left
-        // the bar looking expanded at launch even when auto-hide is on.
-        // ~13s of 0.25s polls, then collapse anyway (pins / Force Hide need no read).
-        DispatchQueue.main.async { [weak self] in
-            self?.collapseAtLaunch(retriesLeft: 52)
+        if alreadyHidden {
+            #if HIDDENBAR_NATIVE_VISIBILITY
+            presentationController?.syncMirror()
+            #endif
+            adjustAfterArrowAppears(retriesLeft: 52)
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.collapseAtLaunch()
+            }
         }
-
         autoCollapseIfNeeded()
     }
 
@@ -332,16 +346,8 @@ class StatusBarController: MenuBarItemProvider {
     }
     #endif
 
-    // macOS can take more than the first second to place the items; the order
-    // checks refuse until then, so retry for up to 4 s more, then collapse anyway
-    // (pinned + Force Hide system icons need no arrow read).
-    private func collapseAtLaunch(retriesLeft: Int) {
-        if !menuBarEngine.isArrangementKnown && retriesLeft > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.collapseAtLaunch(retriesLeft: retriesLeft - 1)
-            }
-            return
-        }
+    // Hide at once. The arrow check runs afterwards and adjusts the hold.
+    private func collapseAtLaunch() {
         // Tuck always-hidden for #224 without refreshing the expanded hold: that
         // would race the collapse below and leave the bar open at launch.
         Preferences.areSeparatorsHidden = true
@@ -356,6 +362,16 @@ class StatusBarController: MenuBarItemProvider {
         #endif
         // Not `automatic:` — launch must hide even when auto-collapse guards fail.
         collapseMenuBar()
+        adjustAfterArrowAppears(retriesLeft: 52)
+    }
+
+    // The launch hide does not wait for the arrow. Once it is on the bar, the
+    // engine re-reads and adjusts. While it is still a left-edge ghost, ask again.
+    private func adjustAfterArrowAppears(retriesLeft: Int) {
+        if menuBarEngine.realignCollapsedBarToArrow() || retriesLeft == 0 { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.adjustAfterArrowAppears(retriesLeft: retriesLeft - 1)
+        }
     }
 
     // macOS 27: Preferences shows the missing permission, and a grant hides at
@@ -1306,7 +1322,9 @@ extension StatusBarController {
             if AppDefaults.allowsHostSideEffects {
                 self.btnAlwaysHidden?.autosaveName = "hiddenbar_terminate"
             }
-            self.btnAlwaysHidden?.isVisible = true
+            // Already collapsed: leave it out. Setting it visible first flashes
+            // the separator onto a bar the hide has just cleared.
+            self.btnAlwaysHidden?.isVisible = menuBarEngine.state != .collapsed
             // Last, so the engine decides whether the new item stays in the bar.
             menuBarEngine.updateAlwaysHiddenSection(
                 enabled: true,

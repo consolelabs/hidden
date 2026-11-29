@@ -37,8 +37,17 @@ protocol MenuBarEngine: AnyObject {
     var isAlwaysHiddenSeparatorPlaced: Bool { get }
 
     // Whether macOS has placed the items the arrangement checks read. Until then
-    // those checks answer false, so the launch collapse waits for this.
+    // those checks answer false.
     var isArrangementKnown: Bool { get }
+
+    // After a hide that did not wait for the arrow. Returns true when the
+    // follow-up has run, or there is nothing to follow up. False while the
+    // arrow is still unplaced and the caller should ask again.
+    func realignCollapsedBarToArrow() -> Bool
+
+    // Applies the saved sections before any status item exists. The completion
+    // runs on this turn when nothing was hidden. True when the restriction holds.
+    func hideBeforeArrowExists(completion: @escaping (Bool) -> Void)
 
     // Display geometry changed. Re-applies each hidden section to the live items,
     // so a hot-plug does not leave a stale length behind (PR #354).
@@ -86,6 +95,8 @@ protocol MenuBarEngine: AnyObject {
 
 extension MenuBarEngine {
     var isArrangementKnown: Bool { return true }
+    func realignCollapsedBarToArrow() -> Bool { return true }
+    func hideBeforeArrowExists(completion: @escaping (Bool) -> Void) { completion(false) }
     var defersAutoCollapse: Bool { return false }
     var menuBarItemOwners: Set<String> { return [] }
     var hiddenSectionBundles: Set<String> { return [] }
