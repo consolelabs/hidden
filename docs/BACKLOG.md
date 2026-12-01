@@ -69,7 +69,7 @@ Han only: each check below needs a real Mac, a second display, a live slideshow 
   run. The multi-display rework is in #468; a real hot-plug and a second monitor are
   untested.
 - **24h memory dogfood, #361 / #386.** Instruments stress-cycling found no leak. The Air
-  now runs the v1.11.2 candidate; read `footprint -p "Hidden Bar"` after a day. #386 (memory grew with every audio or camera change) is closed: the leaked capture listeners were removed in #531, shipped in 1.13.1. #361 is closed as not planned. The hourly soak script is `scripts/memory-soak` (#522, heartbeat #542). The 14-day soak on the Mini ends 2026-11-30; `scripts/memory-soak/summarize` then gives the answer, and no hands are needed for it.
+  now runs the v1.11.2 candidate; read `footprint -p "Hidden Bar"` after a day. #386 (memory grew with every audio or camera change) is closed: the leaked capture listeners were removed in #531, shipped in 1.13.1. #361 is closed as not planned. The hourly soak script is `scripts/memory-soak` (#522, heartbeat #542). **The 14-day soak on the Mini answered it (2026-11-16 to 2026-11-30, 341 samples): the #386 leak is fixed** (1.13.0 grew about 7 MB a day, 1.13.2 stayed flat for 3.6 days). It also found two things on 1.13.4, cause unknown for both: a slow rise of about 2 MB a day in the two longest clean runs, and one jump from 19 MB to 152 MB inside an hour while the app's windows were in use. No run passed 3.6 days, so weeks of uptime stay untested. Result and the next checks: `docs/verification/memory-soak-result.md`.
 
 ## Unverified on hardware for v1.11.2
 
