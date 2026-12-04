@@ -37,6 +37,7 @@ class StatusBarController: MenuBarItemProvider {
     // How hiding is achieved lives in the engine; this class owns the items, the
     // UI, and when to collapse or expand.
     private lazy var menuBarEngine: MenuBarEngine = engineFactory(self)
+    private var positionWatch: MenuBarPositionWatch?
 
     // Read only when the auto-hide timer fires.
     private lazy var popupGuard = AutoCollapsePopupGuard(menuBarItemOwners: { [weak self] in
@@ -174,7 +175,25 @@ class StatusBarController: MenuBarItemProvider {
         #else
         self.noHideNotice = noHideNotice
         #endif
-        // Saved sections name the allow-list. Apply that before the arrow exists.
+        // Saved sections name the allow-list. Apply that before the arrow exists,
+        // after MenuBarAgent has been given this launch's positions.
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        if AppDefaults.allowsHostSideEffects {
+            MenuBarAgentOrder.applyAtLaunch { [weak self] in
+                self?.positionWatch = MenuBarPositionWatch { [weak self] in
+                    self?.menuBarEngine.refreshHeldLayout()
+                }
+                self?.beginStatusBar()
+            }
+        } else {
+            beginStatusBar()
+        }
+        #else
+        beginStatusBar()
+        #endif
+    }
+
+    private func beginStatusBar() {
         menuBarEngine.hideBeforeArrowExists { [weak self] hid in
             self?.installChrome(alreadyHidden: hid)
         }
@@ -184,7 +203,9 @@ class StatusBarController: MenuBarItemProvider {
     // sections could not be applied. The log line is the proof a Shift-click
     // never rebuilds the controller: it appears once per process.
     private func installChrome(alreadyHidden: Bool) {
-        btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if btnExpandCollapse == nil {
+            btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        }
         NSLog("HiddenBar: StatusBarController init (status items created once)")
         setupUI()
         restoreRemovedStatusItems()
@@ -341,7 +362,8 @@ class StatusBarController: MenuBarItemProvider {
             },
             applyMany: { updates in
                 PinnedSectionEdits.setMany(updates, in: UserDefaultsPinnedSections())
-            })
+            },
+            canRezoneAll: { [weak self] in self?.isCollapsed == false })
         pinnedDragMonitor?.start()
     }
     #endif
@@ -394,12 +416,15 @@ class StatusBarController: MenuBarItemProvider {
     /// Everything the arrow needs once its item exists.
     private func configureToggleItem() {
         if let button = btnExpandCollapse.button {
-            button.image = Assets.collapseImage
             button.target = self
             button.action = #selector(self.btnExpandCollapsePressed(sender:))
             // Press only: the handler tracks the release itself when hiding.
             button.sendAction(on: [.leftMouseDown])
         }
+        // A launch hide finishes before this item exists, so the collapse
+        // callback never runs. The image still has to match that state,
+        // including a transparent arrow when stealth is on.
+        refreshArrow()
         // macOS persists an autosaved item's position and visibility in the app's
         // preferences domain, so a test host leaves its items unnamed.
         if AppDefaults.allowsHostSideEffects {
@@ -866,6 +891,11 @@ class StatusBarController: MenuBarItemProvider {
         // Read before the engine expands: it is what the bar hid until now.
         let hiddenBundles = userInitiated ? menuBarEngine.hiddenSectionBundles : []
         #endif
+        // The arrow is the control. It becomes the expanded glyph before the
+        // allow-list brings the other icons back.
+        if let button = btnExpandCollapse.button {
+            button.image = Assets.collapseImage
+        }
         if revealAlwaysHidden {
             Preferences.areSeparatorsHidden = false
             menuBarEngine.updateAlwaysHiddenSection(
@@ -877,9 +907,6 @@ class StatusBarController: MenuBarItemProvider {
         }
         menuBarEngine.expand()
         autoCollapseAttempts = 0
-        if let button = btnExpandCollapse.button {
-            button.image = Assets.collapseImage
-        }
         popupGuard.reset()
         loggedCollapseHolds.removeAll()
         autoCollapseIfNeeded()
@@ -1320,11 +1347,14 @@ extension StatusBarController {
                 button.sendAction(on: [.leftMouseDown])
             }
             if AppDefaults.allowsHostSideEffects {
+                // isVisible is persisted under this name. A false value is a
+                // removal, and macOS restores it on the next launch, so the
+                // control stays off the bar. Clear that, then let the engine
+                // decide whether the section is open.
+                self.btnAlwaysHidden?.autosaveName = nil
                 self.btnAlwaysHidden?.autosaveName = "hiddenbar_terminate"
             }
-            // Already collapsed: leave it out. Setting it visible first flashes
-            // the separator onto a bar the hide has just cleared.
-            self.btnAlwaysHidden?.isVisible = menuBarEngine.state != .collapsed
+            self.btnAlwaysHidden?.isVisible = true
             // Last, so the engine decides whether the new item stays in the bar.
             menuBarEngine.updateAlwaysHiddenSection(
                 enabled: true,

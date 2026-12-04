@@ -34,6 +34,7 @@ final class PinnedDragMonitor {
     private let currentSection: (String) -> MenuBarSection?
     private let apply: (MenuBarSection, String) -> Void
     private let applyMany: ([(section: MenuBarSection, bundle: String)]) -> Void
+    private let canRezoneAll: () -> Bool
     private let isLTR: () -> Bool
     /// Brief wait so AppKit has committed the control item's new frame after ⌘-drag.
     var boundarySettleDelay: TimeInterval = 0.12
@@ -50,6 +51,7 @@ final class PinnedDragMonitor {
          currentSection: @escaping (String) -> MenuBarSection?,
          apply: @escaping (MenuBarSection, String) -> Void,
          applyMany: @escaping ([(section: MenuBarSection, bundle: String)]) -> Void = { _ in },
+         canRezoneAll: @escaping () -> Bool = { true },
          isLTR: @escaping () -> Bool = { Constant.isUsingLTRLanguage }) {
         self.isEnabled = isEnabled
         self.inventory = inventory
@@ -60,6 +62,7 @@ final class PinnedDragMonitor {
         self.currentSection = currentSection
         self.apply = apply
         self.applyMany = applyMany
+        self.canRezoneAll = canRezoneAll
         self.isLTR = isLTR
     }
 
@@ -155,6 +158,9 @@ final class PinnedDragMonitor {
         let alwaysAtStart = alwaysHiddenFrame()
         if PinnedDragApply.isControlDrag(startBundle: bundleHint, ownBundle: ownBundleIdentifier,
                                          startPoint: start, arrow: arrowAtStart, alwaysHidden: alwaysAtStart) {
+            // Hidden icons report stale frames, so re-zoning everyone from a
+            // collapsed bar writes the wrong section for each app.
+            guard canRezoneAll() else { return }
             finishControlBoundaryDrag()
             return
         }
@@ -174,8 +180,19 @@ final class PinnedDragMonitor {
                 let bundle = bundleHint
                     ?? PinnedDragApply.hitBundle(at: axEnd, in: items, excluding: own)
                     ?? PinnedDragApply.hitBundle(at: axStart, in: items, excluding: own)
-                guard let bundle,
-                      let frame = items.filter({ $0.bundleIdentifier == bundle && !$0.isUnreadable })
+                guard let bundle else { return }
+                let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
+                if let position = places.byBundle[bundle], let arrowPosition = places.arrow {
+                    let section = MenuBarPositionSync.section(of: position, arrow: arrowPosition,
+                                                             separator: places.separator)
+                    let current = self.currentSection(bundle)
+                    guard PinnedDragApply.shouldApply(bundle: bundle, newSection: section, current: current,
+                                                      ignoringDrags: locks) else { return }
+                    NSLog("PinnedDrag: \(bundle) \(String(describing: current)) -> \(section)")
+                    self.apply(section, bundle)
+                    return
+                }
+                guard let frame = items.filter({ $0.bundleIdentifier == bundle && !$0.isUnreadable })
                         .max(by: { $0.frame.midX < $1.frame.midX })?.frame
                 else { return }
                 // Inventory frames are Accessibility; arrow frames are AppKit. Project the
@@ -212,17 +229,21 @@ final class PinnedDragMonitor {
                     defer { self?.applying = false }
                     guard let self else { return }
                     let sample = items.first(where: { !$0.isUnreadable })?.frame
-                    guard let projected = self.projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
-                                                                   itemAccessibilityFrame: sample, isLTR: ltr)
-                    else { return }
+                    let projected = self.projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
+                                                             itemAccessibilityFrame: sample, isLTR: ltr)
+                    let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
+                    guard projected != nil || places.arrow != nil else { return }
                     let updates = PinnedDragApply.updatesAfterBoundaryMove(
                         items: items,
-                        arrow: projected.arrow,
-                        alwaysHidden: projected.alwaysHidden,
+                        arrow: projected?.arrow ?? arrow,
+                        alwaysHidden: projected?.alwaysHidden ?? alwaysHidden,
                         isLTR: ltr,
                         excluding: own,
                         currentSection: self.currentSection,
-                        ignoringDrags: locks)
+                        ignoringDrags: locks,
+                        positions: places.byBundle,
+                        arrowPosition: places.arrow,
+                        separatorPosition: places.separator)
                     guard !updates.isEmpty else { return }
                     NSLog("PinnedDrag: control boundary moved; updating \(updates.count) apps \(updates.map(\.bundle))")
                     self.applyMany(updates.map { (section: $0.section, bundle: $0.bundle) })
@@ -245,6 +266,24 @@ final class PinnedDragMonitor {
             return MenuBarLayoutResolver.projected(ah, from: ahDisplay, to: itemDisplay, isLTR: isLTR)
         }
         return (projectedArrow, projectedAlways)
+    }
+
+    /// MenuBarAgent's numbers. The separator number only counts while that
+    /// section is on; otherwise everything past the arrow is hidden.
+    private func agentPlaces(separatorEnabled: Bool) -> (byBundle: [String: Double], arrow: Double?, separator: Double?) {
+        guard let values = MenuBarTrailingPositions.loadAgent()?.values else {
+            return ([:], nil, nil)
+        }
+        let table = MenuBarTrailingPositions(values: values)
+        var byBundle: [String: Double] = [:]
+        for bundle in MenuBarPositionSync.statusBundles(in: values) {
+            if let position = table.mostVisiblePosition(bundle: bundle) {
+                byBundle[bundle] = position
+            }
+        }
+        return (byBundle,
+                values[MenuBarPositionSync.arrowKey],
+                separatorEnabled ? values[MenuBarPositionSync.separatorKey] : nil)
     }
 }
 

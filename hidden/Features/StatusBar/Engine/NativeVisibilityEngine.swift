@@ -114,7 +114,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // before that is not an answer: holding it would blank the bar at launch.
     private var didAcceptPlausibleLayout = false
     // The one follow-up read after a hide that ran before the arrow was placed.
-    private var arrowRealignStarted = false
+    // Set once icons are hidden before the arrow is on the bar. A later read
+    // sees the reflow, not the arrangement, so it must not rewrite sections.
+    private var keepSavedSections = false
 
     private var assertion: NativeVisibilityAssertion?
     // What the held assertion allows besides Hidden Bar, and the generation it was
@@ -135,6 +137,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private var queuedKeepingHeldOnFailure = false
     private var queuedCompletion: ((Bool) -> Void)?
     private var assertionGeneration = 0
+    // A new icon was placed while an activation was still in flight. Re-activate
+    // once that one lands, or MenuBarAgent keeps the icon where it first appeared.
+    private var owedLayoutRefresh = false
     // Bumped whenever a pending activation must no longer win (an expand / release);
     // a late success is then invalidated straight away.
     private var generation = 0
@@ -184,6 +189,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private let placedSections: MenuBarPlacedMemory
     private let systemSections: MenuBarSystemSectionMemory
     private let ignoredDrags: () -> Set<String>
+    private let trailingPositions: () -> MenuBarTrailingPositions?
     private let pinsSections: () -> Bool
 
     // Items right of the arrow that the allow-list cannot keep visible: an item
@@ -225,9 +231,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
          systemSections: MenuBarSystemSectionMemory = InMemorySystemSections(),
          pinsSections: @escaping () -> Bool = { false },
          ignoredDrags: @escaping () -> Set<String> = { [] },
-         agentLaunches: NotificationCenter? = nil) {
+         agentLaunches: NotificationCenter? = nil,
+         trailingPositions: @escaping () -> MenuBarTrailingPositions? = { nil }) {
         self.items = items
         self.ignoredDrags = ignoredDrags
+        self.trailingPositions = trailingPositions
         self.agentLaunches = agentLaunches
         self.pinnedSections = pinnedSections
         self.placedSections = placedSections
@@ -278,6 +286,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
             return
         }
         NSLog("NativeVisibility: hiding from saved sections before the arrow exists")
+        // Icons are about to leave the bar, so the next position read would
+        // record the wrong side of the arrow. Keep the saved sections.
+        keepSavedSections = true
         state = .calibrating
         var answered = false
         let finish: (CollapseResult) -> Void = { result in
@@ -350,6 +361,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
            !self.pinnedSections.sections.isEmpty,
            let wanted = self.hold(whenBar: .collapsed, layout: nil) {
             NSLog("NativeVisibility: hiding from saved sections before the arrow is placed")
+            keepSavedSections = true
             state = .calibrating
             startCollapseTimeout(completion)
             return activateCollapsedHold(wanted, layout: nil, completion: completion)
@@ -417,6 +429,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 if shown {
                     self.settleHold()
                 }
+                self.flushOwedLayoutRefresh()
             }
         }
     }
@@ -436,6 +449,36 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // holds stops naming any app but this one: every other icon leaves the bar.
     // Handing the same list back is what puts the sections where they were, so
     // the controller's Shift-click changes the menus on the left and nothing else.
+    func refreshHeldLayout() {
+        guard visibility.isAvailable, runsFromApplicationsFolder() else { return }
+        switch state {
+        case .calibrating, .unavailable:
+            owedLayoutRefresh = true
+            return
+        case .collapsed, .expanded:
+            break
+        }
+        if inFlightHold != nil {
+            owedLayoutRefresh = true
+            return
+        }
+        guard assertion != nil else { return }
+        guard let wanted = hold(whenBar: state, layout: layout) else { return }
+        owedLayoutRefresh = false
+        if state == .expanded {
+            activate(wanted, keepingHeldOnFailure: true) { [weak self] succeeded in
+                self?.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
+            }
+        } else {
+            activate(wanted, keepingHeldOnFailure: true) { _ in }
+        }
+    }
+
+    private func flushOwedLayoutRefresh() {
+        guard owedLayoutRefresh else { return }
+        refreshHeldLayout()
+    }
+
     func reapplyHeldPresentation() {
         // macOS matches the list only for an app in an Applications folder, and
         // nothing is held when hiding is unavailable: neither case may turn into
@@ -499,13 +542,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
             // Unchanged prefs (launch tuck already applied) must not re-expand
             // and read a left-edge arrow ghost before collapseAtLaunch runs.
             guard changed else { return }
-            // Option-click only flips the AH control; Force Hide often keeps the
-            // same allow-list, so apply separator visibility before re-holding.
-            if assertion != nil {
-                applyExpandedSeparatorVisibility(holdSucceeded: true)
+            // Show the control before the icons it anchors. A tuck waits for the
+            // hold below: that hold is what takes the other icons away, and its
+            // completion removes the control. Skipping the hold (a collapse is
+            // about to run) leaves the control up until that collapse lands.
+            if !separatorHidden {
+                setSeparatorsVisible(true)
             }
-            // Skip when a collapse follows immediately: a fresh expanded hold
-            // would race it and leave the regular hidden section on screen.
             if refreshExpanded {
                 applyExpandedPresentation()
             }
@@ -558,6 +601,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
             .union(launchedSinceRead)
         if let layout {
             universe.formUnion(layout.sections.keys)
+        }
+        // An app that was already running when Hidden Bar started never posts a
+        // launch. Its menu-bar position is the record that it has an icon.
+        if let positions = trailingPositions()?.values {
+            universe.formUnion(MenuBarPositionSync.statusBundles(in: positions)
+                .intersection(runningBundleIdentifiers()))
         }
         // String key: HiddenBarTests compiles this file without UserDefaults.Key.
         if let seen = AppDefaults.store.dictionary(forKey: "menuBarCatalogFirstSeen") {
@@ -632,6 +681,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
             NSLog("NativeVisibility: expanded presentation has nothing to hold (mustHold \(mustHold), available \(visibility.isAvailable), inApplications \(runsFromApplicationsFolder()))")
             return revealAll()
         }
+        // The control is on the bar before the allow-list brings the other icons.
+        if !hidesAlwaysHiddenSection {
+            setSeparatorsVisible(true)
+        }
         guard inventory.isAuthorized else {
             guard presenting, let wanted = hold(whenBar: .expanded, layout: nil) else {
                 NSLog("NativeVisibility: expanded presentation needs Accessibility")
@@ -643,9 +696,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
         withLayout { [weak self] layout in
             guard let self = self else { return }
-            // Before the first plausible arrow read, a nil layout + Force Hide
-            // would hold pins only and blank the bar at launch.
-            if layout == nil, !self.didAcceptPlausibleLayout {
+            // Before the first arrow read, only a saved section table is an
+            // answer. Leaving the collapsed list in place made the arrow look
+            // expanded while the hidden section stayed hidden. An empty table
+            // is not an answer: holding it would blank the bar.
+            if layout == nil, !self.didAcceptPlausibleLayout,
+               !(self.pinsSections() && !self.pinnedSections.sections.isEmpty) {
                 NSLog("NativeVisibility: expanded presentation has no plausible layout yet")
                 return
             }
@@ -700,11 +756,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     // The one follow-up after a hide that did not wait for the arrow. While the
-    // arrow is still a ghost this returns false so the caller asks again. Once
-    // the arrow is on the bar, one read adjusts the hold. Saved sections are
-    // kept: a read taken while icons are already hidden reports stale positions.
+    // arrow is still a ghost this returns false so the caller asks again. It
+    // does not read positions: hidden icons report the wrong side of the arrow,
+    // and storing that is what scrambles the sections.
     func realignCollapsedBarToArrow() -> Bool {
-        if didAcceptPlausibleLayout || state == .expanded || state == .unavailable { return true }
+        if state == .expanded || state == .unavailable { return true }
         guard state == .collapsed, assertion != nil else { return false }
         guard let arrow = items?.toggleItem else { return false }
         if !arrow.isVisible {
@@ -714,27 +770,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if let expandBar { expandBar() } else { expand() }
             return true
         }
-        guard isArrangementKnown else { return false }
-        guard !arrowRealignStarted else { return true }
-        arrowRealignStarted = true
-        NSLog("NativeVisibility: the arrow is on the bar; adjusting the hide")
-        withLayout(ignoringHold: true) { [weak self] layout in
-            guard let self else { return }
-            guard let layout else {
-                self.arrowRealignStarted = false
-                return
-            }
-            if !self.holdsPresentationList, self.pausesHidingForUnkeepableItems(),
-               let blocker = layout.keepWholeBlocker(unkeepableSystemItems: self.unkeepableSystemItems) {
-                NSLog("NativeVisibility: an icon right of the arrow cannot be kept visible; showing the bar (\(blocker.reason))")
-                self.revealAll()
-                self.state = .expanded
-                if let expandBar = self.expandBar { expandBar() } else { self.expand() }
-                return
-            }
-            self.reconcileHold(superseding: true)
-        }
-        return true
+        return isArrangementKnown
     }
 
     // The sections as the user arranged them. Read fresh only from an
@@ -786,18 +822,35 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 NSLog("NativeVisibility: ignoring unsettled arrow at x=\(boundary.midX) (screens \(displays.map { "mid=\($0.appKitFrame.midX)" }))")
                 return body(nil)
             }
-            var layout = MenuBarLayoutResolver.resolve(inventory: inventory,
-                                                       separatorFrame: boundary,
-                                                       alwaysHiddenSeparatorFrame: alwaysHiddenFrame,
+            // MenuBarAgent's saved numbers, not the Accessibility frames. A hide
+            // reflows the bar and those frames come back in the wrong order.
+            var layoutInventory = inventory
+            var layoutBoundary = boundary
+            var layoutAlways = alwaysHiddenFrame
+            if let positions = self.trailingPositions(),
+               let own = self.ownBundleIdentifier,
+               let arrowPos = positions.position(bundle: own, autosave: "hiddenbar_expandcollapse") {
+                layoutInventory = positions.replacingFrames(in: inventory)
+                layoutBoundary = CGRect(x: -arrowPos, y: 0, width: max(boundary.width, 1), height: max(boundary.height, 1))
+                if self.alwaysHiddenEnabled,
+                   let separator = positions.position(bundle: own, autosave: "hiddenbar_terminate") {
+                    layoutAlways = CGRect(x: -separator, y: 0, width: 1, height: layoutBoundary.height)
+                }
+                NSLog("NativeVisibility: ordering from MenuBarAgent positions, arrow \(arrowPos)")
+            }
+            var layout = MenuBarLayoutResolver.resolve(inventory: layoutInventory,
+                                                       separatorFrame: layoutBoundary,
+                                                       alwaysHiddenSeparatorFrame: layoutAlways,
                                                        displays: displays,
                                                        isLTR: isLTR,
                                                        excludingBundle: self.ownBundleIdentifier)
+            let trustPositions = self.assertion == nil && !self.keepSavedSections
             if layout.isIncomplete {
                 if let complete = self.lastCompleteLayout {
                     layout = layout.fillingIn(from: complete)
                 }
                 NSLog("NativeVisibility: the active menu bar overflows; apps it does not list keep their last known section")
-            } else {
+            } else if trustPositions {
                 self.lastCompleteLayout = layout
             }
             if self.pinsSections() {
@@ -809,9 +862,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 placedByUser: self.placedSections.bundles,
                                                                 observed: &observed, table: &table)
-                // A follow-up read while icons are already hidden must not store
-                // those positions: hidden items report where they used to sit.
-                if self.assertion == nil {
+                // A follow-up read while icons are already hidden, or after a
+                // launch hide reflowed the bar, must not store those positions.
+                if trustPositions {
                     self.sectionMemory.sections = observed
                     self.pinnedSections.sections = table
                     // How an icon macOS re-inserted on the other side of the arrow
@@ -822,7 +875,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                         NSLog("NativeVisibility: \(bundle) follows its icon to \(section) (pinned \(pinnedBeforeTheRead[bundle]!))")
                     }
                 }
-            } else {
+            } else if trustPositions {
                 self.sectionMemory.sections.merge(layout.sections) { _, read in read }
             }
             self.launchedSinceRead.subtract(layout.sections.keys)
@@ -853,8 +906,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 Self.knownUnkeepableApps = Array(Set(Self.knownUnkeepableApps).union(unkeepableApps)).sorted()
                 NotificationCenter.default.post(name: .unkeepableSystemItemsChanged, object: nil)
             }
-            self.didAcceptPlausibleLayout = true
-            self.layout = layout
+            if trustPositions {
+                self.didAcceptPlausibleLayout = true
+                self.layout = layout
+            }
             body(layout)
         }
     }
@@ -961,7 +1016,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 // leaving state stuck on .calibrating with a sparse allow-list.
                 let deferDrain = self.state == .calibrating
                 completion(true)
-                if !deferDrain { self.drainQueuedActivation() }
+                if !deferDrain {
+                    self.drainQueuedActivation()
+                    self.flushOwedLayoutRefresh()
+                }
             case .failure(let error):
                 AppLog.publicLine("NativeVisibility: macOS refused the new hide list")
                 NSLog("NativeVisibility: activation failed: \(error.localizedDescription)")
@@ -969,7 +1027,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
                     self.assertionGeneration = generation
                     let deferDrain = self.state == .calibrating
                     completion(false)
-                    if !deferDrain { self.drainQueuedActivation() }
+                    if !deferDrain {
+                        self.drainQueuedActivation()
+                        self.flushOwedLayoutRefresh()
+                    }
                     return
                 }
                 self.releaseAssertion()
@@ -1071,6 +1132,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         assertionBundles = []
         assertionSystemItems = Self.systemItemsToKeep
         assertionHoldsPresentation = false
+        owedLayoutRefresh = false
         watchClock()
     }
 

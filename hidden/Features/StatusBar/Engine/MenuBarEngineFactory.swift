@@ -41,7 +41,8 @@ enum MenuBarEngineFactory {
                                             systemSections: UserDefaultsSystemSections(),
                                             pinsSections: { Preferences.pinnedSectionsEnabled },
                                             ignoredDrags: { UserDefaultsDragLocks().bundles },
-                                            agentLaunches: agentLaunches)
+                                            agentLaunches: agentLaunches,
+                                            trailingPositions: { MenuBarTrailingPositions.loadAgent() })
         let catalog = MenuBarItemCatalog.shared
         engine.onUnrestrictedRead = { layout, inventory in
             ArrivalsController.shared.noteInventory(inventory)

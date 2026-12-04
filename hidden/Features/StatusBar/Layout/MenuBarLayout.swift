@@ -760,6 +760,8 @@ enum PinnedDragApply {
     }
 
     /// After the separators move, re-zone every readable inventory item by the new boundaries.
+    /// A MenuBarAgent number wins over the picture: a hidden icon's frame stays
+    /// where it was, and the number is where the drop landed.
     static func updatesAfterBoundaryMove(
         items: [MenuBarInventoryItem],
         arrow: CGRect,
@@ -767,7 +769,10 @@ enum PinnedDragApply {
         isLTR: Bool,
         excluding ownBundle: String?,
         currentSection: (String) -> MenuBarSection?,
-        ignoringDrags: Set<String>
+        ignoringDrags: Set<String>,
+        positions: [String: Double] = [:],
+        arrowPosition: Double? = nil,
+        separatorPosition: Double? = nil
     ) -> [(bundle: String, section: MenuBarSection)] {
         var frames: [String: CGRect] = [:]
         for item in items {
@@ -780,14 +785,440 @@ enum PinnedDragApply {
                 frames[bundle] = item.frame
             }
         }
+        var bundles = Set(frames.keys)
+        if arrowPosition != nil { bundles.formUnion(positions.keys) }
         var updates: [(bundle: String, section: MenuBarSection)] = []
-        for (bundle, frame) in frames {
-            let newSection = section(of: frame, arrow: arrow, alwaysHidden: alwaysHidden, isLTR: isLTR)
+        for bundle in bundles {
             let current = currentSection(bundle)
+            let newSection: MenuBarSection
+            if let arrowPosition, let position = positions[bundle] {
+                newSection = MenuBarPositionSync.section(of: position, arrow: arrowPosition,
+                                                         separator: separatorPosition)
+            } else if let frame = frames[bundle] {
+                // No number for this icon. Its frame is stale while it stays
+                // hidden, so do not demote an always-hidden pin from it.
+                if current == .alwaysHidden { continue }
+                newSection = section(of: frame, arrow: arrow, alwaysHidden: alwaysHidden, isLTR: isLTR)
+            } else {
+                continue
+            }
             guard shouldApply(bundle: bundle, newSection: newSection, current: current,
                               ignoringDrags: ignoringDrags) else { continue }
             updates.append((bundle, newSection))
         }
         return updates.sorted { $0.bundle < $1.bundle }
+    }
+}
+
+/// MenuBarAgent's order. `TrailingItemPreferredPositions` is a distance from the
+/// trailing edge: a smaller number sits closer to the clock. A reflow after
+/// hiding reports Accessibility frames in a different order, so a section read
+/// uses these numbers.
+struct MenuBarTrailingPositions: Equatable {
+    var values: [String: Double]
+
+    static let positionsKey = "TrailingItemPreferredPositions"
+    static let storeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Group Containers/com.apple.MenuBar/Library/Preferences/com.apple.MenuBar.plist")
+
+    /// MenuBarAgent reads the absolute path of its group-container plist as a
+    /// cfprefsd domain. That cache wins over a file that was written directly.
+    static func loadAgent(from url: URL = storeURL) -> MenuBarTrailingPositions? {
+        if let raw = CFPreferencesCopyAppValue(positionsKey as CFString, url.path as CFString) as? [String: Any],
+           let cached = parsed(raw) {
+            return cached
+        }
+        return load(from: url)
+    }
+
+    static func load(from url: URL = storeURL) -> MenuBarTrailingPositions? {
+        guard let data = try? Data(contentsOf: url),
+              let root = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let raw = root[positionsKey] as? [String: Any] else { return nil }
+        return parsed(raw)
+    }
+
+    private static func parsed(_ raw: [String: Any]) -> MenuBarTrailingPositions? {
+        var values: [String: Double] = [:]
+        for (key, value) in raw {
+            if let number = value as? NSNumber {
+                values[key] = number.doubleValue
+            }
+        }
+        return values.isEmpty ? nil : MenuBarTrailingPositions(values: values)
+    }
+
+    func position(bundle: String, autosave: String) -> Double? {
+        values["status:\(bundle)::\(autosave)"]
+    }
+
+    /// Several icons share a bundle. The one closest to the clock decides the
+    /// section, matching the layout rule that the most visible item wins.
+    func mostVisiblePosition(bundle: String) -> Double? {
+        let prefix = "status:\(bundle)::"
+        return values.compactMap { key, value in key.hasPrefix(prefix) ? value : nil }.min()
+    }
+
+    /// X grows toward the clock, so the existing left/right section test applies.
+    func replacingFrames(in inventory: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
+        inventory.map { item in
+            guard let bundle = item.bundleIdentifier, let position = mostVisiblePosition(bundle: bundle) else {
+                return item
+            }
+            return MenuBarInventoryItem(bundleIdentifier: bundle,
+                                        frame: CGRect(x: -position, y: 0, width: 1, height: 1),
+                                        systemIdentifier: item.systemIdentifier,
+                                        ownerName: item.ownerName,
+                                        runsOutsideApplicationsFolder: item.runsOutsideApplicationsFolder)
+        }
+    }
+
+    /// Publish through cfprefsd. `Data.write` updates the file and leaves the
+    /// cache MenuBarAgent is reading on the old numbers.
+    func write(to url: URL) throws {
+        let domain = url.path as CFString
+        let key = Self.positionsKey as CFString
+        if let data = try? Data(contentsOf: url),
+           let root = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            for (name, value) in root where name != Self.positionsKey {
+                CFPreferencesSetAppValue(name as CFString, value as CFPropertyList, domain)
+            }
+        }
+        CFPreferencesSetAppValue(key, values.mapValues { NSNumber(value: $0) } as CFDictionary, domain)
+        guard CFPreferencesAppSynchronize(domain) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+}
+
+/// Hidden Bar's copy of MenuBarAgent's numbers, and the rules for who wins.
+/// An empty store takes the agent's table. After that, a launch writes the
+/// store over the agent. A new status item with no pin, or a visible pin, is
+/// inserted halfway toward the clock from the arrow. A hidden, always-hidden,
+/// or force-hidden pin keeps the number MenuBarAgent already has.
+enum MenuBarPositionSync {
+    static let arrowKey = "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse"
+    static let separatorKey = "status:com.dwarvesv.minimalbar::hiddenbar_terminate"
+
+    struct Result: Equatable {
+        var store: [String: Double]
+        var agent: [String: Double]
+    }
+
+    static func launch(store: [String: Double], agent: [String: Double],
+                       sections: [String: MenuBarSection] = [:]) -> Result {
+        guard !store.isEmpty else { return Result(store: agent, agent: agent) }
+        var result = merge(store: store, agent: agent, storeWinsKnownKeys: true, sections: sections)
+        placeControls(on: &result, sections: sections)
+        return result
+    }
+
+    static func pull(store: [String: Double], agent: [String: Double],
+                     sections: [String: MenuBarSection] = [:]) -> Result {
+        merge(store: store, agent: agent, storeWinsKnownKeys: false, sections: sections)
+    }
+
+    /// Halfway from the arrow toward the nearest icon on the clock side.
+    /// With nothing there yet, one icon-width closer to the clock.
+    static func slotRightOfArrow(arrow: Double, positions: [Double]) -> Double {
+        let closerToClock = positions.filter { $0 < arrow - 0.5 }
+        guard let nearest = closerToClock.max() else { return arrow - 32 }
+        return nearest + (arrow - nearest) / 2
+    }
+
+    private static func isPlaceableIcon(_ key: String) -> Bool {
+        key.hasPrefix("status:")
+            && !key.hasSuffix("::hiddenbar_expandcollapse")
+            && !key.hasSuffix("::hiddenbar_terminate")
+    }
+
+    private static func merge(store: [String: Double], agent: [String: Double],
+                              storeWinsKnownKeys: Bool,
+                              sections: [String: MenuBarSection]) -> Result {
+        var nextAgent = agent
+        var nextStore = store
+        if storeWinsKnownKeys {
+            for (key, value) in store { nextAgent[key] = value }
+        } else {
+            for (key, value) in agent where store[key] != nil { nextStore[key] = value }
+        }
+        let arrow = nextAgent[arrowKey] ?? nextStore[arrowKey]
+        let newKeys = agent.keys.filter { isPlaceableIcon($0) && store[$0] == nil }.sorted()
+        var placed = Array(nextAgent.values)
+        for key in newKeys {
+            if let bundle = appBundle(of: key), let section = sections[bundle], section != .visible {
+                continue
+            }
+            let value = arrow.map { slotRightOfArrow(arrow: $0, positions: placed) } ?? agent[key] ?? 0
+            nextAgent[key] = value
+            nextStore[key] = value
+            placed.append(value)
+        }
+        for (key, value) in nextAgent where nextStore[key] == nil {
+            nextStore[key] = value
+        }
+        return Result(store: nextStore, agent: nextAgent)
+    }
+
+    /// The control is the clock-side edge of its section. When a pinned icon
+    /// sits further toward the clock, move the control into the gap just
+    /// clock-side of that icon. Shown icons that would fall onto the hidden
+    /// side are put back just clock-side of the arrow.
+    private static func placeControls(on result: inout Result, sections: [String: MenuBarSection]) {
+        guard !sections.isEmpty else { return }
+        // An always-hidden icon parked on the clock side of the arrow is not
+        // that section's right edge. Put it back past the separator first, or
+        // the separator would be dragged into the visible row.
+        restore(sections: [.alwaysHidden, .forcedHidden], past: separatorKey, on: &result, pins: sections)
+        if let slot = rightEdgeSlot(for: .hidden, control: arrowKey, in: result.agent, sections: sections) {
+            result.agent[arrowKey] = slot
+            result.store[arrowKey] = slot
+        }
+        if let slot = rightEdgeSlot(for: .alwaysHidden, control: separatorKey, in: result.agent, sections: sections) {
+            result.agent[separatorKey] = slot
+            result.store[separatorKey] = slot
+        }
+        keepShownIconsOnTheClockSide(of: &result, sections: sections)
+    }
+
+    /// Clock-side of the arrow, but pinned past `control`. Move each one just
+    /// beyond that control, closest to the arrow first.
+    private static func restore(sections wanted: [MenuBarSection], past control: String,
+                                on result: inout Result, pins: [String: MenuBarSection]) {
+        guard let arrow = result.agent[arrowKey], let edge = result.agent[control] else { return }
+        let misplaced = result.agent.filter { key, value in
+            guard value < arrow - 0.001, let bundle = appBundle(of: key),
+                  let section = pins[bundle], wanted.contains(section) else { return false }
+            return true
+        }.sorted { $0.value > $1.value }
+        var placed = Array(result.agent.values)
+        for (key, _) in misplaced {
+            let slot = slotPast(edge, positions: placed)
+            result.agent[key] = slot
+            result.store[key] = slot
+            placed.append(slot)
+        }
+    }
+
+    /// Halfway from `edge` toward the nearest icon further from the clock.
+    private static func slotPast(_ edge: Double, positions: [Double]) -> Double {
+        let further = positions.filter { $0 > edge + 0.5 }
+        guard let nearest = further.min() else { return edge + 32 }
+        return edge + (nearest - edge) / 2
+    }
+
+    /// An icon with no pin, or an explicit visible pin, belongs on the clock
+    /// side of the arrow. Moving the arrow must not leave it in the hidden section.
+    private static func keepShownIconsOnTheClockSide(of result: inout Result,
+                                                     sections: [String: MenuBarSection]) {
+        guard let arrow = result.agent[arrowKey] else { return }
+        var shared: [Double: Int] = [:]
+        for value in result.agent.values { shared[value, default: 0] += 1 }
+        let misplaced = result.agent.filter { key, value in
+            // Several icons on one number were parked there together, not placed.
+            guard shared[value] == 1 else { return false }
+            guard value > arrow + 0.001, let bundle = appBundle(of: key) else { return false }
+            let section = sections[bundle]
+            return section == nil || section == .visible
+        }.sorted { $0.value < $1.value }
+        var placed = Array(result.agent.values)
+        for (key, _) in misplaced {
+            let slot = slotRightOfArrow(arrow: result.agent[arrowKey] ?? arrow, positions: placed)
+            result.agent[key] = slot
+            result.store[key] = slot
+            placed.append(slot)
+        }
+    }
+
+    private static func rightEdgeSlot(for section: MenuBarSection, control: String,
+                                      in positions: [String: Double],
+                                      sections: [String: MenuBarSection]) -> Double? {
+        guard let current = positions[control] else { return nil }
+        let members = positions.compactMap { key, value -> Double? in
+            guard let bundle = appBundle(of: key), sections[bundle] == section else { return nil }
+            return value
+        }
+        guard let rightmost = members.min(), rightmost < current - 0.001 else { return nil }
+        let towardClock = positions.compactMap { key, value -> Double? in
+            guard key != control, value < rightmost - 0.001 else { return nil }
+            return value
+        }
+        if let nearest = towardClock.max() {
+            return nearest + (rightmost - nearest) / 2
+        }
+        return rightmost - 1
+    }
+
+    static func statusBundles(in positions: [String: Double]) -> Set<String> {
+        Set(positions.keys.compactMap { appBundle(of: $0) })
+    }
+
+    /// Every status item MenuBarAgent lists, plus the pins already stored.
+    /// A pin wins. An icon with no pin takes the section its position falls in.
+    /// Several items of one app: the one closest to the clock decides.
+    static func roster(positions: [String: Double], pins: [String: MenuBarSection]) -> [String: MenuBarSection] {
+        let arrow = positions[arrowKey]
+        let separator = positions[separatorKey]
+        var closest: [String: Double] = [:]
+        for (key, value) in positions {
+            guard let bundle = appBundle(of: key) else { continue }
+            if let known = closest[bundle], known <= value { continue }
+            closest[bundle] = value
+        }
+        var merged = pins
+        for (bundle, value) in closest where merged[bundle] == nil {
+            merged[bundle] = section(of: value, arrow: arrow, separator: separator)
+        }
+        return merged
+    }
+
+    /// Clock side of the arrow is visible. Past the always-hidden separator is
+    /// always hidden. Between the two is hidden. With no arrow, visible.
+    static func section(of position: Double, arrow: Double?, separator: Double?) -> MenuBarSection {
+        if let arrow, position < arrow { return .visible }
+        if let separator, position > separator { return .alwaysHidden }
+        return arrow == nil ? .visible : .hidden
+    }
+
+    private static func appBundle(of key: String) -> String? {
+        guard key.hasPrefix("status:") else { return nil }
+        let body = key.dropFirst("status:".count)
+        guard let split = body.range(of: "::") else { return nil }
+        let bundle = String(body[..<split.lowerBound])
+        if bundle.isEmpty || bundle == "com.dwarvesv.minimalbar" || bundle == "Hidden Bar" { return nil }
+        return bundle
+    }
+}
+
+final class UserDefaultsMenuBarPositions {
+    static let key = "menuBarPositions"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = AppDefaults.store) {
+        self.defaults = defaults
+    }
+
+    var values: [String: Double] {
+        get {
+            guard let stored = defaults.dictionary(forKey: Self.key) else { return [:] }
+            var result: [String: Double] = [:]
+            for (key, value) in stored {
+                if let number = value as? NSNumber { result[key] = number.doubleValue }
+            }
+            return result
+        }
+        set { defaults.set(newValue, forKey: Self.key) }
+    }
+}
+
+/// Copies the position table. MenuBarAgent is left running: unloading it
+/// removes other apps' status items.
+enum MenuBarAgentOrder {
+    static func applyAtLaunch(then completion: @escaping () -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let defaults = UserDefaultsMenuBarPositions()
+            let url = MenuBarTrailingPositions.storeURL
+            // The cache, not the file. The hide started by the completion
+            // re-activates the visibility assertion, and that is when
+            // MenuBarAgent reads these numbers.
+            let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values ?? [:]
+            let seeded = defaults.values.isEmpty
+            let sections = Self.adoptRoster(from: agent)
+            let result = MenuBarPositionSync.launch(store: defaults.values, agent: agent, sections: sections)
+            defaults.values = result.store
+            // Do not reload MenuBarAgent. Unloading it drops every other app's
+            // status item, and most of them do not come back until that app
+            // is opened again.
+            if result.agent != agent {
+                backup(url)
+                try? MenuBarTrailingPositions(values: result.agent).write(to: url)
+            }
+            if seeded {
+                AppLog.publicLine("MenuBarOrder: seeded positions from MenuBarAgent")
+            } else {
+                AppLog.publicLine("MenuBarOrder: wrote saved positions to MenuBarAgent")
+            }
+            DispatchQueue.main.async(execute: completion)
+        }
+    }
+
+    /// Pins MenuBarAgent already implies, without marking them as placed by hand.
+    fileprivate static func adoptRoster(from positions: [String: Double]) -> [String: MenuBarSection] {
+        let pins = UserDefaultsPinnedSections()
+        let next = MenuBarPositionSync.roster(positions: positions, pins: pins.sections)
+        guard next != pins.sections else { return next }
+        pins.sections = next
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
+        }
+        return next
+    }
+
+    private static func backup(_ url: URL) {
+        let dest = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/HiddenBar-backup/menubar-\(Int(Date().timeIntervalSince1970)).plist")
+        try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.copyItem(at: url, to: dest)
+    }
+
+}
+
+/// After launch, MenuBarAgent's cache is the position authority.
+/// A vnode watch on its plist: cfprefsd replaces the file, so a deleted
+/// inode is reopened. ponytail: no parent-directory watch; the plist is
+/// already there.
+final class MenuBarPositionWatch {
+    private var source: DispatchSourceFileSystemObject?
+    private let queue = DispatchQueue(label: "menubar-position-watch")
+    private let url: URL
+    private let onPlaced: () -> Void
+
+    init(url: URL = MenuBarTrailingPositions.storeURL, onPlaced: @escaping () -> Void = {}) {
+        self.url = url
+        self.onPlaced = onPlaced
+        queue.sync { self.arm() }
+    }
+
+    deinit { source?.cancel() }
+
+    private func arm() {
+        source?.cancel()
+        source = nil
+        let fd = open(url.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .extend, .rename, .delete, .revoke],
+            queue: queue)
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            let replaced = source.data.intersection([.rename, .delete, .revoke]).isEmpty == false
+            self.pull()
+            if replaced { self.arm() }
+        }
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        self.source = source
+    }
+
+    private func pull() {
+        guard let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values else { return }
+        let sections = MenuBarAgentOrder.adoptRoster(from: agent)
+        let defaults = UserDefaultsMenuBarPositions()
+        guard !defaults.values.isEmpty else { return }
+        let result = MenuBarPositionSync.pull(store: defaults.values, agent: agent, sections: sections)
+        if result.store != defaults.values {
+            defaults.values = result.store
+        }
+        if result.agent != agent {
+            do {
+                try MenuBarTrailingPositions(values: result.agent).write(to: url)
+            } catch {
+                return
+            }
+            AppLog.publicLine("MenuBarOrder: placed a new icon to the right of the arrow")
+            let notify = onPlaced
+            DispatchQueue.main.async(execute: notify)
+        }
     }
 }

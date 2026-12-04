@@ -98,4 +98,58 @@ final class StealthExpandIconTests: XCTestCase {
         XCTAssertTrue(Assets.image(source, alpha: 1) === source)
         XCTAssertNil(Assets.image(nil, alpha: 0.05))
     }
+
+    // Given stealth is on and the bar was hidden before the arrow existed
+    // When the arrow is created
+    // Then it is the transparent collapsed image, not the solid expanded one
+    func test_launchAlreadyCollapsed_usesTheStealthArrow() {
+        Preferences.stealthExpandIconEnabled = true
+        let engine = LaunchArrowEngine(state: .collapsed)
+        let controller = StatusBarController(engineFactory: { _ in engine },
+                                             noHideNotice: QuietNotice())
+        let image = controller.toggleItem.button?.image
+
+        XCTAssertEqual(Self.maxAlpha(image), Assets.stealthExpandIconAlpha)
+    }
+}
+
+private final class LaunchArrowEngine: MenuBarEngine {
+    var state: MenuBarEngineState
+    init(state: MenuBarEngineState) { self.state = state }
+    var isArrangementValid = true
+    var isAlwaysHiddenSeparatorPlaced = true
+    func hideBeforeArrowExists(completion: @escaping (Bool) -> Void) {
+        completion(state == .collapsed)
+    }
+    func collapse(completion: @escaping (CollapseResult) -> Void) { completion(.collapsed) }
+    func expand() { state = .expanded }
+    func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool, refreshExpanded: Bool) {}
+    func invalidateLayout() {}
+}
+
+private final class QuietNotice: NoHideNoticePresenting {
+    var isShown = false
+    func show(_ reason: NoHideReason, from button: NSStatusBarButton?) -> Bool { false }
+    func close() {}
+}
+
+private extension StealthExpandIconTests {
+    static func maxAlpha(_ image: NSImage?) -> CGFloat {
+        guard let image else { return 1 }
+        let side = 36
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: side * 4, bitsPerPixel: 32)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        var maxValue: CGFloat = 0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                maxValue = max(maxValue, rep.colorAt(x: x, y: y)?.alphaComponent ?? 0)
+            }
+        }
+        return maxValue
+    }
 }

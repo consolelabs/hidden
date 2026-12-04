@@ -314,4 +314,392 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(updates.map(\.bundle), ["com.nowHidden"])
         XCTAssertEqual(updates.first?.section, .hidden)
     }
+
+    // Icons that stay hidden report an old frame in the hidden zone. Moving the
+    // arrow must not turn an always-hidden pin into a hidden one.
+    func test_updatesAfterBoundaryMove_keepsAnAlwaysHiddenPinWhenItsFrameIsStale() {
+        let arrow = CGRect(x: 490, y: 0, width: 20, height: 22)
+        let always = CGRect(x: 300, y: 0, width: 20, height: 22)
+        let items = [
+            MenuBarInventoryItem(bundleIdentifier: "com.always", frame: CGRect(x: 400, y: 0, width: 22, height: 22)),
+            MenuBarInventoryItem(bundleIdentifier: "com.nowHidden", frame: CGRect(x: 400, y: 0, width: 22, height: 22)),
+        ]
+        let current: [String: MenuBarSection] = [
+            "com.always": .alwaysHidden,
+            "com.nowHidden": .visible,
+        ]
+        let updates = PinnedDragApply.updatesAfterBoundaryMove(
+            items: items, arrow: arrow, alwaysHidden: always, isLTR: true,
+            excluding: nil,
+            currentSection: { current[$0] },
+            ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.nowHidden"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    // The picture still shows AndroMeld in always-hidden. MenuBarAgent has already
+    // recorded it between the arrow and the separator, so the pin follows the number.
+    // An icon whose number is still past the separator stays always-hidden.
+    func test_updatesAfterBoundaryMove_trustsTheMenuBarAgentNumberOverAStaleFrame() {
+        let arrow = CGRect(x: 490, y: 0, width: 20, height: 22)
+        let always = CGRect(x: 300, y: 0, width: 20, height: 22)
+        let items = [
+            MenuBarInventoryItem(bundleIdentifier: "com.stayed", frame: CGRect(x: 100, y: 0, width: 22, height: 22)),
+        ]
+        let current: [String: MenuBarSection] = [
+            "com.moved": .alwaysHidden,
+            "com.stayed": .alwaysHidden,
+        ]
+        let updates = PinnedDragApply.updatesAfterBoundaryMove(
+            items: items, arrow: arrow, alwaysHidden: always, isLTR: true,
+            excluding: nil,
+            currentSection: { current[$0] },
+            ignoringDrags: [],
+            positions: ["com.moved": 448, "com.stayed": 514],
+            arrowPosition: 300,
+            separatorPosition: 482)
+        XCTAssertEqual(updates.map(\.bundle), ["com.moved"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    func test_trailingPositions_putTheSmallerNumberOnTheVisibleSide() {
+        let positions = MenuBarTrailingPositions(values: [
+            "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 379,
+            "status:com.dwarvesv.minimalbar::hiddenbar_terminate": 386,
+            "status:com.tencent.xinWeChat::Item-0": 341,
+            "status:com.jetbrains.toolbox::Item-0": 418,
+            "status:com.tw93.MoleApp::Item-1": 176,
+            "status:com.tw93.MoleApp::com.tw93.MoleApp.menuBarStatusItem": 139,
+        ])
+        XCTAssertEqual(positions.mostVisiblePosition(bundle: "com.tw93.MoleApp"), 139)
+        let inventory = positions.replacingFrames(in: [
+            makeItem(bundleIdentifier: "com.tencent.xinWeChat", x: 100),
+            makeItem(bundleIdentifier: "com.jetbrains.toolbox", x: 2000),
+        ])
+        let arrow = CGRect(x: -379, y: 0, width: 16, height: 24)
+        let separator = CGRect(x: -386, y: 0, width: 1, height: 24)
+        let layout = MenuBarLayoutResolver.resolve(inventory: inventory,
+                                                   separatorFrame: arrow,
+                                                   alwaysHiddenSeparatorFrame: separator,
+                                                   isLTR: true,
+                                                   excludingBundle: "com.dwarvesv.minimalbar")
+        XCTAssertEqual(layout.sections["com.tencent.xinWeChat"], .visible)
+        XCTAssertEqual(layout.sections["com.jetbrains.toolbox"], .alwaysHidden)
+    }
+
+    func test_launch_emptyStoreSeedsFromTheAgent() {
+        let agent = [
+            MenuBarPositionSync.arrowKey: 395.0,
+            "status:com.tencent.xinWeChat::Item-0": 341.0,
+        ]
+        let result = MenuBarPositionSync.launch(store: [:], agent: agent)
+        XCTAssertEqual(result.store, agent)
+        XCTAssertEqual(result.agent, agent)
+    }
+
+    func test_launch_storedPositionOverwritesTheAgent() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 395, wechat: 300],
+            agent: [arrow: 410, wechat: 341])
+        XCTAssertEqual(result.agent[wechat], 300)
+        XCTAssertEqual(result.agent[arrow], 395)
+        XCTAssertEqual(result.store[wechat], 300)
+    }
+
+    func test_launch_positionOnlyInTheStoreIsWrittenToTheAgent() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let gone = "status:com.example.gone::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 395, gone: 200],
+            agent: [arrow: 395])
+        XCTAssertEqual(result.agent[gone], 200)
+    }
+
+    func test_launch_newIconSitsJustRightOfTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let fresh = "status:com.example.new::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 395, wechat: 341],
+            agent: [arrow: 395, wechat: 341, fresh: 48000])
+        XCTAssertEqual(result.agent[fresh], 368)
+        XCTAssertEqual(result.store[fresh], 368)
+        XCTAssertEqual(result.agent[wechat], 341)
+    }
+
+    // A pin already says always hidden. Recording the icon for the first time
+    // must keep MenuBarAgent's number, not park it on the visible side.
+    func test_launch_keepsANewAlwaysHiddenIconWhereTheAgentPutIt() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
+        let tucked = "status:com.telunkey.TelunKey::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 328, separator: 522, "status:com.tencent.xinWeChat::Item-0": 305],
+            agent: [arrow: 328, separator: 522, "status:com.tencent.xinWeChat::Item-0": 305,
+                    fancy: 47000, tucked: 48600],
+            sections: ["li.chih.mac.fancytool": .alwaysHidden, "com.telunkey.TelunKey": .hidden,
+                       "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(result.agent[fancy], 47000)
+        XCTAssertEqual(result.store[fancy], 47000)
+        XCTAssertEqual(result.agent[tucked], 48600)
+        XCTAssertEqual(result.agent[separator], 522)
+    }
+
+    // The same icon was already written onto the clock side of the arrow.
+    // Launch puts it back just past the always-hidden separator.
+    func test_launch_putsAnAlwaysHiddenIconBackPastTheSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 328, separator: 522, fancy: 321.734375, klack: 598],
+            agent: [arrow: 328, separator: 522, fancy: 321.734375, klack: 598],
+            sections: ["li.chih.mac.fancytool": .alwaysHidden, "com.henrikruscon.Klack": .alwaysHidden])
+        XCTAssertGreaterThan(result.agent[fancy] ?? 0, 522)
+        XCTAssertEqual(result.store[fancy], result.agent[fancy])
+        XCTAssertEqual(result.agent[separator], 522)
+        XCTAssertEqual(result.agent[klack], 598)
+    }
+
+    // Moving the arrow past WeChat must not also scoop up a stack of icons
+    // that were written onto one number beside the old arrow.
+    func test_launch_leavesAStackedPositionWhereItIsWhenTheArrowMoves() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let one = "status:com.example.one::Item-0"
+        let two = "status:com.example.two::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 328, wechat: 305, one: 321.734375, two: 321.734375,
+                    "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0": 273],
+            agent: [arrow: 328, wechat: 305, one: 321.734375, two: 321.734375,
+                    "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0": 273],
+            sections: ["com.tencent.xinWeChat": .hidden])
+        XCTAssertEqual(result.agent[one], 321.734375)
+        XCTAssertEqual(result.agent[two], 321.734375)
+        XCTAssertLessThan(result.agent[arrow] ?? 0, 305)
+    }
+
+    // MenuBarAgent is the list of icons. A bundle it has and we have not pinned
+    // takes the section its position falls in. A pin already stored stays.
+    func test_roster_takesUnpinnedIconsFromMenuBarAgent() {
+        let positions = [
+            MenuBarPositionSync.arrowKey: 289.0,
+            MenuBarPositionSync.separatorKey: 482.0,
+            "status:com.yetone.magpie::Item-0": 288.5,
+            "status:com.lab421.forel::Item-0": 600.0,
+            "status:com.nssurge.surge-mac::Item-0": 362.0,
+            "status:com.jetbrains.toolbox::Item-0": 900.0,
+            "status:com.jetbrains.toolbox::Item-1": 200.0,
+        ]
+        let roster = MenuBarPositionSync.roster(positions: positions, pins: [
+            "com.nssurge.surge-mac": .hidden,
+        ])
+        XCTAssertEqual(roster["com.yetone.magpie"], .visible)
+        XCTAssertEqual(roster["com.lab421.forel"], .alwaysHidden)
+        XCTAssertEqual(roster["com.jetbrains.toolbox"], .visible)
+        XCTAssertEqual(roster["com.nssurge.surge-mac"], .hidden)
+    }
+
+    func test_launch_systemModuleIsNotMovedBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 395],
+            agent: [arrow: 395, "module:Clock": 0])
+        XCTAssertEqual(result.agent["module:Clock"], 0)
+        XCTAssertEqual(result.store["module:Clock"], 0)
+    }
+
+    func test_launch_ownControlIsNotTreatedAsANewIcon() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let duplicate = "status:Hidden Bar::hiddenbar_expandcollapse"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 395, "status:com.tencent.xinWeChat::Item-0": 341],
+            agent: [arrow: 395, "status:com.tencent.xinWeChat::Item-0": 341, duplicate: 872])
+        XCTAssertEqual(result.agent[duplicate], 872)
+    }
+
+    // The hidden-section control is the right edge of that section. An icon
+    // pinned hidden but sitting clock-side of the arrow stays put; the arrow
+    // moves into the gap just clock-side of it.
+    func test_launch_putsTheHiddenControlOnTheRightEdgeOfThatSection() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 343, surge: 339, wechat: 305],
+            agent: [arrow: 343, surge: 339, wechat: 305],
+            sections: ["com.nssurge.surge-mac": .hidden, "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(result.agent[arrow], 322)
+        XCTAssertEqual(result.store[arrow], 322)
+        XCTAssertEqual(result.agent[surge], 339)
+        XCTAssertEqual(result.agent[wechat], 305)
+    }
+
+    func test_launch_putsTheAlwaysHiddenControlOnTheRightEdgeOfThatSection() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let jetty = "status:co.hypercritical.JettyPro::Item-0"
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 343, separator: 700, jetty: 600, surge: 400],
+            agent: [arrow: 343, separator: 700, jetty: 600, surge: 400],
+            sections: ["co.hypercritical.JettyPro": .alwaysHidden, "com.nssurge.surge-mac": .hidden])
+        XCTAssertEqual(result.agent[separator], 500)
+        XCTAssertEqual(result.store[separator], 500)
+        XCTAssertEqual(result.agent[arrow], 343)
+        XCTAssertEqual(result.agent[jetty], 600)
+    }
+
+    func test_launch_leavesAControlThatIsAlreadyTheRightEdge() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 343, surge: 400, wechat: 305],
+            agent: [arrow: 343, surge: 400, wechat: 305],
+            sections: ["com.nssurge.surge-mac": .hidden, "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(result.agent[arrow], 343)
+    }
+
+    // Folders Mini has no pin, so it stays shown. Moving the arrow past it
+    // must not leave that icon on the hidden side.
+    func test_launch_keepsAnUnpinnedIconOnTheClockSideOfTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let folders = "status:com.minttype.folders-mini::Item-0"
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.launch(
+            store: [arrow: 322, folders: 341, surge: 339, wechat: 305],
+            agent: [arrow: 322, folders: 341, surge: 339, wechat: 305],
+            sections: ["com.nssurge.surge-mac": .hidden, "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(result.agent[arrow], 322)
+        XCTAssertEqual(result.agent[surge], 339)
+        XCTAssertEqual(result.agent[folders], 313.5)
+        XCTAssertEqual(result.store[folders], 313.5)
+        XCTAssertEqual(result.agent[wechat], 305)
+    }
+
+    func test_pull_knownIconTakesTheAgentNumber() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 395, wechat: 341],
+            agent: [arrow: 395, wechat: 320])
+        XCTAssertEqual(result.store[wechat], 320)
+        XCTAssertEqual(result.agent[wechat], 320)
+    }
+
+    func test_pull_newIconIsWrittenBackBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let fresh = "status:com.example.new::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 395, wechat: 341],
+            agent: [arrow: 395, wechat: 341, fresh: 48000])
+        XCTAssertEqual(result.agent[fresh], 368)
+        XCTAssertEqual(result.store[fresh], 368)
+    }
+
+    func test_watch_pullsWhenThePlistFileChanges() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("com.apple.MenuBar.plist")
+        let arrow = MenuBarPositionSync.arrowKey
+        let known = "status:com.example.known::Item-0"
+        let fresh = "status:com.example.fresh::Item-0"
+        try Self.writePositions([arrow: 395, known: 341], to: url)
+        UserDefaultsMenuBarPositions().values = [arrow: 395, known: 341]
+
+        let placed = expectation(description: "plist change pulls")
+        placed.assertForOverFulfill = false
+        let watch = MenuBarPositionWatch(url: url) { placed.fulfill() }
+        let next = dir.appendingPathComponent("next.plist")
+        try Self.writePositions([arrow: 395, known: 341, fresh: 200], to: next)
+        _ = try FileManager.default.replaceItemAt(url, withItemAt: next)
+
+        wait(for: [placed], timeout: 2)
+        XCTAssertEqual(UserDefaultsMenuBarPositions().values[fresh], 368)
+        _ = watch
+    }
+
+    private static func writePositions(_ values: [String: Double], to url: URL) throws {
+        let root: [String: Any] = ["TrailingItemPreferredPositions": values]
+        let data = try PropertyListSerialization.data(fromPropertyList: root, format: .binary, options: 0)
+        try data.write(to: url)
+    }
+
+    func test_pull_keepsAMissingIconInTheStoreWithoutWritingItBack() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let gone = "status:com.example.gone::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 395, gone: 200],
+            agent: [arrow: 395])
+        XCTAssertEqual(result.store[gone], 200)
+        XCTAssertNil(result.agent[gone])
+    }
+
+    func test_trailingPositions_roundTripKeepsTheOtherRootKeys() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("menubar-\(UUID().uuidString).plist")
+        let root: [String: Any] = [
+            "TrailingItemPreferredPositions": ["module:Clock": 0],
+            "Other": "keep",
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: root, format: .binary, options: 0)
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try MenuBarTrailingPositions(values: ["module:Clock": 12]).write(to: url)
+        XCTAssertEqual(MenuBarTrailingPositions.load(from: url)?.values["module:Clock"], 12)
+        let again = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        XCTAssertEqual(again?["Other"] as? String, "keep")
+    }
+
+    /// MenuBarAgent reads this table through cfprefsd. A direct file write leaves
+    /// that cache on the old number, so the launch sync has to publish into it.
+    func test_write_reachesThePreferencesCacheMenuBarAgentReads() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("menubar-cache-\(UUID().uuidString).plist")
+        let domain = url.path as CFString
+        let key = "TrailingItemPreferredPositions" as CFString
+        defer {
+            CFPreferencesSetAppValue(key, nil, domain)
+            CFPreferencesAppSynchronize(domain)
+            try? FileManager.default.removeItem(at: url)
+        }
+        CFPreferencesSetAppValue(key, ["module:Clock": NSNumber(value: 1)] as CFDictionary, domain)
+        XCTAssertTrue(CFPreferencesAppSynchronize(domain))
+
+        try MenuBarTrailingPositions(values: ["module:Clock": 12]).write(to: url)
+
+        let cached = CFPreferencesCopyAppValue(key, domain) as? [String: Any]
+        XCTAssertEqual((cached?["module:Clock"] as? NSNumber)?.intValue, 12)
+    }
+
+    /// Launch must merge against the cache. The file can be older than the
+    /// numbers MenuBarAgent is using.
+    func test_loadAgent_prefersThePreferencesCacheOverAStaleFile() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("menubar-stale-\(UUID().uuidString).plist")
+        let domain = url.path as CFString
+        let key = "TrailingItemPreferredPositions" as CFString
+        defer {
+            CFPreferencesSetAppValue(key, nil, domain)
+            CFPreferencesAppSynchronize(domain)
+            try? FileManager.default.removeItem(at: url)
+        }
+        CFPreferencesSetAppValue(key, ["module:Clock": NSNumber(value: 12)] as CFDictionary, domain)
+        let stale: [String: Any] = ["TrailingItemPreferredPositions": ["module:Clock": 1]]
+        let data = try PropertyListSerialization.data(fromPropertyList: stale, format: .binary, options: 0)
+        try data.write(to: url)
+
+        let cached = CFPreferencesCopyAppValue(key, domain) as? [String: Any]
+        XCTAssertEqual((cached?["module:Clock"] as? NSNumber)?.intValue, 12)
+        XCTAssertEqual(MenuBarTrailingPositions.load(from: url)?.values["module:Clock"], 1)
+        XCTAssertEqual(MenuBarTrailingPositions.loadAgent(from: url)?.values["module:Clock"], 12)
+    }
 }

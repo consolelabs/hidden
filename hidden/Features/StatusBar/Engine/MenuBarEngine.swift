@@ -22,6 +22,10 @@ protocol MenuBarEngine: AnyObject {
     // leaves the bar until the same list is handed back.
     func reapplyHeldPresentation()
 
+    // The position table changed under a hold MenuBarAgent already applied.
+    // Activating that same list again is what makes it re-read the numbers.
+    func refreshHeldLayout()
+
     /// - Parameter refreshExpanded: when the bar is already expanded, rebuild the
     ///   expanded hold so always-hidden icons appear or vanish immediately. Pass
     ///   `false` when a collapse follows right away: refreshing first races the
@@ -108,6 +112,7 @@ extension MenuBarEngine {
     func allowTemporarily(_ bundle: String, completion: @escaping (PaletteLift) -> Void) { completion(.unavailable) }
     func endTemporaryAllow() {}
     func reapplyHeldPresentation() {}
+    func refreshHeldLayout() {}
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
         updateAlwaysHiddenSection(enabled: enabled, separatorHidden: separatorHidden, refreshExpanded: true)

@@ -356,6 +356,73 @@ final class MultiDisplayLayoutTests: XCTestCase {
         XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
     }
 
+    // A new icon's position is written into the cache MenuBarAgent already
+    // read. The same allow-list has to be activated again or the icon stays
+    // where it first appeared.
+    func testRefreshHeldLayoutReactivatesTheSameCollapsedList() {
+        let items = FakeItems()
+        let inventory = FakeInventory()
+        inventory.items = [listed("com.visible", on: primary, fromRight: 150),
+                           listed("com.hidden", on: primary, fromRight: 300)]
+        let visibility = FakeVisibility()
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                            ownBundleIdentifier: "com.dwarvesv.minimalbar",
+                                            itemFrame: { _ in arrow(on: portrait, fromRight: 200) },
+                                            displays: { bothDisplays }, isLTR: { true })
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        let held = visibility.requests.map(\.bundles)
+        engine.refreshHeldLayout()
+        XCTAssertEqual(visibility.requests.map(\.bundles), held + held)
+    }
+
+    func testRefreshHeldLayoutDoesNothingWhileTheBarIsUnrestricted() {
+        let visibility = FakeVisibility()
+        let engine = NativeVisibilityEngine(items: FakeItems(), inventory: FakeInventory(), visibility: visibility,
+                                            ownBundleIdentifier: "com.dwarvesv.minimalbar")
+        engine.refreshHeldLayout()
+        XCTAssertTrue(visibility.requests.isEmpty)
+    }
+
+    func testRefreshHeldLayoutWaitsUntilTheCollapseActivationLands() {
+        let items = FakeItems()
+        let inventory = FakeInventory()
+        inventory.items = [listed("com.visible", on: primary, fromRight: 150),
+                           listed("com.hidden", on: primary, fromRight: 300)]
+        let visibility = FakeVisibility()
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                            ownBundleIdentifier: "com.dwarvesv.minimalbar",
+                                            itemFrame: { _ in arrow(on: portrait, fromRight: 200) },
+                                            displays: { bothDisplays }, isLTR: { true })
+        engine.collapse { _ in }
+        engine.refreshHeldLayout()
+        XCTAssertEqual(visibility.requests.count, 1)
+        visibility.succeed(0)
+        XCTAssertEqual(visibility.requests.count, 2)
+        XCTAssertEqual(visibility.requests[1].bundles, visibility.requests[0].bundles)
+    }
+
+    // An app already running when Hidden Bar starts is not a launch event, and
+    // with no pin it is missing from the allow-list. Its menu-bar position is
+    // enough to keep it shown.
+    func testCollapseAllowsARunningAppKnownOnlyByItsMenuBarPosition() {
+        let visibility = FakeVisibility()
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.nssurge.surge-mac": .hidden]
+        let positions = MenuBarTrailingPositions(values: [
+            "status:com.minttype.folders-mini::Item-0": 313.5,
+            "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 322,
+        ])
+        let engine = NativeVisibilityEngine(items: FakeItems(), inventory: FakeInventory(), visibility: visibility,
+                                            ownBundleIdentifier: "com.dwarvesv.minimalbar",
+                                            runningBundleIdentifiers: { ["com.minttype.folders-mini"] },
+                                            pinnedSections: pins,
+                                            pinsSections: { true },
+                                            trailingPositions: { positions })
+        engine.collapse { _ in }
+        XCTAssertTrue(visibility.requests.first?.bundles.contains("com.minttype.folders-mini") ?? false)
+    }
+
     // A narrow display's menu bar overflows: macOS shows a chevron and lists
     // only the items that fit, so the read misses apps.
     private let overflow = MenuBarInventoryItem(bundleIdentifier: "com.apple.MenuBarAgent",
@@ -1087,6 +1154,61 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden])
     }
 
+    func testExpandAfterPinHideShowsTheHiddenSection() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden, "com.always": .alwaysHidden]
+        let ghost = CGRect(x: 9, y: 0, width: 16, height: 24)
+        let statusItems = items!
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? ghost : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden", "com.always"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+
+        engine.expand()
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.dwarvesv.minimalbar", "com.hidden", "com.visible"])
+        XCTAssertEqual(statusItems.alwaysHiddenItem?.isVisible, false)
+    }
+
+    func testRevealAfterPinHideShowsTheAlwaysHiddenControl() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden,
+                         "com.always": .alwaysHidden, "com.force": .forcedHidden]
+        let ghost = CGRect(x: 9, y: 0, width: 16, height: 24)
+        let statusItems = items!
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? ghost : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden", "com.always", "com.force"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(statusItems.alwaysHiddenItem?.isVisible, false)
+
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        let before = visibility.requests.count
+        engine.expand()
+        if visibility.requests.count > before {
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        XCTAssertEqual(statusItems.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(statusItems.alwaysHiddenItem?.length, 16)
+    }
+
     func testHideBeforeArrowExistsDoesNothingWhenNoSectionsAreSaved() {
         let pins = InMemorySectionMemory()
         let engine = NativeVisibilityEngine(
@@ -1154,14 +1276,37 @@ final class NativeVisibilityEngineTests: XCTestCase {
         arrow = separator
         statusItems.toggleItem.isVisible = true
         inventory.items.append(item("com.new", x: 1600))
+        let snapshots = inventory.snapshots
         XCTAssertTrue(engine.realignCollapsedBarToArrow())
-        visibility.succeed(visibility.requests.count - 1)
-        let bundles = visibility.requests.last?.bundles ?? []
-        XCTAssertTrue(bundles.contains("com.visible"))
-        XCTAssertTrue(bundles.contains("com.new"), "an app the read finds on the visible side is allowed")
-        XCTAssertFalse(bundles.contains("com.hidden"))
-        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden],
-                       "the follow-up read must not rewrite saved sections")
+        XCTAssertEqual(inventory.snapshots, snapshots, "a hidden bar's positions are not a reading")
+        XCTAssertEqual(visibility.requests.count, 1)
+        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden])
+    }
+
+    func testLaunchHideDoesNotLetALaterReadRewriteSections() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        var arrow = CGRect(x: 9, y: 0, width: 16, height: 24)
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { _ in arrow },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true })
+        engine.hideBeforeArrowExists { _ in }
+        visibility.succeed(0)
+        engine.expand()
+        arrow = separator
+        inventory.items = [item("com.visible", x: 1100), item("com.hidden", x: 1600)]
+        engine.collapse { _ in }
+        if visibility.requests.count > 1 {
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        XCTAssertEqual(pins.sections, ["com.visible": .visible, "com.hidden": .hidden])
     }
 
     func testRealignShowsTheBarWhenTheArrowIsNotVisible() {
@@ -1443,10 +1588,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16, "the section is shown, so is its separator")
 
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
-        // With a restriction in place the tuck is applied before the re-hold:
-        // Force Hide often keeps the same allow-list, so the re-hold may ask macOS
-        // nothing and the control would never leave the bar.
-        XCTAssertEqual(items.alwaysHiddenItem?.length, 0, "tucked as soon as the preference says so")
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 16, "the other icons leave before the control")
         visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false, "out of the bar, not just zero width")
@@ -1463,6 +1605,14 @@ final class NativeVisibilityEngineTests: XCTestCase {
         visibility.settleEveryRequest()
         XCTAssertEqual(items.alwaysHiddenItem?.length, 16)
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+    }
+
+    func testRevealShowsTheControlBeforeTheOtherIcons() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 16, "the control is on the bar before the icons")
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertFalse(visibility.requests.isEmpty, "the other icons follow the control")
     }
 
     // Enabling the section while collapsed creates a fresh, visible separator;
