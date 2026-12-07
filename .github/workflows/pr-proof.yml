@@ -10,6 +10,11 @@ on:
   pull_request:
     branches: [develop]
     types: [opened, edited, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "img/**"
+      - "**/*.md"
+      - "LICENSE"
 
 concurrency:
   group: pr-proof-${{ github.event.pull_request.number }}

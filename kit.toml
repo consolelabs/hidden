@@ -23,8 +23,6 @@ maintainers = ["tieubao"]
 # CHANGELOG.md (REL-01), or a no-changelog: reason for internal refactors.
 product_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
 
-# CI habit checks: CI-07 (affected_only) stays at the default "warn" level because
-# .github/workflows/pr-proof.yml intentionally runs on every PR to inspect changed UI paths
-# inside scripts/pr-proof-check.sh.
+# CI habit checks: CI-07 (affected_only) enforces paths/paths-ignore on pull_request workflows.
 [repo.ci]
 affected_only = "warn"
