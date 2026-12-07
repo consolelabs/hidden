@@ -45,6 +45,15 @@ private final class FakeInventory: MenuBarInventoryProviding {
         snapshots += 1
         if answers { completion(items) }
     }
+
+    // What a read of one process answers, by pid; every pid asked is recorded.
+    var itemsByPID: [pid_t: [MenuBarInventoryItem]] = [:]
+    var pidReads: [pid_t] = []
+
+    func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        pidReads.append(pid)
+        completion(itemsByPID[pid] ?? [])
+    }
 }
 
 private final class FakeAssertion: NativeVisibilityAssertion {
@@ -4656,5 +4665,185 @@ final class ReadListsNoAppTests: XCTestCase {
         inventory.items = parkedBar
         XCTAssertEqual(collapse(engine), [own, "com.visible"])
         XCTAssertEqual(engine.hiddenSectionBundles, ["com.hidden"])
+    }
+}
+
+// MARK: - Apps that start while a restriction is held (#618)
+
+final class LaunchedAppDiscoveryTests: XCTestCase {
+    private let own = "com.dwarvesv.minimalbar"
+    private let appURL = URL(fileURLWithPath: "/Applications/New.app")
+    private var items: FakeItems!
+    private var inventory: FakeInventory!
+    private var visibility: FakeVisibility!
+    private var observed: InMemorySectionMemory!
+    private var table: InMemorySectionMemory!
+    private var time: ManualTime!
+    private var launchReads: [(layout: MenuBarLayout, inventory: [MenuBarInventoryItem])] = []
+
+    override func setUp() {
+        super.setUp()
+        items = FakeItems()
+        inventory = FakeInventory()
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        visibility = FakeVisibility()
+        observed = InMemorySectionMemory()
+        table = InMemorySectionMemory()
+        time = ManualTime()
+        launchReads = []
+    }
+
+    // Pinned sections with an always-hidden app: collapsed once, then expanded, so
+    // the restriction stays held and a collapse never reads the bar again.
+    private func heldEngine() -> NativeVisibilityEngine {
+        table.sections = ["com.always": .alwaysHidden]
+        let items = self.items!
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true },
+                                            sectionMemory: observed, pinnedSections: table, pinsSections: { true })
+        engine.scheduleLaunchRead = { [unowned self] in time.after($0, $1) }
+        engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        return engine
+    }
+
+    // Given an expanded bar that holds a restriction (pinned sections, an always-hidden app)
+    // When an app starts and its first read finds nothing, then a later one finds its icon
+    // Then it is read again, recorded in the table and the catalog hook, and the Icons pane is told
+    func testALaunchedAppIsFoundByATargetedReadWhileTheRestrictionIsHeld() {
+        let engine = heldEngine()
+        let reads = inventory.snapshots
+        let posted = XCTNSNotificationExpectation(name: .pinnedSectionsChanged)
+        posted.handler = { note in note.object as AnyObject? === engine }
+
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.hidden", "com.new", "com.visible"], "allowed at once")
+
+        time.advance(to: 1)
+        XCTAssertEqual(inventory.pidReads, [4242], "first read, one second after the start")
+        XCTAssertNil(table.sections["com.new"], "nothing listed yet")
+
+        // macOS puts a new icon far left; it must not count as the user's choice.
+        inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
+        time.advance(to: 3)
+        XCTAssertEqual(inventory.pidReads, [4242, 4242], "retried three seconds after the start")
+        XCTAssertEqual(table.sections["com.new"], .visible)
+        XCTAssertEqual(launchReads.count, 1)
+        XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .visible])
+        XCTAssertEqual(launchReads.first?.inventory.map(\.bundleIdentifier), ["com.new"])
+        wait(for: [posted], timeout: 0)
+
+        time.advance(to: 30)
+        XCTAssertEqual(inventory.pidReads.count, 2, "no read after it was found")
+        XCTAssertEqual(inventory.snapshots, reads, "the bar is never read whole while the restriction is held")
+    }
+
+    // Given a launched app that never lists an item
+    // When the three reads (1 s, 3 s, 10 s after the start) all come back empty
+    // Then it stops there
+    func testTheReadsAreBounded() {
+        let engine = heldEngine()
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 120)
+        XCTAssertEqual(inventory.pidReads.count, NativeVisibilityEngine.launchReadWaits.count)
+        XCTAssertEqual(NativeVisibilityEngine.launchReadWaits.reduce(0, +), 10)
+        XCTAssertTrue(launchReads.isEmpty)
+        XCTAssertNil(table.sections["com.new"])
+    }
+
+    // Given a launched app waiting for its read
+    // When it quits, or the restriction is dropped
+    // Then no read follows
+    func testQuitOrAnExpandWithNothingHeldEndsTheReads() {
+        let engine = heldEngine()
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        engine.applicationTerminated("com.new")
+        time.advance(to: 30)
+        XCTAssertTrue(inventory.pidReads.isEmpty, "it quit")
+
+        engine.applicationLaunched("com.other", pid: 4343, bundleURL: URL(fileURLWithPath: "/Applications/Other.app"))
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)
+        engine.expand()
+        time.advance(to: 60)
+        XCTAssertTrue(inventory.pidReads.isEmpty, "nothing is held, so the next collapse reads every app")
+    }
+
+    // Given an app the table already knows
+    // When it starts
+    // Then nothing is read: its section is kept as before
+    func testAKnownAppIsNotReadAgain() {
+        let engine = heldEngine()
+        table.sections["com.new"] = .hidden
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        time.advance(to: 30)
+        XCTAssertTrue(inventory.pidReads.isEmpty)
+    }
+
+    // Given a restriction held
+    // When an XPC service or an extension starts (they cannot own a status item)
+    // Then nothing is swapped, nothing is read and nothing is scheduled
+    func testHelperLaunchesChangeNothing() {
+        let engine = heldEngine()
+        let swaps = visibility.requests.count
+        let reads = inventory.snapshots
+        engine.applicationLaunched("com.apple.WebKit.GPU", pid: 77,
+                                   bundleURL: URL(fileURLWithPath: "/System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.GPU.xpc"))
+        engine.applicationLaunched("com.apple.Notes.Widget", pid: 78,
+                                   bundleURL: URL(fileURLWithPath: "/Applications/Notes.app/Contents/PlugIns/Widget.appex"))
+        time.advance(to: 60)
+        XCTAssertEqual(visibility.requests.count, swaps, "no restriction swap")
+        XCTAssertEqual(inventory.snapshots, reads, "no whole-bar read")
+        XCTAssertTrue(inventory.pidReads.isEmpty, "no targeted read")
+        XCTAssertFalse(engine.menuBarItemOwners.contains("com.apple.WebKit.GPU"))
+    }
+
+    // Given pinned sections and a bar nothing is held on
+    // When a collapse reads it and the table gains the apps found
+    // Then the Icons pane is told once, and a read that changes nothing says nothing
+    func testAReadThatWritesTheTableTellsTheIconsPane() {
+        let items = self.items!
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true },
+                                            sectionMemory: observed, pinnedSections: table, pinsSections: { true })
+        let posted = XCTNSNotificationExpectation(name: .pinnedSectionsChanged)
+        posted.handler = { note in note.object as AnyObject? === engine }
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        wait(for: [posted], timeout: 0)
+        XCTAssertEqual(table.sections["com.visible"], .visible)
+
+        engine.expand()
+        let quiet = XCTNSNotificationExpectation(name: .pinnedSectionsChanged)
+        quiet.isInverted = true
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        wait(for: [quiet], timeout: 0.1)
+    }
+
+    func testOnlyAgentsThatCanOwnAStatusItemAreReported() {
+        func reports(_ policy: NSApplication.ActivationPolicy, _ path: String?, _ bundle: String?) -> Bool {
+            return AgentLaunchNotifications.reports(activationPolicy: policy, bundleURL: path.map { URL(fileURLWithPath: $0) },
+                                                    bundleIdentifier: bundle)
+        }
+        XCTAssertTrue(reports(.accessory, "/Applications/Menu.app", "com.example.menu"))
+        XCTAssertTrue(reports(.prohibited, "/opt/homebrew/bin/helper", nil), "a bare executable can own an item")
+        XCTAssertFalse(reports(.regular, "/Applications/Safari.app", "com.apple.Safari"), "Dock apps are NSWorkspace's")
+        XCTAssertFalse(reports(.accessory, "/System/Library/Frameworks/WebKit.framework/XPCServices/GPU.xpc", "com.apple.WebKit.GPU"))
+        XCTAssertFalse(reports(.prohibited, "/Applications/Notes.app/Contents/PlugIns/Widget.appex", "com.apple.Notes.Widget"))
+
+        let apps = ["menu", "gpu.xpc", "widget.appex"]
+        let notes = AgentLaunchNotifications.notifications(kind: .insertion, inserted: apps, removed: [],
+                                                           isAgent: { !$0.hasSuffix("xpc") && !$0.hasSuffix("appex") })
+        XCTAssertEqual(notes.map(\.1), ["menu"])
     }
 }
