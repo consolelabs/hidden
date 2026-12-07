@@ -6,6 +6,7 @@
 - Brazilian Portuguese (pt-BR) translation: every string, the app menu, and the Settings › General › "App language" list, where it shows as "português (Brasil)".
 
 ### Fixed
+- status-bar: keep auto-collapse pointer deferral, hover-to-expand, and reveal gestures (scroll, empty-click, shake) working when "Automatically hide and show the menu bar" is on by sharing the auto-hide-safe menu bar height floor across all band checks.
 - autostart: adopt an existing macOS Login Items registration at launch instead of unregistering it when the in-app preference is still off ([#613](https://github.com/consolelabs/hidden/issues/613)).
 - "Show Notch Items" (notch Macs, macOS 26 and earlier, direct build): the list opens at once. Hidden Bar asked every running app for its icons one after another and froze until the apps that never answer had each timed out, about 15 seconds on a busy session. It now asks them all at the same time.
 - status-bar: the menu of the separator and of a right-click on the arrow opens in full under the menu bar. With "Automatically hide and show the menu bar" on, it used to open at the top edge of the screen with a scroll caret and its first items cut off ([#619](https://github.com/consolelabs/hidden/issues/619)).

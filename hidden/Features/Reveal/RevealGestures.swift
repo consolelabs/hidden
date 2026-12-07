@@ -5,6 +5,7 @@
 //  Copyright © 2026 Console Labs. All rights reserved.
 //
 
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -155,16 +156,31 @@ struct ShakeDetector {
 struct ScreenBand: Equatable {
     var frame: CGRect
     var visibleFrame: CGRect
+    var safeAreaTop: CGFloat
+    var defaultThickness: CGFloat
     /// Horizontal extent of the camera housing on a notched screen.
     var notchGap: ClosedRange<CGFloat>?
 
-    /// The strip between `visibleFrame` and the top of the screen, which is the
-    /// menu bar's exact height. Nil when the bar is hidden (a full-screen app
-    /// leaves no strip), so nothing counts there until the bar slides down.
+    init(frame: CGRect,
+         visibleFrame: CGRect,
+         safeAreaTop: CGFloat = 0,
+         defaultThickness: CGFloat = NSStatusBar.system.thickness,
+         notchGap: ClosedRange<CGFloat>? = nil) {
+        self.frame = frame
+        self.visibleFrame = visibleFrame
+        self.safeAreaTop = safeAreaTop
+        self.defaultThickness = defaultThickness
+        self.notchGap = notchGap
+    }
+
+    /// Top strip holding the menu bar, using the shared auto-hide-safe height
+    /// floor so scroll, empty-click, and shake gestures still work when macOS
+    /// auto-hides the menu bar (`visibleFrame == frame`) or on notched displays.
     var rect: CGRect? {
-        let height = frame.maxY - visibleFrame.maxY
+        let geometry = ScreenGeometry(frame: frame, visibleFrame: visibleFrame, safeAreaTop: safeAreaTop)
+        let height = geometry.menuBarHeight(defaultThickness: defaultThickness)
         guard height >= 1 else { return nil }
-        return CGRect(x: frame.minX, y: visibleFrame.maxY, width: frame.width, height: height)
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }
 
     func contains(_ point: CGPoint) -> Bool {

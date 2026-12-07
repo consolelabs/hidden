@@ -29,9 +29,32 @@ struct ScreenGeometry: Equatable {
 
     /// The menu bar's height on this display. With the menu bar set to hide, the
     /// visible frame reaches the top of the screen and the gap reads 0, so the
-    /// notch inset and the system thickness are the floor.
-    func menuBarHeight(defaultThickness: CGFloat) -> CGFloat {
-        return max(frame.maxY - visibleFrame.maxY, safeAreaTop, defaultThickness)
+    /// notch inset, an optional status-item window height, and the system
+    /// thickness form the floor.
+    func menuBarHeight(windowHeight: CGFloat = 0,
+                       defaultThickness: CGFloat = NSStatusBar.system.thickness) -> CGFloat {
+        return max(frame.maxY - visibleFrame.maxY, safeAreaTop, windowHeight, defaultThickness)
+    }
+
+    /// Top menu bar strip in AppKit coordinates (origin bottom-left).
+    func menuBarBand(windowHeight: CGFloat = 0,
+                     defaultThickness: CGFloat = NSStatusBar.system.thickness) -> NSRect {
+        let height = menuBarHeight(windowHeight: windowHeight, defaultThickness: defaultThickness)
+        return NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
+    /// True when `point` (in AppKit screen coordinates) lies inside any screen's
+    /// menu bar strip, including when the menu bar is set to auto-hide.
+    static func isPointInMenuBar(_ point: NSPoint,
+                                 screens: [ScreenGeometry],
+                                 windowHeight: CGFloat = 0,
+                                 defaultThickness: CGFloat = NSStatusBar.system.thickness) -> Bool {
+        return screens.contains { screen in
+            let band = screen.menuBarBand(windowHeight: windowHeight, defaultThickness: defaultThickness)
+            return band.height >= 1
+                && point.x >= band.minX && point.x <= band.maxX
+                && point.y >= band.minY && point.y <= band.maxY
+        }
     }
 }
 
@@ -56,7 +79,7 @@ enum StatusMenuAnchor {
         guard let screen = screen(for: buttonWindowFrame, in: screens, pointer: pointer) else {
             return NSPoint(x: buttonWindowFrame.minX, y: buttonWindowFrame.minY - menuTopPadding)
         }
-        let barHeight = screen.menuBarHeight(defaultThickness: max(defaultThickness, buttonWindowFrame.height))
+        let barHeight = screen.menuBarHeight(windowHeight: buttonWindowFrame.height, defaultThickness: defaultThickness)
         let y = min(buttonWindowFrame.minY, screen.frame.maxY - barHeight) - menuTopPadding
         let x = min(max(buttonWindowFrame.minX, screen.frame.minX), screen.frame.maxX - 1)
         return NSPoint(x: x, y: y)

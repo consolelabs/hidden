@@ -31,7 +31,7 @@ extension ScreenBand {
             if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea, left.maxX <= right.minX {
                 gap = left.maxX...right.minX
             }
-            return ScreenBand(frame: screen.frame, visibleFrame: screen.visibleFrame, notchGap: gap)
+            return ScreenBand(frame: screen.frame, visibleFrame: screen.visibleFrame, safeAreaTop: screen.safeAreaInsets.top, notchGap: gap)
         }
     }
 }
