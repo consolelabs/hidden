@@ -118,7 +118,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             return
         }
         #endif
-        Util.setUpAutoStart(isAutoStart: Preferences.isAutoStart)
+        AutoStart.syncAtLaunchUnlessTesting(key: UserDefaults.Key.isAutoStart)
     }
     
     // A plain value, separate from the side-effecting `register(defaults:)`

@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 ### Added
 - Brazilian Portuguese (pt-BR) translation: every string, the app menu, and the Settings › General › "App language" list, where it shows as "português (Brasil)".
 
 ### Fixed
+- autostart: adopt an existing macOS Login Items registration at launch instead of unregistering it when the in-app preference is still off ([#613](https://github.com/consolelabs/hidden/issues/613)).
 - "Show Notch Items" (notch Macs, macOS 26 and earlier, direct build): the list opens at once. Hidden Bar asked every running app for its icons one after another and froze until the apps that never answer had each timed out, about 15 seconds on a busy session. It now asks them all at the same time.
 
 ## v1.13.4 (2026-11-23)
