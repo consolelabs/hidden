@@ -96,27 +96,32 @@ final class StatusMenuAnchorTests: XCTestCase {
 
     func testMenuBarHeightTakesTheLargestSignal() {
         XCTAssertEqual(plain.menuBarHeight(defaultThickness: thickness), 24)
-        XCTAssertEqual(plainAutoHide.menuBarHeight(defaultThickness: thickness), 24)
-        XCTAssertEqual(plainAutoHide.menuBarHeight(windowHeight: 30, defaultThickness: 22), 30)
-        XCTAssertEqual(notchAutoHide.menuBarHeight(defaultThickness: thickness), 37)
+        XCTAssertEqual(plainAutoHide.menuBarHeight(defaultThickness: thickness, isMenuBarAutoHidden: false), 0)
+        XCTAssertEqual(plainAutoHide.menuBarHeight(defaultThickness: thickness, isMenuBarAutoHidden: true), 24)
+        XCTAssertEqual(plainAutoHide.menuBarHeight(windowHeight: 30, defaultThickness: 22, isMenuBarAutoHidden: true), 30)
+        XCTAssertEqual(notchAutoHide.menuBarHeight(defaultThickness: thickness, isMenuBarAutoHidden: false), 0)
+        XCTAssertEqual(notchAutoHide.menuBarHeight(defaultThickness: thickness, isMenuBarAutoHidden: true), 37)
         XCTAssertEqual(secondary.menuBarHeight(defaultThickness: thickness), 24)
     }
 
-    func testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelow() {
-        // Auto-hide: visibleFrame == frame, so the top band falls back to defaultThickness (24).
-        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 970), screens: [plainAutoHide], defaultThickness: thickness))
-        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 958), screens: [plainAutoHide], defaultThickness: thickness))
-        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 957), screens: [plainAutoHide], defaultThickness: thickness))
-        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 500), screens: [plainAutoHide], defaultThickness: thickness))
-        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 1600, y: 970), screens: [plainAutoHide], defaultThickness: thickness))
+    func testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelowAndFullScreen() {
+        // Full-screen space: visibleFrame == frame with isMenuBarAutoHidden == false has no band.
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 981), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: false))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 981), screens: [notchAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: false))
+        // Auto-hide: visibleFrame == frame with isMenuBarAutoHidden == true falls back to defaultThickness (24).
+        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 970), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
+        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 958), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 957), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 500), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 1600, y: 970), screens: [plainAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
     }
 
     func testIsPointInMenuBarRespectsWindowHeightAndNotchUnderAutoHide() {
         // macOS 27: 30 pt status window height overrides 22 pt thickness even while auto-hidden.
-        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 953), screens: [plainAutoHide], windowHeight: 30, defaultThickness: 22))
-        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 951), screens: [plainAutoHide], windowHeight: 30, defaultThickness: 22))
+        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 953), screens: [plainAutoHide], windowHeight: 30, defaultThickness: 22, isMenuBarAutoHidden: true))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 951), screens: [plainAutoHide], windowHeight: 30, defaultThickness: 22, isMenuBarAutoHidden: true))
         // Notch display under auto-hide: safeAreaTop (37) keeps y = 946 inside the band.
-        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 946), screens: [notchAutoHide], defaultThickness: thickness))
-        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 944), screens: [notchAutoHide], defaultThickness: thickness))
+        XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 946), screens: [notchAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
+        XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 944), screens: [notchAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
     }
 }

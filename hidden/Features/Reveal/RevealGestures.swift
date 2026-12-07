@@ -158,6 +158,8 @@ struct ScreenBand: Equatable {
     var visibleFrame: CGRect
     var safeAreaTop: CGFloat
     var defaultThickness: CGFloat
+    /// True when macOS auto-hides the menu bar on this non-fullscreen space.
+    var isMenuBarAutoHidden: Bool
     /// Horizontal extent of the camera housing on a notched screen.
     var notchGap: ClosedRange<CGFloat>?
 
@@ -165,20 +167,23 @@ struct ScreenBand: Equatable {
          visibleFrame: CGRect,
          safeAreaTop: CGFloat = 0,
          defaultThickness: CGFloat = NSStatusBar.system.thickness,
+         isMenuBarAutoHidden: Bool = false,
          notchGap: ClosedRange<CGFloat>? = nil) {
         self.frame = frame
         self.visibleFrame = visibleFrame
         self.safeAreaTop = safeAreaTop
         self.defaultThickness = defaultThickness
+        self.isMenuBarAutoHidden = isMenuBarAutoHidden
         self.notchGap = notchGap
     }
 
-    /// Top strip holding the menu bar, using the shared auto-hide-safe height
-    /// floor so scroll, empty-click, and shake gestures still work when macOS
-    /// auto-hides the menu bar (`visibleFrame == frame`) or on notched displays.
+    /// Top strip holding the menu bar. Returns nil when `visibleFrame == frame`
+    /// and `isMenuBarAutoHidden == false` (such as a full-screen app), and falls
+    /// back to `max(safeAreaTop, defaultThickness)` when auto-hide is active.
     var rect: CGRect? {
         let geometry = ScreenGeometry(frame: frame, visibleFrame: visibleFrame, safeAreaTop: safeAreaTop)
-        let height = geometry.menuBarHeight(defaultThickness: defaultThickness)
+        let height = geometry.menuBarHeight(defaultThickness: defaultThickness,
+                                            isMenuBarAutoHidden: isMenuBarAutoHidden)
         guard height >= 1 else { return nil }
         return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }

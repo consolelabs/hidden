@@ -46,7 +46,23 @@ Output:
 ** TEST SUCCEEDED **
 Test case 'RevealGesturesTests.test_autoHide_returnsNonZeroTopBand()' passed
 Test case 'RevealGesturesTests.test_autoHideNotch_respectsSafeAreaTop()' passed
-Test case 'StatusMenuAnchorTests.testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelow()' passed
+Test case 'StatusMenuAnchorTests.testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelowAndFullScreen()' passed
 Test case 'StatusMenuAnchorTests.testIsPointInMenuBarRespectsWindowHeightAndNotchUnderAutoHide()' passed
 ```
 Verdict: GREEN
+
+## Negative Control (Full-Screen Space Separation)
+Mutation: removed `guard gap >= 1 || isMenuBarAutoHidden else { return 0 }` in `ScreenGeometry.menuBarHeight` so full-screen spaces (`visibleFrame == frame`, `isMenuBarAutoHidden == false`) got a phantom band, then ran `StatusMenuAnchorTests`, `RevealGesturesTests`, and `RevealControllerTests`.
+
+Exit: 65
+Output:
+```text
+** TEST FAILED **
+Test case 'StatusMenuAnchorTests.testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelowAndFullScreen()' failed
+Test case 'StatusMenuAnchorTests.testMenuBarHeightTakesTheLargestSignal()' failed
+Test case 'RevealGesturesTests.test_fullScreen_hasNoBand()' failed
+Test case 'RevealControllerTests.test_shakeOutsideBand_doesNothing()' failed
+```
+Verdict: RED
+
+Restored: `** TEST SUCCEEDED **` (Exit: 0, Verdict: GREEN).

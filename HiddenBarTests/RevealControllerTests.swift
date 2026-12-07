@@ -246,7 +246,7 @@ final class RevealControllerTests: XCTestCase {
         XCTAssertEqual(controller.triggerCounts[.shake], 1)
     }
 
-    // Given a zero-height band or a shake below the bar
+    // Given a full-screen app (no band) or a shake below the bar
     // When the pointer swings
     // Then it never reveals
     func test_shakeOutsideBand_doesNothing() {
@@ -254,18 +254,18 @@ final class RevealControllerTests: XCTestCase {
         shake(at: 400)
         world.screens = [ScreenBand(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                     visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
-                                    defaultThickness: 0, notchGap: nil)]
+                                    defaultThickness: 24, isMenuBarAutoHidden: false, notchGap: nil)]
         shake(at: 899)
         XCTAssertEqual(world.shown, 0)
     }
 
-    // Given macOS auto-hide where visibleFrame == frame
+    // Given macOS auto-hide where visibleFrame == frame and isMenuBarAutoHidden == true
     // When scrolling or clicking in the top band
     // Then the gestures still reveal the bar
     func test_autoHideBar_stillAllowsScrollAndClickReveal() {
         world.screens = [ScreenBand(frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                     visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900),
-                                    defaultThickness: 24, notchGap: nil)]
+                                    defaultThickness: 24, isMenuBarAutoHidden: true, notchGap: nil)]
         world.enabled = [.scroll, .click]
         scrollDown(at: CGPoint(x: 300, y: 890))
         XCTAssertEqual(world.shown, 1)

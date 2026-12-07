@@ -123,14 +123,15 @@ class StatusBarController: MenuBarItemProvider {
 
     // True while the pointer sits in any screen's menu bar band, using the
     // shared auto-hide-safe height floor (including the status window's height
-    // for macOS 27's 30 pt bar) so auto-collapse deferral and hover-to-expand
-    // keep working when macOS auto-hides the menu bar.
+    // for macOS 27's 30 pt bar) when macOS auto-hides the menu bar, while
+    // returning false on full-screen spaces where no menu bar is shown.
     private var isMouseInMenuBar: Bool {
         let windowHeight = btnExpandCollapse.button?.window?.frame.height ?? 0
         return ScreenGeometry.isPointInMenuBar(
             NSEvent.mouseLocation,
             screens: ScreenGeometry.current(),
-            windowHeight: windowHeight
+            windowHeight: windowHeight,
+            isMenuBarAutoHidden: ScreenGeometry.isSystemMenuBarAutoHidden()
         )
     }
 
