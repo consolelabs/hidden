@@ -180,6 +180,22 @@ defaults write com.dwarvesv.minimalbar AppleLanguages '(en)'
 
 To undo any of them: `defaults delete com.dwarvesv.minimalbar <key>`.
 
+### Compact menu bar spacing (system-wide)
+
+Hidden Bar does not include an in-app setting for menu bar icon spacing because macOS stores `NSStatusItemSpacing` in the system-wide `-currentHost` global domain, where changes persist even if you uninstall Hidden Bar or switch between the App Store and direct builds.
+
+If you want tighter spacing between menu bar icons on macOS 26 and earlier, you can set it manually in Terminal:
+
+```sh
+# reduce spacing between menu bar icons (affects all apps)
+defaults -currentHost write -globalDomain NSStatusItemSpacing -int 6
+
+# reset back to the macOS default
+defaults -currentHost delete -globalDomain NSStatusItemSpacing
+```
+
+This change affects every menu bar app on your Mac and requires logging out and back in (or relaunching your menu bar apps) to take effect.
+
 ## Troubleshooting
 
 | Symptom | Fix |
