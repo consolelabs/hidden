@@ -134,7 +134,7 @@ DerivedData/
 /WORKFLOW.md
 /docs/verification/**
 !/docs/verification/**/
-!/docs/verification/README.md
+!/docs/verification/**/*.md
 !/docs/verification/**/*.png
 /_meta/
 /docs/specs/
