@@ -7,6 +7,7 @@
 
 ### Fixed
 - "Show Notch Items" (notch Macs, macOS 26 and earlier, direct build): the list opens at once. Hidden Bar asked every running app for its icons one after another and froze until the apps that never answer had each timed out, about 15 seconds on a busy session. It now asks them all at the same time.
+- status-bar: the menu of the separator and of a right-click on the arrow opens in full under the menu bar. With "Automatically hide and show the menu bar" on, it used to open at the top edge of the screen with a scroll caret and its first items cut off ([#619](https://github.com/consolelabs/hidden/issues/619)).
 
 ## v1.13.4 (2026-11-23)
 
