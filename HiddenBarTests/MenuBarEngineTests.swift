@@ -4847,3 +4847,182 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         XCTAssertEqual(notes.map(\.1), ["menu"])
     }
 }
+
+// MARK: - Clock clicks during a restriction swap (#604, #616)
+
+final class ClockClickReplayTests: XCTestCase {
+    private let own = "com.dwarvesv.minimalbar"
+    private var items: FakeItems!
+    private var inventory: FakeInventory!
+    private var visibility: FakeVisibility!
+    private var clock: FakeClock!
+    private var time: ManualTime!
+    private var notes: [ClockClickNote] = []
+    private var expands = 0
+    // The clock holds the engine weakly, so a test must keep it.
+    private var engine: NativeVisibilityEngine?
+
+    override func setUp() {
+        super.setUp()
+        engine = nil
+        items = FakeItems()
+        inventory = FakeInventory()
+        inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        visibility = FakeVisibility()
+        clock = FakeClock()
+        time = ManualTime()
+        notes = []
+        expands = 0
+    }
+
+    private func makeEngine() -> NativeVisibilityEngine {
+        let items = self.items!
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: clock,
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true })
+        engine.clockNow = { [unowned self] in time.now }
+        engine.scheduleClockStep = { [unowned self] in time.after($0, $1) }
+        engine.scheduleRestoreWatchdog = { _, _ in }
+        engine.expandBar = { [unowned self, unowned engine] in expands += 1; engine.expand() }
+        engine.collapseBar = { [unowned engine] in engine.collapse { _ in } }
+        engine.logClockNote = { [unowned self] in notes.append($0) }
+        self.engine = engine
+        return engine
+    }
+
+    // Collapsed, then an app starts: its list swap is in flight (what each helper
+    // launch caused in the log of #616, thirteen times over).
+    private func engineWithASwapInFlight() -> NativeVisibilityEngine {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.applicationLaunched("com.new")
+        XCTAssertEqual(visibility.requests.count, 2, "the swap is in flight")
+        return engine
+    }
+
+    // Given a collapsed bar with a hide-list swap in flight
+    // When the clock is clicked, then the swap lands
+    // Then the click is held, and replayed at once: the bar expands and the clock is pressed
+    func testAClickDuringASwapIsReplayedWhenItLands() {
+        let engine = engineWithASwapInFlight()
+        time.advance(to: 0.5)
+        clock.click()
+        XCTAssertEqual(notes, [.queuedDuringSwap])
+        XCTAssertEqual(expands, 0)
+        XCTAssertTrue(clock.presses.isEmpty, "not while the swap runs: it would cancel it")
+
+        visibility.succeed(1)
+        time.advance(to: 0.5)
+        XCTAssertEqual(notes, [.queuedDuringSwap, .replayed])
+        XCTAssertEqual(expands, 1, "expanded the way a click on the arrow does")
+        XCTAssertEqual(clock.presses.count, 1, "the clock is pressed")
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // Given a held click
+    // When the swap takes longer than the click stays good
+    // Then it is dropped with a note, and the bar is left alone
+    func testAStaleClickIsNotReplayed() {
+        _ = engineWithASwapInFlight()
+        clock.click()
+        time.advance(to: NativeVisibilityEngine.heldClockClickLifetime + 0.5)
+        visibility.succeed(1)
+        time.advance(to: NativeVisibilityEngine.heldClockClickLifetime + 0.5)
+        XCTAssertEqual(notes, [.queuedDuringSwap, .expired])
+        XCTAssertEqual(expands, 0)
+        XCTAssertTrue(clock.presses.isEmpty)
+    }
+
+    // Given several clicks during one swap
+    // When it lands
+    // Then one press follows: two clicks are one wish to open the panel
+    func testClicksDuringOneSwapAreCoalesced() {
+        _ = engineWithASwapInFlight()
+        clock.click()
+        clock.click(at: CGPoint(x: 1950, y: 12))
+        visibility.succeed(1)
+        time.advance(to: 0)
+        XCTAssertEqual(clock.presses.count, 1)
+        XCTAssertEqual(clock.presses.first?.location, CGPoint(x: 1950, y: 12), "the latest click")
+    }
+
+    // Given a held click and a second swap that starts before the first one's replay
+    // When the first lands
+    // Then the click waits for the last swap, not an earlier one
+    func testTheClickWaitsForTheLastSwapOfAChain() {
+        let engine = engineWithASwapInFlight()
+        clock.click()
+        engine.applicationLaunched("com.other")
+        visibility.succeed(1)
+        time.advance(to: 0)
+        XCTAssertTrue(clock.presses.isEmpty, "another swap is in flight")
+        if visibility.requests.count > 2 { visibility.succeed(2) }
+        time.advance(to: 0.1)
+        XCTAssertEqual(clock.presses.count, 1)
+    }
+
+    // Given a held click
+    // When the bar is expanded and the restriction dropped before the swap lands
+    // Then nothing is replayed, and the note says why
+    func testAClickHeldWhileTheRestrictionGoesIsDropped() {
+        let engine = engineWithASwapInFlight()
+        clock.click()
+        engine.expand()
+        XCTAssertEqual(notes, [.queuedDuringSwap, .noRestriction])
+        visibility.succeed(1)
+        time.advance(to: 1)
+        XCTAssertTrue(clock.presses.isEmpty)
+    }
+
+    // Given presentation mode
+    // When the clock is clicked
+    // Then it is dropped, with the reason in the log, and never held for later
+    func testAClickWhilePresentingIsDroppedAndLogged() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.startPresentation()
+        visibility.succeed(visibility.requests.count - 1)
+        clock.click()
+        XCTAssertEqual(notes, [.presenting])
+        time.advance(to: 5)
+        XCTAssertTrue(clock.presses.isEmpty)
+        XCTAssertEqual(expands, 0)
+    }
+
+    // The monitor's own drop sites, one reason each.
+    func testTheMonitorNamesEveryDrop() {
+        let clockFrame = CGRect(x: 1800, y: 0, width: 80, height: 24)
+        func verdict(modifiers: Bool = false, inBar: Bool = true, near: Bool = true, at x: CGFloat = 1850, y: CGFloat = 12,
+                     frames: [CGRect]? = nil, panelOpen: Bool = false) -> (clock: CGRect?, note: ClockClickNote?) {
+            return ClockMouseDown.evaluate(modifiersBlock: modifiers, inMenuBar: inBar, nearMenuBar: near,
+                                           location: CGPoint(x: x, y: y), clockFrames: { frames ?? [clockFrame] },
+                                           panelIsOpen: { panelOpen }, isLTR: true)
+        }
+        XCTAssertEqual(verdict().clock, clockFrame)
+        XCTAssertNil(verdict().note)
+        XCTAssertEqual(verdict(inBar: false, near: true, y: 40).note, .outsideMenuBar)
+        XCTAssertNil(verdict(inBar: false, near: false, y: 600).note, "a click far from the bar is not worth a line")
+        XCTAssertEqual(verdict(frames: []).note, .noClockElement)
+        XCTAssertEqual(verdict(at: 1765).note, .missedClock, "35 pt left of the clock")
+        XCTAssertNil(verdict(at: 1000).note, "another item far away")
+        XCTAssertEqual(verdict(panelOpen: true).note, .panelAlreadyOpen)
+        XCTAssertNil(verdict(panelOpen: true).clock)
+        XCTAssertNil(verdict(modifiers: true).note, "a ⌘-drag or ⌃-click is not the clock's")
+    }
+
+    func testEveryNoteHasItsOwnLineAndRepeatsAreThrottled() {
+        let all: [ClockClickNote] = [.outsideMenuBar, .noClockElement, .missedClock, .panelAlreadyOpen, .presenting,
+                                     .noRestriction, .queuedDuringSwap, .replayed, .expired]
+        XCTAssertEqual(Set(all.map { "\($0.line)" }).count, all.count)
+        XCTAssertTrue(all.allSatisfy { "\($0.line)".hasPrefix("NativeVisibility: ") })
+
+        var throttle = ClockNoteThrottle()
+        XCTAssertTrue(throttle.allows(.outsideMenuBar, at: 100))
+        XCTAssertFalse(throttle.allows(.outsideMenuBar, at: 102), "same note inside the window")
+        XCTAssertTrue(throttle.allows(.noClockElement, at: 102), "another note")
+        XCTAssertTrue(throttle.allows(.outsideMenuBar, at: 106))
+    }
+}
