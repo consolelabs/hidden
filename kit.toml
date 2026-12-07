@@ -1,0 +1,30 @@
+# Unified kit settings for consolelabs/hidden (repokit owns [repo]; other tables belong to other tools).
+
+[repo]
+profile = "public-app"
+
+# Paths where a change is hard to undo. Keep them in step with the door table in AGENTS.md.
+# Harness paths (scripts/, .github/, .githooks/, .claude/, .repokit/, .cursor/rules/,
+# .gitattributes, kit.toml) are already guarded by MRG-06.
+door_paths = [
+  "Hidden Bar.xcodeproj/",
+  "hidden/Hidden.entitlements",
+  "hidden/Hidden-Direct.entitlements",
+  "hidden/Info.plist",
+  "hidden/Info-Direct.plist",
+  "docs/appstore/",
+]
+
+# Maintainers who may approve and merge PRs. Sole maintainer: own merge is the second yes
+# for a door (MRG-04); harness changes still need --allow-harness-change=<head sha> (MRG-06).
+maintainers = ["tieubao"]
+
+# Product code paths: a PR changing these adds a tagged line under ## [Unreleased] in
+# CHANGELOG.md (REL-01), or a no-changelog: reason for internal refactors.
+product_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
+
+# CI habit checks: CI-07 (affected_only) stays at the default "warn" level because
+# .github/workflows/pr-proof.yml intentionally runs on every PR to inspect changed UI paths
+# inside scripts/pr-proof-check.sh.
+[repo.ci]
+affected_only = "warn"
