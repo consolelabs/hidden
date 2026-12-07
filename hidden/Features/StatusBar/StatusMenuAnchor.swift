@@ -39,16 +39,25 @@ struct ScreenGeometry: Equatable {
 ///
 /// A status item's window sits in the menu bar. With the menu bar set to hide,
 /// macOS parks that window above the display, so its own frame no longer says
-/// where the bar is. The anchor is the window's bottom-left corner, held at or
-/// below the bar's lower edge of the display the click came from.
+/// where the bar is, and the screen's visible frame reaches the top, so it does
+/// not either. The anchor is the window's bottom-left corner, held at or below
+/// the bar's lower edge of the display the click came from. The window's own
+/// height joins the bar-height floor: it is the bar's height even while parked,
+/// and NSStatusBar.system.thickness can read less than the bar (22 against 30
+/// on macOS 27).
 enum StatusMenuAnchor {
+    /// AppKit draws the menu window this far above the point it is popped up
+    /// at; the anchor drops by the same amount so the menu's top lands on the
+    /// bar's lower edge.
+    static let menuTopPadding: CGFloat = 5
+
     static func point(buttonWindowFrame: NSRect, screens: [ScreenGeometry], pointer: NSPoint,
                       defaultThickness: CGFloat = NSStatusBar.system.thickness) -> NSPoint {
         guard let screen = screen(for: buttonWindowFrame, in: screens, pointer: pointer) else {
-            return NSPoint(x: buttonWindowFrame.minX, y: buttonWindowFrame.minY)
+            return NSPoint(x: buttonWindowFrame.minX, y: buttonWindowFrame.minY - menuTopPadding)
         }
-        let barHeight = screen.menuBarHeight(defaultThickness: defaultThickness)
-        let y = min(buttonWindowFrame.minY, screen.frame.maxY - barHeight)
+        let barHeight = screen.menuBarHeight(defaultThickness: max(defaultThickness, buttonWindowFrame.height))
+        let y = min(buttonWindowFrame.minY, screen.frame.maxY - barHeight) - menuTopPadding
         let x = min(max(buttonWindowFrame.minX, screen.frame.minX), screen.frame.maxX - 1)
         return NSPoint(x: x, y: y)
     }
