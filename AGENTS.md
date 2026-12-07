@@ -17,7 +17,7 @@ Run `bash scripts/check.sh` before every push (VER-01), and `scripts/test.sh` on
 
 - Default branch is `develop`. Never commit on or push directly to `develop` (BLD-03); use `<type>/<short-slug>` (`agent-guard.sh` and `.githooks/` enforce this).
 - PR title: conventional commit `type(scope): subject`, <=72 chars (MRG-02). Use `.github/pull_request_template.md` sections: What, Demo, Proof, Bookkeeping (MRG-01).
-- No em/en dashes (U+2014/U+2013) in added lines. Keep rule IDs mirrored with `docs/team/TEAM-WORKFLOW.md` (BLD-02).
+- No em/en dashes (U+2014/U+2013) in added lines. Keep rule IDs mirrored with `docs/team/TEAM-WORKFLOW.md`.
 - Work comes from GitHub issues using `.github/ISSUE_TEMPLATE/task.yml` (PLAN-01). Link work (PLAN-04): `Closes #<n>` or `no-board-row: <reason, 10+ chars>`.
 - Non-doc changes need `docs/verification/<slug>.md` (VER-02, VER-03) with `Exit:`, non-empty `Output:`, `Verdict: RED`, and `"negative control"` (`bash scripts/negctl.sh`), or `no-proof: <reason, 10+ chars>` (VER-05). Keep evidence in the PR (VER-04).
 - UI changes must pass `PR proof` (`scripts/pr-proof-check.sh`): light/dark screenshots (and one non-English locale for text changes) or tick "This PR changes nothing users see". Add new strings to every locale (`LocaleCoverageTests`).
