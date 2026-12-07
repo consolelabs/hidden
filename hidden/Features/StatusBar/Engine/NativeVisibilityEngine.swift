@@ -1220,21 +1220,23 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     // Takes in the items one launched app showed. Its position says little: macOS
     // puts a new icon far left, and an app the restriction hides reports a stale
-    // one. So only an app the held list allows is placed by its position, and a
-    // start never counts as a drag (`launchedSinceRead`). Settings › Icons and the
-    // catalog hear of it, and the app obeys its section from now on.
+    // one. With pinned sections the position only feeds the resolver, which keeps
+    // a start from counting as a drag (`launchedSinceRead`) and gives a new app
+    // the section new apps get. Without them nothing places an app by position
+    // before the next whole read, so it keeps the section it had and stays shown.
+    // Settings › Icons and the catalog hear of it either way.
     private func launchRead(_ bundle: String, items found: [MenuBarInventoryItem], boundary: CGRect) {
-        let allowed = assertionBundles.contains(bundle)
-        var read: [String: MenuBarSection] = [bundle: rememberedSection(of: bundle)]
-        if allowed {
-            let resolved = MenuBarLayoutResolver.resolve(inventory: found, separatorFrame: boundary,
-                                                         alwaysHiddenSeparatorFrame: nil, displays: displays(),
-                                                         isLTR: isLTR(), excludingBundle: ownBundleIdentifier)
-            read = resolved.sections.isEmpty ? read : resolved.sections
-        }
-        var section = read[bundle] ?? rememberedSection(of: bundle)
+        var section = rememberedSection(of: bundle)
         var tableChanged = false
         if pinsSections() {
+            var read: [String: MenuBarSection] = [bundle: section]
+            // Only an app the held list allows reports a fresh position.
+            if assertionBundles.contains(bundle) {
+                let resolved = MenuBarLayoutResolver.resolve(inventory: found, separatorFrame: boundary,
+                                                             alwaysHiddenSeparatorFrame: nil, displays: displays(),
+                                                             isLTR: isLTR(), excludingBundle: ownBundleIdentifier)
+                read = resolved.sections.isEmpty ? read : resolved.sections
+            }
             var observed = sectionMemory.sections
             var table = pinnedSections.sections
             let before = table

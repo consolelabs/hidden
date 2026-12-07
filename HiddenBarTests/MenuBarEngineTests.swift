@@ -4805,6 +4805,33 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         XCTAssertFalse(engine.menuBarItemOwners.contains("com.apple.WebKit.GPU"))
     }
 
+    // Given pinned sections off and a collapsed bar
+    // When an app starts and its read finds the icon far left, where macOS puts a new one
+    // Then it is recorded for Settings but stays shown: a position never hides it before the next whole read
+    func testWithoutPinnedSectionsALaunchedAppStaysShown() {
+        let items = self.items!
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true },
+                                            sectionMemory: observed, pinnedSections: table, pinsSections: { false })
+        engine.scheduleLaunchRead = { [unowned self] in time.after($0, $1) }
+        engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
+        time.advance(to: 1)
+        XCTAssertEqual(inventory.pidReads, [4242])
+        XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .visible], "recorded, still shown")
+        XCTAssertTrue(visibility.requests.last?.bundles.contains("com.new") ?? false, "the swap that follows keeps it allowed")
+        XCTAssertEqual(table.sections, [:], "nothing is pinned without the beta")
+        engine.pinnedSectionsDidChange()
+        XCTAssertTrue(visibility.requests.last?.bundles.contains("com.new") ?? false)
+    }
+
     // Given pinned sections and a bar nothing is held on
     // When a collapse reads it and the table gains the apps found
     // Then the Icons pane is told once, and a read that changes nothing says nothing
@@ -4997,7 +5024,7 @@ final class ClockClickReplayTests: XCTestCase {
         let clockFrame = CGRect(x: 1800, y: 0, width: 80, height: 24)
         func verdict(modifiers: Bool = false, inBar: Bool = true, near: Bool = true, at x: CGFloat = 1850, y: CGFloat = 12,
                      frames: [CGRect]? = nil, panelOpen: Bool = false) -> (clock: CGRect?, note: ClockClickNote?) {
-            return ClockMouseDown.evaluate(modifiersBlock: modifiers, inMenuBar: inBar, nearMenuBar: near,
+            return ClockMouseDown.evaluate(modifiersBlock: modifiers, inMenuBar: inBar, nearClockStrip: near,
                                            location: CGPoint(x: x, y: y), clockFrames: { frames ?? [clockFrame] },
                                            panelIsOpen: { panelOpen }, isLTR: true)
         }
@@ -5011,6 +5038,16 @@ final class ClockClickReplayTests: XCTestCase {
         XCTAssertEqual(verdict(panelOpen: true).note, .panelAlreadyOpen)
         XCTAssertNil(verdict(panelOpen: true).clock)
         XCTAssertNil(verdict(modifiers: true).note, "a ⌘-drag or ⌃-click is not the clock's")
+    }
+
+    // A tab strip or a title bar far from the clock's edge is not a missed clock click.
+    func testOnlyTheScreenEdgeTheClockSitsAtCountsAsAimedAtIt() {
+        XCTAssertTrue(SystemMenuBarClock.isWithinClockReach(x: 1900, screenMinX: 0, screenMaxX: 2000, isLTR: true))
+        XCTAssertTrue(SystemMenuBarClock.isWithinClockReach(x: 1740, screenMinX: 0, screenMaxX: 2000, isLTR: true))
+        XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 1000, screenMinX: 0, screenMaxX: 2000, isLTR: true), "a tab strip mid-screen")
+        XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: true))
+        XCTAssertTrue(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: false), "mirrored: the clock is on the left")
+        XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 1900, screenMinX: 0, screenMaxX: 2000, isLTR: false))
     }
 
     func testEveryNoteHasItsOwnLineAndRepeatsAreThrottled() {

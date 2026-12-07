@@ -235,12 +235,12 @@ enum ClockMouseDown {
     // How far from the clock still counts as a near miss worth a note.
     static let nearMissDistance: CGFloat = 40
 
-    static func evaluate(modifiersBlock: Bool, inMenuBar: Bool, nearMenuBar: Bool, location: CGPoint,
+    static func evaluate(modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
                          clockFrames: () -> [CGRect], panelIsOpen: () -> Bool,
                          isLTR: Bool = Constant.isUsingLTRLanguage) -> (clock: CGRect?, note: ClockClickNote?) {
         // ⌘-drag rearranges the bar and ⌃-click is a right click: not the clock's.
         guard !modifiersBlock else { return (nil, nil) }
-        guard inMenuBar else { return (nil, nearMenuBar ? .outsideMenuBar : nil) }
+        guard inMenuBar else { return (nil, nearClockStrip ? .outsideMenuBar : nil) }
         let frames = clockFrames()
         guard !frames.isEmpty else { return (nil, .noClockElement) }
         guard let clock = frames.first(where: { SystemMenuBarClock.isOnClock(location, frame: $0, isLTR: isLTR) }) else {
@@ -516,7 +516,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         case .leftMouseDown:
             let verdict = ClockMouseDown.evaluate(
                 modifiersBlock: !event.modifierFlags.isDisjoint(with: [.command, .control]),
-                inMenuBar: Self.isInMenuBar(location), nearMenuBar: Self.isInMenuBar(location, margin: Self.nearMenuBarMargin),
+                inMenuBar: Self.isInMenuBar(location), nearClockStrip: Self.isNearClockStrip(location),
                 location: location,
                 clockFrames: { Self.clocks().map(\.frame) },
                 panelIsOpen: { Self.isNotificationCenterOpen })
@@ -537,8 +537,24 @@ final class SystemMenuBarClock: MenuBarClockProviding {
     // Public log line for a dropped click; replaced by a test.
     var logNote: (ClockClickNote) -> Void = { AppLog.publicLine($0.line) }
     private var noteThrottle = ClockNoteThrottle()
-    // A click this far below the strip still counts as aimed at the bar.
+    // A click this far below the strip, and this near the screen edge the clock sits
+    // at, counts as aimed at the clock: only then is "outside the strip" worth a
+    // line. A click in a tab strip or a title bar elsewhere says nothing.
     static let nearMenuBarMargin: CGFloat = 24
+    static let clockStripReach: CGFloat = 260
+
+    static func isNearClockStrip(_ location: CGPoint, isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool {
+        guard isInMenuBar(location, margin: nearMenuBarMargin),
+              let screen = NSScreen.screens.first(where: { location.x >= $0.frame.minX && location.x <= $0.frame.maxX }) else { return false }
+        return isWithinClockReach(x: location.x, screenMinX: screen.frame.minX, screenMaxX: screen.frame.maxX, isLTR: isLTR)
+    }
+
+    // The clock is the last item before the screen edge: the right one in a
+    // left-to-right layout, the left one in a right-to-left layout.
+    static func isWithinClockReach(x: CGFloat, screenMinX: CGFloat, screenMaxX: CGFloat, isLTR: Bool) -> Bool {
+        let distance = isLTR ? screenMaxX - x : x - screenMinX
+        return distance >= 0 && distance <= clockStripReach
+    }
 
     // Keeps the Accessibility lookups to clicks in a menu bar. CoreGraphics
     // coordinates (origin at the primary display's top left).
