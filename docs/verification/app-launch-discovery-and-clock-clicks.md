@@ -14,18 +14,19 @@ Command: xcodebuild test-without-building -project "Hidden Bar.xcodeproj" -schem
 Exit: 0
 Output:
 ** TEST EXECUTE SUCCEEDED **
-passedTests 564, failedTests 0, skippedTests 0, totalTestCount 564 (xcresult summary)
+passedTests 585, failedTests 0, skippedTests 0, totalTestCount 585 (xcresult summary, after rebasing on develop)
 Verdict: PASS
 ```
 
-New classes in `HiddenBarTests/MenuBarEngineTests.swift`: `LaunchedAppDiscoveryTests` (8 tests) and `ClockClickReplayTests` (8 tests). They cover:
+New classes in `HiddenBarTests/MenuBarEngineTests.swift`: `LaunchedAppDiscoveryTests` (8 tests) and `ClockClickReplayTests` (9 tests). They cover:
 
 - A launch while the always-hidden section is held: first read empty, second read finds the app. It lands in the table as visible although macOS put the icon far left, the catalog hook gets it, `.pinnedSectionsChanged` is posted with the engine as object, and no read follows once it is found.
 - The reads are bounded (three), stop when the app quits, and stop when nothing is held. A known app is not read again.
+- With pinned sections off, a launched app is recorded for Settings but stays shown: its far-left position never hides it before the next whole read.
 - XPC and `.appex` launches change nothing: zero swaps, zero whole-bar reads, zero targeted reads.
 - A table write on a normal read posts once; a read that changes nothing posts nothing.
 - A click during a swap is held and replayed when it lands. Several clicks coalesce to the latest. A click waits for the last swap of a chain. A click older than 2 s is dropped as stale. A restriction that goes away drops it. Presentation mode drops it and logs why.
-- The monitor names each drop (outside the strip, no clock element, beside the clock, panel already open) and stays silent for clicks far from the clock. Repeats of one reason are throttled.
+- The monitor names each drop (outside the strip near the clock's screen edge, no clock element, beside the clock, panel already open) and stays silent for clicks far from the clock, in tab strips or title bars. Repeats of one reason are throttled.
 
 Both schemes build clean:
 
@@ -55,10 +56,11 @@ Test case 'LaunchedAppDiscoveryTests.testHelperLaunchesChangeNothing()' passed
 Test case 'LaunchedAppDiscoveryTests.testOnlyAgentsThatCanOwnAStatusItemAreReported()' passed
 Test case 'LaunchedAppDiscoveryTests.testQuitOrAnExpandWithNothingHeldEndsTheReads()' passed
 Test case 'LaunchedAppDiscoveryTests.testTheReadsAreBounded()' failed
+Test case 'LaunchedAppDiscoveryTests.testWithoutPinnedSectionsALaunchedAppStaysShown()' failed
 Verdict: RED, as expected
 ```
 
-negctl restored the file with `git checkout` and the run after the restore was green (exit 0). The discovery test and the bounded-reads test fail without the scheduled read; the others do not depend on it.
+negctl restored the file with `git checkout` and the run after the restore was green (exit 0). The discovery test, the bounded-reads test and the pins-off test fail without the scheduled read; the others do not depend on it.
 
 ## Negative control 2: no replay of a held clock click
 
@@ -75,6 +77,7 @@ Test case 'ClockClickReplayTests.testAClickWhilePresentingIsDroppedAndLogged()' 
 Test case 'ClockClickReplayTests.testAStaleClickIsNotReplayed()' failed
 Test case 'ClockClickReplayTests.testClicksDuringOneSwapAreCoalesced()' failed
 Test case 'ClockClickReplayTests.testEveryNoteHasItsOwnLineAndRepeatsAreThrottled()' passed
+Test case 'ClockClickReplayTests.testOnlyTheScreenEdgeTheClockSitsAtCountsAsAimedAtIt()' passed
 Test case 'ClockClickReplayTests.testTheClickWaitsForTheLastSwapOfAChain()' failed
 Test case 'ClockClickReplayTests.testTheMonitorNamesEveryDrop()' passed
 Verdict: RED, as expected
@@ -86,4 +89,5 @@ negctl restored the file and the run after the restore was green (exit 0).
 
 - The targeted read through Accessibility (`AccessibilityMenuBarInventory.snapshot(pid:)`) and the real clock monitor are not exercised: they need the app running on a Mac with Accessibility, which this change was not allowed to start. The fakes stand in for them.
 - Whether a freshly launched app's icon is listed within 10 s on a busy Mac is not measured. If it is not, the next collapse from a fully shown bar reads it, as before.
+- An app that starts while nothing is held yet, such as a login item during the launch collapse, schedules no targeted read. The collapse's own read covers it unless that read runs before the icon exists.
 - No screenshots: the Icons list gains a row without a new look, and no text or layout changed.
