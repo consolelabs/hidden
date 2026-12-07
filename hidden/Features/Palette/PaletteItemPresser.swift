@@ -55,9 +55,8 @@ enum PaletteItemPresser {
     // stale read of a hidden one and is not pressed.
     private static func menuBarBands() -> [CGRect] {
         guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return [] }
-        let autoHidden = ScreenGeometry.isSystemMenuBarAutoHidden()
         return NSScreen.screens.map { screen in
-            let height = ScreenGeometry(screen).menuBarHeight(isMenuBarAutoHidden: autoHidden)
+            let height = ScreenGeometry(screen).menuBarHeightFloor()
             return CGRect(x: screen.frame.minX, y: primaryHeight - screen.frame.maxY, width: screen.frame.width, height: height)
         }
     }

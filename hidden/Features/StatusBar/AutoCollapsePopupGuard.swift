@@ -241,10 +241,9 @@ final class AutoCollapsePopupGuard {
     // Same band as the clock's menu-bar hit test.
     static func screenDisplays() -> [PopupGuardDisplay] {
         guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return [] }
-        let autoHidden = ScreenGeometry.isSystemMenuBarAutoHidden()
         return NSScreen.screens.map { screen in
             let top = primaryHeight - screen.frame.maxY
-            let height = ScreenGeometry(screen).menuBarHeight(isMenuBarAutoHidden: autoHidden)
+            let height = ScreenGeometry(screen).menuBarHeightFloor()
             return PopupGuardDisplay(menuBarBand: CGRect(x: screen.frame.minX, y: top, width: screen.frame.width, height: height),
                                      height: screen.frame.height)
         }

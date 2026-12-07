@@ -124,4 +124,12 @@ final class StatusMenuAnchorTests: XCTestCase {
         XCTAssertTrue(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 946), screens: [notchAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
         XCTAssertFalse(ScreenGeometry.isPointInMenuBar(NSPoint(x: 700, y: 944), screens: [notchAutoHide], defaultThickness: thickness, isMenuBarAutoHidden: true))
     }
+
+    func testMenuBarHeightFloorAlwaysReturnsNonZeroBandEvenWithoutAutoHide() {
+        // Popup guard, palette presser, and status menu anchor still need a non-zero
+        // top band when the menu bar slides down in a full-screen space (frame == visibleFrame).
+        XCTAssertEqual(plainAutoHide.menuBarHeightFloor(defaultThickness: thickness), 24)
+        XCTAssertEqual(plainAutoHide.menuBarHeightFloor(windowHeight: 30, defaultThickness: 22), 30)
+        XCTAssertEqual(notchAutoHide.menuBarHeightFloor(defaultThickness: thickness), 37)
+    }
 }

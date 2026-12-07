@@ -28,11 +28,10 @@ struct ScreenGeometry: Equatable {
     }
 
     /// True when macOS is configured to auto-hide the menu bar (`_HIHideMenuBar`
-    /// in `NSGlobalDomain`) and the active space is not a full-screen space.
+    /// in global preferences) and the active space is not a full-screen space.
     static func isSystemMenuBarAutoHidden() -> Bool {
-        let globalDomain = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
-        let autoHidePref = (globalDomain?["_HIHideMenuBar"] as? Bool)
-            ?? ((globalDomain?["_HIHideMenuBar"] as? NSNumber)?.boolValue ?? false)
+        let raw = CFPreferencesCopyAppValue("_HIHideMenuBar" as CFString, kCFPreferencesAnyApplication)
+        let autoHidePref = (raw as? Bool) ?? ((raw as? NSNumber)?.boolValue ?? false)
         guard autoHidePref else { return false }
         if let app = NSApp, app.currentSystemPresentationOptions.contains(.fullScreen) {
             return false
@@ -40,20 +39,29 @@ struct ScreenGeometry: Equatable {
         return true
     }
 
-    /// The menu bar's height on this display.
+    /// Always-floored menu bar height on this display, even when
+    /// `visibleFrame == frame` (auto-hide or a slid-down bar in full-screen).
+    /// Used by callers that only act on an already-shown bar or popup
+    /// (`StatusMenuAnchor`, `AutoCollapsePopupGuard`, `PaletteItemPresser`).
+    func menuBarHeightFloor(windowHeight: CGFloat = 0,
+                            defaultThickness: CGFloat = NSStatusBar.system.thickness) -> CGFloat {
+        return max(frame.maxY - visibleFrame.maxY, safeAreaTop, windowHeight, defaultThickness)
+    }
+
+    /// The menu bar's height on this display for pointer hover and reveal bands.
     ///
     /// When the visible frame leaves a top gap (`>= 1 pt`), the bar is shown
-    /// and returns `max(gap, safeAreaTop, windowHeight, defaultThickness)`.
-    /// When the gap is 0 (`visibleFrame == frame`), that occurs both in a
-    /// full-screen space and when macOS auto-hides the menu bar: only when
-    /// `isMenuBarAutoHidden` is true does it fall back to the floor, otherwise
-    /// it returns 0 so full-screen spaces never get a phantom menu bar band.
+    /// and returns `menuBarHeightFloor(...)`. When the gap is 0
+    /// (`visibleFrame == frame`), that occurs both in a full-screen space and
+    /// when macOS auto-hides the menu bar: only when `isMenuBarAutoHidden` is
+    /// true does it fall back to the floor, otherwise it returns 0 so
+    /// full-screen spaces never get a phantom menu bar band.
     func menuBarHeight(windowHeight: CGFloat = 0,
                        defaultThickness: CGFloat = NSStatusBar.system.thickness,
                        isMenuBarAutoHidden: Bool = false) -> CGFloat {
         let gap = frame.maxY - visibleFrame.maxY
         guard gap >= 1 || isMenuBarAutoHidden else { return 0 }
-        return max(gap, safeAreaTop, windowHeight, defaultThickness)
+        return menuBarHeightFloor(windowHeight: windowHeight, defaultThickness: defaultThickness)
     }
 
     /// Top menu bar strip in AppKit coordinates (origin bottom-left).
@@ -107,10 +115,9 @@ enum StatusMenuAnchor {
             return NSPoint(x: buttonWindowFrame.minX, y: buttonWindowFrame.minY - menuTopPadding)
         }
         // A clicked status item only exists when the menu bar was shown, so
-        // clamping always applies the auto-hide floor.
-        let barHeight = screen.menuBarHeight(windowHeight: buttonWindowFrame.height,
-                                             defaultThickness: defaultThickness,
-                                             isMenuBarAutoHidden: true)
+        // clamping always applies the floor.
+        let barHeight = screen.menuBarHeightFloor(windowHeight: buttonWindowFrame.height,
+                                                  defaultThickness: defaultThickness)
         let y = min(buttonWindowFrame.minY, screen.frame.maxY - barHeight) - menuTopPadding
         let x = min(max(buttonWindowFrame.minX, screen.frame.minX), screen.frame.maxX - 1)
         return NSPoint(x: x, y: y)

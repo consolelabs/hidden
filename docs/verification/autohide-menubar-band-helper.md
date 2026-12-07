@@ -30,7 +30,7 @@ Exit: 65
 Output:
 ```text
 ** TEST FAILED **
-Test case 'StatusMenuAnchorTests.testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelow()' failed
+Test case 'StatusMenuAnchorTests.testIsPointInMenuBarDetectsAutoHideTopBandAndRejectsBelowAndFullScreen()' failed
 Test case 'StatusMenuAnchorTests.testIsPointInMenuBarRespectsWindowHeightAndNotchUnderAutoHide()' failed
 Test case 'RevealGesturesTests.test_autoHide_returnsNonZeroTopBand()' failed
 Test case 'RevealGesturesTests.test_autoHideNotch_respectsSafeAreaTop()' failed
