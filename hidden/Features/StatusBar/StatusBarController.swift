@@ -381,21 +381,22 @@ class StatusBarController: MenuBarItemProvider {
     // because it's invoked from a *different* control's action (a menu
     // item), not from btnExpandCollapse's own click handler.
     //
-    // Previously anchored at `button.bounds.maxY + 5` (5pt above the
-    // button's TOP edge). For a menu-bar item that's essentially the
-    // physical top of the screen, so once "Show Notch Items" made the menu
-    // one row taller, that top row landed in the sliver above the visible
-    // screen and AppKit showed its standard "content doesn't fit here"
-    // scroll-indicator caret instead of rendering it - hovering over the
-    // indicator scrolled the whole menu into view, which is what looked
-    // like the item "appearing on hover". Anchoring at the button's BOTTOM
-    // edge instead (y: 0, not bounds.maxY) keeps the menu entirely within
-    // on-screen space, growing downward from below the button.
+    // The anchor is a screen point from StatusMenuAnchor, not a point in the
+    // button. NSStatusBarButton is flipped (y: 0 is its TOP edge, bounds.maxY
+    // its BOTTOM edge), and with the menu bar set to hide, macOS parks the
+    // status window above the display, so any point derived from the button
+    // can lie outside the screen: the menu's top row then lands in the sliver
+    // above the visible screen and AppKit shows its "content doesn't fit here"
+    // scroll caret (#619). The anchor holds the menu's top-left corner at or
+    // below the menu bar's lower edge of the display that was clicked.
     private func showContextMenu(from button: NSStatusBarButton) {
         let menu = getContextMenu()
+        let pointer = NSEvent.mouseLocation
+        let windowFrame = button.window?.frame ?? NSRect(origin: pointer, size: .zero)
+        let anchor = StatusMenuAnchor.point(buttonWindowFrame: windowFrame, screens: ScreenGeometry.current(), pointer: pointer)
         isShowingOwnMenu = true
         defer { isShowingOwnMenu = false }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
+        menu.popUp(positioning: nil, at: anchor, in: nil)
     }
     
     func showHideSeparatorsAndAlwayHideArea() {

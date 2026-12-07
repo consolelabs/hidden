@@ -1,0 +1,92 @@
+//
+//  StatusMenuAnchorTests.swift
+//  HiddenBarTests
+//
+//  Copyright © 2026 Console Labs. All rights reserved.
+//
+
+import AppKit
+import XCTest
+
+final class StatusMenuAnchorTests: XCTestCase {
+    private let thickness: CGFloat = 24
+
+    // 1512x982 built-in display: 982 tall, menu bar 24 (visible frame ends at 958).
+    private let plain = ScreenGeometry(frame: NSRect(x: 0, y: 0, width: 1512, height: 982),
+                                       visibleFrame: NSRect(x: 0, y: 0, width: 1512, height: 958))
+    // The menu bar set to hide: the visible frame reaches the top.
+    private let plainAutoHide = ScreenGeometry(frame: NSRect(x: 0, y: 0, width: 1512, height: 982),
+                                               visibleFrame: NSRect(x: 0, y: 0, width: 1512, height: 982))
+    private let notch = ScreenGeometry(frame: NSRect(x: 0, y: 0, width: 1512, height: 982),
+                                       visibleFrame: NSRect(x: 0, y: 0, width: 1512, height: 945), safeAreaTop: 37)
+    private let notchAutoHide = ScreenGeometry(frame: NSRect(x: 0, y: 0, width: 1512, height: 982),
+                                               visibleFrame: NSRect(x: 0, y: 0, width: 1512, height: 982), safeAreaTop: 37)
+    private let secondary = ScreenGeometry(frame: NSRect(x: -1920, y: 1080, width: 1920, height: 1080),
+                                           visibleFrame: NSRect(x: -1920, y: 1080, width: 1920, height: 1056))
+
+    private func anchor(_ window: NSRect, _ screens: [ScreenGeometry], pointer: NSPoint = .zero) -> NSPoint {
+        return StatusMenuAnchor.point(buttonWindowFrame: window, screens: screens, pointer: pointer, defaultThickness: thickness)
+    }
+
+    // The anchor math assumes the real button's flip; the controller comment says so too.
+    func testStatusBarButtonIsFlipped() {
+        XCTAssertTrue(NSStatusBarButton(frame: NSRect(x: 0, y: 0, width: 24, height: 24)).isFlipped)
+    }
+
+    func testNormalMenuBarKeepsTheButtonCorner() {
+        let point = anchor(NSRect(x: 1200, y: 958, width: 24, height: 24), [plain], pointer: NSPoint(x: 1210, y: 970))
+        XCTAssertEqual(point, NSPoint(x: 1200, y: 958))
+    }
+
+    func testParkedWindowAboveTheScreenClampsBelowTheBar() {
+        // Auto-hide: CG y = -27 reads as AppKit minY = 985, above screen.maxY (982).
+        let point = anchor(NSRect(x: 1200, y: 985, width: 24, height: 24), [plainAutoHide], pointer: NSPoint(x: 1210, y: 981))
+        XCTAssertEqual(point, NSPoint(x: 1200, y: 958))
+    }
+
+    func testParkedWindowOnAVisibleFrameThatStillReadsTheBar() {
+        let point = anchor(NSRect(x: 1200, y: 985, width: 24, height: 24), [plain])
+        XCTAssertEqual(point, NSPoint(x: 1200, y: 958))
+    }
+
+    func testNotchDisplayNormalAndParked() {
+        XCTAssertEqual(anchor(NSRect(x: 1100, y: 945, width: 24, height: 37), [notch]), NSPoint(x: 1100, y: 945))
+        XCTAssertEqual(anchor(NSRect(x: 1100, y: 985, width: 24, height: 37), [notch]), NSPoint(x: 1100, y: 945))
+        XCTAssertEqual(anchor(NSRect(x: 1100, y: 985, width: 24, height: 37), [notchAutoHide]), NSPoint(x: 1100, y: 945))
+    }
+
+    func testSecondaryDisplayAboveAndLeftStaysOnThatDisplay() {
+        // Secondary spans y 1080...2160; its bar's lower edge is 2136.
+        let screens = [plain, secondary]
+        let normal = anchor(NSRect(x: -400, y: 2136, width: 24, height: 24), screens, pointer: NSPoint(x: -390, y: 2150))
+        XCTAssertEqual(normal, NSPoint(x: -400, y: 2136))
+        let parked = anchor(NSRect(x: -400, y: 2165, width: 24, height: 24), screens, pointer: NSPoint(x: -390, y: 2159))
+        XCTAssertEqual(parked, NSPoint(x: -400, y: 2136))
+    }
+
+    func testOffScreenButtonWindowUsesThePointersDisplay() {
+        // Window x lies beyond every display; the pointer is on the external one.
+        let screens = [plain, secondary]
+        let point = anchor(NSRect(x: 9000, y: 3000, width: 24, height: 24), screens, pointer: NSPoint(x: -100, y: 2150))
+        XCTAssertEqual(point.x, secondary.frame.maxX - 1)
+        XCTAssertEqual(point.y, secondary.frame.maxY - secondary.menuBarHeight(defaultThickness: thickness))
+    }
+
+    func testRightEdgeAndLeftEdgeClampX() {
+        XCTAssertEqual(anchor(NSRect(x: 1511, y: 958, width: 24, height: 24), [plain]).x, 1511)
+        XCTAssertEqual(anchor(NSRect(x: 1500, y: 958, width: 40, height: 24), [plain], pointer: NSPoint(x: 1505, y: 960)).x, 1500)
+        XCTAssertEqual(anchor(NSRect(x: 1511.5, y: 958, width: 24, height: 24), [plain], pointer: NSPoint(x: 1505, y: 960)).x, 1511)
+        XCTAssertEqual(anchor(NSRect(x: -5, y: 958, width: 24, height: 24), [plain], pointer: NSPoint(x: 5, y: 960)).x, 0)
+    }
+
+    func testNoScreensFallsBackToTheWindowCorner() {
+        XCTAssertEqual(anchor(NSRect(x: 10, y: 20, width: 24, height: 24), []), NSPoint(x: 10, y: 20))
+    }
+
+    func testMenuBarHeightTakesTheLargestSignal() {
+        XCTAssertEqual(plain.menuBarHeight(defaultThickness: thickness), 24)
+        XCTAssertEqual(plainAutoHide.menuBarHeight(defaultThickness: thickness), 24)
+        XCTAssertEqual(notchAutoHide.menuBarHeight(defaultThickness: thickness), 37)
+        XCTAssertEqual(secondary.menuBarHeight(defaultThickness: thickness), 24)
+    }
+}
