@@ -6,7 +6,6 @@
 //
 
 import AppKit
-import ApplicationServices
 
 #if HIDDENBAR_NATIVE_VISIBILITY
 
@@ -16,13 +15,14 @@ import ApplicationServices
 /// - Dragging an app across the separators updates that app's section.
 /// - Dragging Hidden Bar's own control items (arrow / always-hidden separator)
 ///   re-zones every readable inventory item against the new boundaries.
-/// Does not rewrite MenuBarAgent positions; macOS already moved the icons.
+/// A drag saves the icons whose MenuBarAgent numbers changed. Icons it left
+/// alone are written back to their saved numbers.
 final class PinnedDragMonitor {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var dragStart: CGPoint?
     private var dragDidMove = false
-    private var startBundle: String?
+    private var commandDrag = false
     private var applying = false
 
     private let isEnabled: () -> Bool
@@ -85,7 +85,8 @@ final class PinnedDragMonitor {
         localMonitor = nil
         dragStart = nil
         dragDidMove = false
-        startBundle = nil
+        commandDrag = false
+        MenuBarPositionSync.userIsDragging = false
     }
 
     deinit { stop() }
@@ -94,28 +95,36 @@ final class PinnedDragMonitor {
         guard isEnabled() else {
             dragStart = nil
             dragDidMove = false
-            startBundle = nil
+            commandDrag = false
+            MenuBarPositionSync.userIsDragging = false
             return
         }
         let mouse = NSEvent.mouseLocation
         switch event.type {
         case .leftMouseDown:
-            guard event.modifierFlags.contains(.command), isInMenuBar(mouse) else { return }
+            guard isInMenuBar(mouse) else { return }
             dragStart = mouse
             dragDidMove = false
-            startBundle = nil
-            resolveStartBundle(at: mouse)
+            commandDrag = event.modifierFlags.contains(.command)
+            MenuBarPositionSync.dragTouchedFile = false
+            MenuBarPositionSync.userIsDragging = true
         case .leftMouseDragged:
             guard dragStart != nil else { return }
             dragDidMove = true
         case .leftMouseUp:
             guard let start = dragStart else { return }
+            let command = commandDrag
             let moved = dragDidMove
-            let bundleHint = startBundle
+                || MenuBarPositionSync.pointerMoved(from: start, to: mouse)
+                || MenuBarPositionSync.dragTouchedFile
             dragStart = nil
             dragDidMove = false
-            startBundle = nil
-            guard moved else { return }
+            commandDrag = false
+            MenuBarPositionSync.dragTouchedFile = false
+            if moved { MenuBarPositionSync.noteDragEnded() }
+            let bundleHint = moved ? MenuBarPositionSync.keepDraggedPositions().bundle : nil
+            MenuBarPositionSync.userIsDragging = false
+            guard command, moved else { return }
             finishDrag(start: start, end: mouse, bundleHint: bundleHint)
         default:
             break
@@ -124,32 +133,10 @@ final class PinnedDragMonitor {
 
     private func isInMenuBar(_ point: CGPoint) -> Bool {
         NSScreen.screens.contains { screen in
-            point.x >= screen.frame.minX && point.x <= screen.frame.maxX
-                && point.y >= screen.visibleFrame.maxY && point.y <= screen.frame.maxY
+            let frame = screen.frame
+            return point.x >= frame.minX && point.x <= frame.maxX
+                && point.y <= frame.maxY && point.y >= frame.maxY - 40
         }
-    }
-
-    private func resolveStartBundle(at appKitPoint: CGPoint) {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        let axPoint = MenuBarBand.accessibilityPoint(fromAppKit: appKitPoint, primaryScreenHeight: primaryHeight)
-        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-            let bundle = Self.bundleAtAccessibilityPoint(axPoint)
-            DispatchQueue.main.async {
-                guard let self, self.dragStart != nil else { return }
-                self.startBundle = bundle
-            }
-        }
-    }
-
-    private static func bundleAtAccessibilityPoint(_ axPoint: CGPoint) -> String? {
-        let systemWide = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(systemWide, 0.15)
-        var found: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(systemWide, Float(axPoint.x), Float(axPoint.y), &found) == .success,
-              let element = found else { return nil }
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success else { return nil }
-        return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
     }
 
     private func finishDrag(start: CGPoint, end: CGPoint, bundleHint: String?) {

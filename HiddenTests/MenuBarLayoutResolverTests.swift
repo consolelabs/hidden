@@ -504,6 +504,19 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(roster["com.nssurge.surge-mac"], .hidden)
     }
 
+    // A new icon has no saved position, so the spot MenuBarAgent dropped it on
+    // is not a section yet. An icon already in the store still takes its section.
+    func test_roster_doesNotPinANewIconFromWhereMenuBarAgentDroppedIt() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let positions = [arrow: 319.25, MenuBarPositionSync.separatorKey: 524, surge: 320, omlx: 335]
+        let known = MenuBarPositionSync.statusBundles(in: [arrow: 319.25, surge: 320])
+        let roster = MenuBarPositionSync.roster(positions: positions, pins: [:], onlyBundles: known)
+        XCTAssertNil(roster["app.omlx"])
+        XCTAssertEqual(roster["com.nssurge.surge-mac"], .hidden)
+    }
+
     func test_launch_systemModuleIsNotMovedBesideTheArrow() {
         let arrow = MenuBarPositionSync.arrowKey
         let result = MenuBarPositionSync.launch(
@@ -583,14 +596,84 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.agent[wechat], 305)
     }
 
-    func test_pull_knownIconTakesTheAgentNumber() {
+    func test_pull_knownIconKeepsTheSavedNumber() {
         let arrow = MenuBarPositionSync.arrowKey
         let wechat = "status:com.tencent.xinWeChat::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 395, wechat: 341],
             agent: [arrow: 395, wechat: 320])
-        XCTAssertEqual(result.store[wechat], 320)
-        XCTAssertEqual(result.agent[wechat], 320)
+        XCTAssertEqual(result.store[wechat], 341)
+        XCTAssertEqual(result.agent[wechat], 341, "MenuBarAgent's own move is written back")
+    }
+
+    func test_draggedKeys_areTheNumbersMenuBarAgentChanged() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let miwork = "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0"
+        let store = [arrow: 286.0, surge: 320.0, miwork: 243.0]
+        let agent = [arrow: 324.0, surge: 320.0, miwork: 281.0]
+        let keys = MenuBarPositionSync.draggedKeys(store: store, agent: agent)
+        XCTAssertEqual(keys, [arrow, miwork])
+        let kept = MenuBarPositionSync.keysKeptFromDrag(keys)
+        XCTAssertEqual(kept, [miwork], "a drag must not carry the hidden control to a new number")
+        let saved = MenuBarPositionSync.keepingDragged(store, agent: agent, keys: kept)
+        XCTAssertEqual(saved[miwork], 281)
+        XCTAssertEqual(saved[arrow], 286)
+        XCTAssertEqual(saved[surge], 320)
+        let restored = MenuBarPositionSync.pull(store: saved, agent: agent).agent
+        XCTAssertEqual(restored[arrow], 286)
+        XCTAssertEqual(restored[miwork], 281)
+        XCTAssertTrue(MenuBarPositionSync.stillAcceptingDrag(until: 11.5, now: 10.5))
+        XCTAssertFalse(MenuBarPositionSync.stillAcceptingDrag(until: 10, now: 10.5))
+        let staleCache = store
+        let dropped = MenuBarPositionSync.agentAfterDrag(store: store, file: agent, cache: staleCache)
+        XCTAssertEqual(dropped?[miwork], 281, "the file has the drop when the cache is still the old numbers")
+        XCTAssertTrue(MenuBarPositionSync.pointerMoved(from: CGPoint(x: 0, y: 0), to: CGPoint(x: 8, y: 0)))
+        XCTAssertFalse(MenuBarPositionSync.pointerMoved(from: CGPoint(x: 0, y: 0), to: CGPoint(x: 1, y: 0)))
+    }
+
+    func test_placing_shownIconSitsOnTheClockSideOfTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let result = MenuBarPositionSync.placing(.visible, of: "com.tencent.xinWeChat",
+                                                 store: [arrow: 300, wechat: 326],
+                                                 agent: [arrow: 300, wechat: 326])
+        XCTAssertEqual(result.agent[wechat], 268)
+        XCTAssertEqual(result.store[wechat], 268)
+    }
+
+    func test_placing_hiddenIconSitsJustPastTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let result = MenuBarPositionSync.placing(.hidden, of: "com.nssurge.surge-mac",
+                                                 store: [arrow: 286, surge: 200],
+                                                 agent: [arrow: 286, surge: 200, "status:com.other::Item-0": 320])
+        XCTAssertEqual(result.agent[surge], 303)
+        XCTAssertEqual(result.store[surge], 303)
+    }
+
+    func test_pull_newIconLeftOfTheArrowSitsJustRightOfIt() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let neighbor = "status:com.neighbor::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 319.25, neighbor: 318.5],
+            agent: [arrow: 319.25, neighbor: 318.5, omlx: 335])
+        XCTAssertEqual(result.agent[omlx], 318.875, "the first spot to the right of the arrow")
+        XCTAssertEqual(result.store[omlx], 318.875)
+        let pinned = MenuBarPositionSync.roster(positions: result.agent, pins: [:])
+        XCTAssertEqual(pinned["app.omlx"], .visible)
+    }
+
+    func test_pull_newIconOfAHiddenAppStaysWhereTheAgentPutIt() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let omlx = "status:app.omlx::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 319.25],
+            agent: [arrow: 319.25, omlx: 335],
+            sections: ["app.omlx": .hidden])
+        XCTAssertEqual(result.agent[omlx], 335)
+        XCTAssertEqual(result.store[omlx], 335)
     }
 
     func test_pull_newIconIsWrittenBackBesideTheArrow() {

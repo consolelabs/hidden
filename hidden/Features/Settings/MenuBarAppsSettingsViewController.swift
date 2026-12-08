@@ -62,7 +62,7 @@ struct LiveMenuBarAppsStore: MenuBarAppsStore {
     }
 
     func set(_ section: MenuBarSection, for bundle: String) {
-        PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections())
+        PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections(), repositions: true)
     }
 
     func setIgnoresDrags(_ ignores: Bool, for bundle: String) {

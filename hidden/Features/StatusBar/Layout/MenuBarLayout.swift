@@ -431,7 +431,7 @@ enum PinnedSectionResolver {
 enum PinnedSectionEdits {
     static func set(_ section: MenuBarSection, for bundle: String, in table: MenuBarSectionMemory,
                     placed: MenuBarPlacedMemory = UserDefaultsPlacedSections(),
-                    byUser: Bool = true) {
+                    byUser: Bool = true, repositions: Bool = false) {
         // Written by hand: Settings, a ⌘-drag, an answer to the arrivals question.
         // The read stops moving this app's section from now on.
         // A section the app itself defaulted to is not intent, so it stays
@@ -442,6 +442,7 @@ enum PinnedSectionEdits {
             placed.bundles = placedBundles
         }
         table.sections[bundle] = section
+        if repositions { MenuBarPositionSync.reposition(bundle, to: section) }
         NotificationCenter.default.post(name: .pinnedSectionsChanged, object: nil)
     }
 
@@ -904,10 +905,9 @@ struct MenuBarTrailingPositions: Equatable {
 }
 
 /// Hidden Bar's copy of MenuBarAgent's numbers, and the rules for who wins.
-/// An empty store takes the agent's table. After that, a launch writes the
-/// store over the agent. A new status item with no pin, or a visible pin, is
-/// inserted halfway toward the clock from the arrow. A hidden, always-hidden,
-/// or force-hidden pin keeps the number MenuBarAgent already has.
+/// An empty store takes the agent's table. A launch writes the saved table
+/// over the agent. After that the saved numbers stay: a drift is written
+/// back, a drag or a section change updates the saved numbers first.
 enum MenuBarPositionSync {
     static let arrowKey = "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse"
     static let separatorKey = "status:com.dwarvesv.minimalbar::hiddenbar_terminate"
@@ -927,7 +927,138 @@ enum MenuBarPositionSync {
 
     static func pull(store: [String: Double], agent: [String: Double],
                      sections: [String: MenuBarSection] = [:]) -> Result {
-        merge(store: store, agent: agent, storeWinsKnownKeys: false, sections: sections)
+        // After launch the saved numbers stay. MenuBarAgent moving an icon on
+        // its own is written back. A drag or a section change updates the store
+        // first, so this keeps that new place.
+        merge(store: store, agent: agent, storeWinsKnownKeys: true,
+              onlyKeysTheAgentHas: true, sections: sections)
+    }
+
+    /// The file and the cache can disagree while a drop is landing. Prefer
+    /// whichever one has actually moved away from the saved numbers.
+    static func agentAfterDrag(store: [String: Double], file: [String: Double]?,
+                               cache: [String: Double]?) -> [String: Double]? {
+        if let file, !draggedKeys(store: store, agent: file).isEmpty { return file }
+        if let cache, !draggedKeys(store: store, agent: cache).isEmpty { return cache }
+        return file ?? cache
+    }
+
+    static func pointerMoved(from start: CGPoint, to end: CGPoint) -> Bool {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        return dx * dx + dy * dy > 1
+    }
+
+    /// Icons whose saved numbers differ from MenuBarAgent. That difference is
+    /// the drag. Numbers MenuBarAgent left alone are not.
+    static func draggedKeys(store: [String: Double], agent: [String: Double]) -> Set<String> {
+        Set(store.keys.filter { agent[$0] != nil && store[$0] != agent[$0] })
+    }
+
+    /// The hidden control stays on its saved number. MenuBarAgent moves it
+    /// while another icon is dragged; that move is not part of the drag.
+    static func keysKeptFromDrag(_ keys: Set<String>) -> Set<String> {
+        keys.filter { $0 != arrowKey }
+    }
+
+    /// Applies a drag's new numbers. `keys` comes from `draggedKeys`.
+    static func keepingDragged(_ store: [String: Double], agent: [String: Double],
+                               keys: Set<String>) -> [String: Double] {
+        var next = store
+        for key in keys {
+            if let value = agent[key] { next[key] = value }
+        }
+        return next
+    }
+
+    /// The spot a section setting gives one app: clock side of the arrow when
+    /// shown, just past the arrow when hidden, just past the separator when
+    /// always hidden.
+    static func placing(_ section: MenuBarSection, of bundle: String,
+                        store: [String: Double], agent: [String: Double]) -> Result {
+        let keys = (Set(store.keys).union(agent.keys)).filter { appBundle(of: $0) == bundle }.sorted()
+        guard !keys.isEmpty, let arrow = store[arrowKey] ?? agent[arrowKey] else {
+            return Result(store: store, agent: agent)
+        }
+        let separator = store[separatorKey] ?? agent[separatorKey]
+        var placed = store.filter { !keys.contains($0.key) }.map(\.value)
+        placed.append(contentsOf: agent.filter { !keys.contains($0.key) }.map(\.value))
+        var nextStore = store
+        var nextAgent = agent
+        for key in keys {
+            let slot: Double
+            switch section {
+            case .visible:
+                slot = slotRightOfArrow(arrow: arrow, positions: placed)
+            case .hidden:
+                slot = slotPast(arrow, positions: placed)
+            case .alwaysHidden, .forcedHidden:
+                slot = slotPast(separator ?? arrow, positions: placed)
+            }
+            nextStore[key] = slot
+            if nextAgent[key] != nil { nextAgent[key] = slot }
+            placed.append(slot)
+        }
+        return Result(store: nextStore, agent: nextAgent)
+    }
+
+    /// True from mouse-down to mouse-up of a menu-bar drag, so a pull does not
+    /// write the saved numbers back over the icon the user is moving.
+    static var userIsDragging = false
+
+    /// MenuBarAgent often records the drop after the mouse goes up.
+    /// Until this instant, a plist change is the drop and is kept.
+    static var acceptDragUntil: TimeInterval = 0
+
+    /// The order file changed while the mouse was still down.
+    static var dragTouchedFile = false
+
+    static func noteDragEnded(now: TimeInterval = Date().timeIntervalSinceReferenceDate) {
+        acceptDragUntil = now + 5
+    }
+
+    static func stillAcceptingDrag(until: TimeInterval,
+                                   now: TimeInterval = Date().timeIntervalSinceReferenceDate) -> Bool {
+        until > now
+    }
+
+    /// Saves every icon whose MenuBarAgent number changed, then writes the
+    /// others back. The hidden control is one of the others: its saved number
+    /// is written back. `changed` is false when nothing has moved yet.
+    /// The bundle is the one app that moved, when there is exactly one.
+    static func keepDraggedPositions() -> (bundle: String?, changed: Bool) {
+        guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
+        let defaults = UserDefaultsMenuBarPositions()
+        let file = MenuBarTrailingPositions.load()?.values
+        let cache = MenuBarTrailingPositions.loadAgent()?.values
+        guard let agent = agentAfterDrag(store: defaults.values, file: file, cache: cache) else {
+            return (nil, false)
+        }
+        let moved = draggedKeys(store: defaults.values, agent: agent)
+        let keys = keysKeptFromDrag(moved)
+        guard !moved.isEmpty else { return (nil, false) }
+        let store = keepingDragged(defaults.values, agent: agent, keys: keys)
+        defaults.values = store
+        let restored = pull(store: store, agent: agent).agent
+        if restored != agent {
+            try? MenuBarTrailingPositions(values: restored).write(to: MenuBarTrailingPositions.storeURL)
+        }
+        if !keys.isEmpty {
+            AppLog.publicLine("MenuBarOrder: kept the icons the drag moved")
+        }
+        let bundles = Set(keys.compactMap { appBundle(of: $0) })
+        return (bundles.count == 1 ? bundles.first : nil, true)
+    }
+
+    static func reposition(_ bundle: String, to section: MenuBarSection) {
+        guard AppDefaults.allowsHostSideEffects,
+              let agent = MenuBarTrailingPositions.loadAgent()?.values else { return }
+        let defaults = UserDefaultsMenuBarPositions()
+        guard !defaults.values.isEmpty else { return }
+        let result = placing(section, of: bundle, store: defaults.values, agent: agent)
+        defaults.values = result.store
+        guard result.agent != agent else { return }
+        try? MenuBarTrailingPositions(values: result.agent).write(to: MenuBarTrailingPositions.storeURL)
     }
 
     /// Halfway from the arrow toward the nearest icon on the clock side.
@@ -946,11 +1077,14 @@ enum MenuBarPositionSync {
 
     private static func merge(store: [String: Double], agent: [String: Double],
                               storeWinsKnownKeys: Bool,
+                              onlyKeysTheAgentHas: Bool = false,
                               sections: [String: MenuBarSection]) -> Result {
         var nextAgent = agent
         var nextStore = store
         if storeWinsKnownKeys {
-            for (key, value) in store { nextAgent[key] = value }
+            for (key, value) in store where !onlyKeysTheAgentHas || agent[key] != nil {
+                nextAgent[key] = value
+            }
         } else {
             for (key, value) in agent where store[key] != nil { nextStore[key] = value }
         }
@@ -1068,7 +1202,11 @@ enum MenuBarPositionSync {
     /// Every status item MenuBarAgent lists, plus the pins already stored.
     /// A pin wins. An icon with no pin takes the section its position falls in.
     /// Several items of one app: the one closest to the clock decides.
-    static func roster(positions: [String: Double], pins: [String: MenuBarSection]) -> [String: MenuBarSection] {
+    /// `onlyBundles` limits which unpinned icons are adopted. A new icon is
+    /// left out until it has been moved beside the arrow, so the spot
+    /// MenuBarAgent dropped it on is not recorded as its section.
+    static func roster(positions: [String: Double], pins: [String: MenuBarSection],
+                       onlyBundles: Set<String>? = nil) -> [String: MenuBarSection] {
         let arrow = positions[arrowKey]
         let separator = positions[separatorKey]
         var closest: [String: Double] = [:]
@@ -1079,6 +1217,7 @@ enum MenuBarPositionSync {
         }
         var merged = pins
         for (bundle, value) in closest where merged[bundle] == nil {
+            if let onlyBundles, !onlyBundles.contains(bundle) { continue }
             merged[bundle] = section(of: value, arrow: arrow, separator: separator)
         }
         return merged
@@ -1135,7 +1274,8 @@ enum MenuBarAgentOrder {
             // MenuBarAgent reads these numbers.
             let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values ?? [:]
             let seeded = defaults.values.isEmpty
-            let sections = Self.adoptRoster(from: agent)
+            let known = MenuBarPositionSync.statusBundles(in: defaults.values)
+            let sections = Self.adoptRoster(from: agent, onlyBundles: seeded ? nil : known)
             let result = MenuBarPositionSync.launch(store: defaults.values, agent: agent, sections: sections)
             defaults.values = result.store
             // Do not reload MenuBarAgent. Unloading it drops every other app's
@@ -1144,6 +1284,11 @@ enum MenuBarAgentOrder {
             if result.agent != agent {
                 backup(url)
                 try? MenuBarTrailingPositions(values: result.agent).write(to: url)
+            }
+            if !seeded {
+                // The new icon now sits just right of the arrow, so its section
+                // is read from there instead of from where it was dropped.
+                _ = Self.adoptRoster(from: result.agent)
             }
             if seeded {
                 AppLog.publicLine("MenuBarOrder: seeded positions from MenuBarAgent")
@@ -1155,9 +1300,12 @@ enum MenuBarAgentOrder {
     }
 
     /// Pins MenuBarAgent already implies, without marking them as placed by hand.
-    fileprivate static func adoptRoster(from positions: [String: Double]) -> [String: MenuBarSection] {
+    /// `onlyBundles` skips icons that have no saved position yet.
+    fileprivate static func adoptRoster(from positions: [String: Double],
+                                        onlyBundles: Set<String>? = nil) -> [String: MenuBarSection] {
         let pins = UserDefaultsPinnedSections()
-        let next = MenuBarPositionSync.roster(positions: positions, pins: pins.sections)
+        let next = MenuBarPositionSync.roster(positions: positions, pins: pins.sections,
+                                              onlyBundles: onlyBundles)
         guard next != pins.sections else { return next }
         pins.sections = next
         DispatchQueue.main.async {
@@ -1175,7 +1323,9 @@ enum MenuBarAgentOrder {
 
 }
 
-/// After launch, MenuBarAgent's cache is the position authority.
+/// After launch, the saved numbers are the positions. A plist change is
+/// written back unless the user is dragging; a section change or a finished
+/// drag updates the saved numbers first.
 /// A vnode watch on its plist: cfprefsd replaces the file, so a deleted
 /// inode is reopened. ponytail: no parent-directory watch; the plist is
 /// already there.
@@ -1214,23 +1364,40 @@ final class MenuBarPositionWatch {
     }
 
     private func pull() {
+        if MenuBarPositionSync.userIsDragging {
+            MenuBarPositionSync.dragTouchedFile = true
+            return
+        }
+        if MenuBarPositionSync.stillAcceptingDrag(until: MenuBarPositionSync.acceptDragUntil) {
+            let dragged = MenuBarPositionSync.keepDraggedPositions()
+            if dragged.changed { MenuBarPositionSync.acceptDragUntil = 0 }
+            return
+        }
+        MenuBarPositionSync.acceptDragUntil = 0
         guard let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values else { return }
-        let sections = MenuBarAgentOrder.adoptRoster(from: agent)
         let defaults = UserDefaultsMenuBarPositions()
-        guard !defaults.values.isEmpty else { return }
-        let result = MenuBarPositionSync.pull(store: defaults.values, agent: agent, sections: sections)
-        if result.store != defaults.values {
+        let store = defaults.values
+        guard !store.isEmpty else {
+            _ = MenuBarAgentOrder.adoptRoster(from: agent)
+            return
+        }
+        // Pin icons we already saved. A new icon stays unpinned until it has
+        // been moved to the first spot right of the arrow.
+        let known = MenuBarPositionSync.statusBundles(in: store)
+        let sections = MenuBarAgentOrder.adoptRoster(from: agent, onlyBundles: known)
+        let result = MenuBarPositionSync.pull(store: store, agent: agent, sections: sections)
+        if result.store != store {
             defaults.values = result.store
         }
-        if result.agent != agent {
-            do {
-                try MenuBarTrailingPositions(values: result.agent).write(to: url)
-            } catch {
-                return
-            }
-            AppLog.publicLine("MenuBarOrder: placed a new icon to the right of the arrow")
-            let notify = onPlaced
-            DispatchQueue.main.async(execute: notify)
+        guard result.agent != agent else { return }
+        _ = MenuBarAgentOrder.adoptRoster(from: result.agent)
+        do {
+            try MenuBarTrailingPositions(values: result.agent).write(to: url)
+        } catch {
+            return
         }
+        AppLog.publicLine("MenuBarOrder: wrote saved positions over a MenuBarAgent change")
+        let notify = onPlaced
+        DispatchQueue.main.async(execute: notify)
     }
 }

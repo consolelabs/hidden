@@ -1266,7 +1266,9 @@ extension StatusBarController {
             environment: { [weak self] in self?.paletteEnvironment() ?? PaletteEnvironment(accessibilityTrusted: false, engineAvailable: false) },
             arrowFrame: { [weak self] in self?.btnExpandCollapse.button?.window?.frame },
             open: { bundle, done in session.open(bundle: bundle, completion: done) },
-            move: { section, bundle in PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections()) },
+            move: { section, bundle in
+                PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections(), repositions: true)
+            },
             openAccessibilitySettings: { AccessibilityPermission.openSystemSettings() },
             openMenuBarApps: {
                 Util.showPrefWindow()
@@ -1433,7 +1435,7 @@ extension StatusBarController {
             let parts = (argument ?? "").components(separatedBy: "=")
             let sections: [String: MenuBarSection] = ["visible": .visible, "hidden": .hidden, "alwaysHidden": .alwaysHidden]
             if parts.count == 2, let section = sections[parts[1]] {
-                PinnedSectionEdits.set(section, for: parts[0], in: UserDefaultsPinnedSections())
+                PinnedSectionEdits.set(section, for: parts[0], in: UserDefaultsPinnedSections(), repositions: true)
             }
         case "reset-pinned":
             // What the Preferences "Reset all to visible" button runs.

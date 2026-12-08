@@ -85,7 +85,9 @@ final class ArrivalsController {
         self.choice = choice
         self.pinsSections = pinsSections
         self.lookup = lookup
-        self.place = place ?? { section, bundle in PinnedSectionEdits.set(section, for: bundle, in: table) }
+        self.place = place ?? { section, bundle in
+            PinnedSectionEdits.set(section, for: bundle, in: table, repositions: true)
+        }
         self.placeByDefault = placeByDefault ?? { section, bundle in
             PinnedSectionEdits.set(section, for: bundle, in: table, byUser: false)
         }
