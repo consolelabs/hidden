@@ -91,6 +91,10 @@ final class PinnedDragMonitor {
 
     deinit { stop() }
 
+    private func menuBarBands() -> [ScreenBand] {
+        ScreenBand.live()
+    }
+
     private func handle(_ event: NSEvent) {
         guard isEnabled() else {
             dragStart = nil
@@ -109,21 +113,30 @@ final class PinnedDragMonitor {
             MenuBarPositionSync.dragTouchedFile = false
             MenuBarPositionSync.userIsDragging = true
         case .leftMouseDragged:
-            guard dragStart != nil else { return }
+            guard let start = dragStart else { return }
+            guard isInMenuBar(mouse) || isInMenuBar(start) else {
+                dragStart = nil
+                dragDidMove = false
+                commandDrag = false
+                MenuBarPositionSync.userIsDragging = false
+                return
+            }
             dragDidMove = true
         case .leftMouseUp:
             guard let start = dragStart else { return }
+            defer {
+                dragStart = nil
+                dragDidMove = false
+                commandDrag = false
+                MenuBarPositionSync.userIsDragging = false
+            }
             let command = commandDrag
             let moved = dragDidMove
                 || MenuBarPositionSync.pointerMoved(from: start, to: mouse)
                 || MenuBarPositionSync.dragTouchedFile
-            dragStart = nil
-            dragDidMove = false
-            commandDrag = false
             MenuBarPositionSync.dragTouchedFile = false
             if moved { MenuBarPositionSync.noteDragEnded() }
             let bundleHint = moved ? MenuBarPositionSync.keepDraggedPositions().bundle : nil
-            MenuBarPositionSync.userIsDragging = false
             guard command, moved else { return }
             finishDrag(start: start, end: mouse, bundleHint: bundleHint)
         default:
@@ -132,11 +145,7 @@ final class PinnedDragMonitor {
     }
 
     private func isInMenuBar(_ point: CGPoint) -> Bool {
-        NSScreen.screens.contains { screen in
-            let frame = screen.frame
-            return point.x >= frame.minX && point.x <= frame.maxX
-                && point.y <= frame.maxY && point.y >= frame.maxY - 40
-        }
+        MenuBarBand.contains(point, in: menuBarBands())
     }
 
     private func finishDrag(start: CGPoint, end: CGPoint, bundleHint: String?) {
@@ -157,45 +166,60 @@ final class PinnedDragMonitor {
         let ltr = isLTR()
         let locks = ignoringDrags()
         let own = ownBundleIdentifier
-        inventory.snapshot { [weak self] items in
+        let places = agentPlaces(separatorEnabled: alwaysHidden != nil)
+        let finish: ([MenuBarInventoryItem]) -> Void = { [weak self] items in
             DispatchQueue.main.async {
                 defer { self?.applying = false }
                 guard let self else { return }
-                let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-                let axEnd = MenuBarBand.accessibilityPoint(fromAppKit: end, primaryScreenHeight: primaryHeight)
-                let axStart = MenuBarBand.accessibilityPoint(fromAppKit: start, primaryScreenHeight: primaryHeight)
-                let bundle = bundleHint
-                    ?? PinnedDragApply.hitBundle(at: axEnd, in: items, excluding: own)
-                    ?? PinnedDragApply.hitBundle(at: axStart, in: items, excluding: own)
-                guard let bundle else { return }
-                let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
-                if let position = places.byBundle[bundle], let arrowPosition = places.arrow {
-                    let section = MenuBarPositionSync.section(of: position, arrow: arrowPosition,
-                                                             separator: places.separator)
-                    let current = self.currentSection(bundle)
-                    guard PinnedDragApply.shouldApply(bundle: bundle, newSection: section, current: current,
-                                                      ignoringDrags: locks) else { return }
-                    NSLog("PinnedDrag: \(bundle) \(String(describing: current)) -> \(section)")
-                    self.apply(section, bundle)
-                    return
-                }
-                guard let frame = items.filter({ $0.bundleIdentifier == bundle && !$0.isUnreadable })
-                        .max(by: { $0.frame.midX < $1.frame.midX })?.frame
-                else { return }
-                // Inventory frames are Accessibility; arrow frames are AppKit. Project the
-                // arrow into the item's display Accessibility space like the layout resolver.
-                guard let projected = self.projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
-                                                               itemAccessibilityFrame: frame, isLTR: ltr)
-                else { return }
-                let section = PinnedDragApply.section(of: frame, arrow: projected.arrow,
-                                                      alwaysHidden: projected.alwaysHidden, isLTR: ltr)
-                let current = self.currentSection(bundle)
-                guard PinnedDragApply.shouldApply(bundle: bundle, newSection: section, current: current,
-                                                  ignoringDrags: locks) else { return }
-                NSLog("PinnedDrag: \(bundle) \(String(describing: current)) -> \(section)")
-                self.apply(section, bundle)
+                self.applyIconDrag(start: start, end: end, bundleHint: bundleHint, arrow: arrow,
+                                   alwaysHidden: alwaysHidden, isLTR: ltr, locks: locks, own: own,
+                                   places: places, items: items)
             }
         }
+        if let hint = bundleHint, places.arrow != nil, places.byBundle[hint] != nil {
+            finish([])
+        } else {
+            var scope = Set(places.byBundle.keys)
+            if let bundleHint { scope.insert(bundleHint) }
+            inventory.snapshot(onlyBundles: scope, completion: finish)
+        }
+    }
+
+    private func applyIconDrag(start: CGPoint, end: CGPoint, bundleHint: String?,
+                               arrow: CGRect, alwaysHidden: CGRect?, isLTR: Bool,
+                               locks: Set<String>, own: String?,
+                               places: (byBundle: [String: Double], arrow: Double?, separator: Double?),
+                               items: [MenuBarInventoryItem]) {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        let axEnd = MenuBarBand.accessibilityPoint(fromAppKit: end, primaryScreenHeight: primaryHeight)
+        let axStart = MenuBarBand.accessibilityPoint(fromAppKit: start, primaryScreenHeight: primaryHeight)
+        let bundle = bundleHint
+            ?? PinnedDragApply.hitBundle(at: axEnd, in: items, excluding: own)
+            ?? PinnedDragApply.hitBundle(at: axStart, in: items, excluding: own)
+        guard let bundle else { return }
+        if let position = places.byBundle[bundle], let arrowPosition = places.arrow {
+            let section = MenuBarPositionSync.section(of: position, arrow: arrowPosition,
+                                                     separator: places.separator)
+            let current = currentSection(bundle)
+            guard PinnedDragApply.shouldApply(bundle: bundle, newSection: section, current: current,
+                                              ignoringDrags: locks) else { return }
+            NSLog("PinnedDrag: \(bundle) \(String(describing: current)) -> \(section)")
+            apply(section, bundle)
+            return
+        }
+        guard let frame = items.filter({ $0.bundleIdentifier == bundle && !$0.isUnreadable })
+                .max(by: { $0.frame.midX < $1.frame.midX })?.frame
+        else { return }
+        guard let projected = projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
+                                                   itemAccessibilityFrame: frame, isLTR: isLTR)
+        else { return }
+        let section = PinnedDragApply.section(of: frame, arrow: projected.arrow,
+                                              alwaysHidden: projected.alwaysHidden, isLTR: isLTR)
+        let current = currentSection(bundle)
+        guard PinnedDragApply.shouldApply(bundle: bundle, newSection: section, current: current,
+                                          ignoringDrags: locks) else { return }
+        NSLog("PinnedDrag: \(bundle) \(String(describing: current)) -> \(section)")
+        apply(section, bundle)
     }
 
     /// Separators moved: wait for frames to settle, then re-zone every readable app.
@@ -211,14 +235,14 @@ final class PinnedDragMonitor {
                 return
             }
             let alwaysHidden = self.alwaysHiddenFrame()
-            self.inventory.snapshot { [weak self] items in
+            let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
+            let applyUpdates: ([MenuBarInventoryItem]) -> Void = { [weak self] items in
                 DispatchQueue.main.async {
                     defer { self?.applying = false }
                     guard let self else { return }
                     let sample = items.first(where: { !$0.isUnreadable })?.frame
                     let projected = self.projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
                                                              itemAccessibilityFrame: sample, isLTR: ltr)
-                    let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
                     guard projected != nil || places.arrow != nil else { return }
                     let updates = PinnedDragApply.updatesAfterBoundaryMove(
                         items: items,
@@ -235,6 +259,11 @@ final class PinnedDragMonitor {
                     NSLog("PinnedDrag: control boundary moved; updating \(updates.count) apps \(updates.map(\.bundle))")
                     self.applyMany(updates.map { (section: $0.section, bundle: $0.bundle) })
                 }
+            }
+            if places.arrow != nil, !places.byBundle.isEmpty {
+                applyUpdates([])
+            } else {
+                self.inventory.snapshot(completion: applyUpdates)
             }
         }
     }

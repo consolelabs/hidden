@@ -7,6 +7,7 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 // Lists other apps' status items through public Accessibility API: every running
 // app's AXExtrasMenuBar children, with the owning bundle from the process.
@@ -22,6 +23,18 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
     private typealias App = (pid: pid_t, bundleIdentifier: String?, name: String?, runsOutsideApplicationsFolder: Bool)
 
     private var hasRequestedAuthorization = false
+    private let coalesceLock = NSLock()
+    /// One walk at a time. A full walk satisfies every waiter; partial waiters get a filter.
+    private var coalesceInFlight = false
+    private var activeWalkIsFull = false
+    private var coalesceScope: Set<String> = []
+    private var coalesceFullCompletions: [([MenuBarInventoryItem]) -> Void] = []
+    private var coalescePartialWaiters: [(scope: Set<String>, completion: ([MenuBarInventoryItem]) -> Void)] = []
+    /// Batches snapshot requests that arrive in the same main-queue turn into one walk.
+    private var walkStartScheduled = false
+    private static let appsCacheLock = NSLock()
+    private static var cachedStatusCandidates: (uptime: TimeInterval, apps: [App])?
+    private static let appsCacheTTL: TimeInterval = 0.5
 
     var isAuthorized: Bool {
         return AXIsProcessTrusted()
@@ -39,17 +52,216 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
     // Accessibility round-trips to every app take about a second in total, so the
     // walk runs off the main thread.
     func snapshot(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        let apps: [App] = NSWorkspace.shared.runningApplications
-            .filter { $0.processIdentifier != ownPID && Self.mayOwnStatusItems(bundleURL: $0.bundleURL, bundleIdentifier: $0.bundleIdentifier) }
-            .map { (pid: $0.processIdentifier, bundleIdentifier: $0.bundleIdentifier, name: $0.localizedName,
-                    runsOutsideApplicationsFolder: Self.runsOutsideApplicationsFolder($0.bundleURL)) }
+        enqueueFull(completion)
+    }
+
+    func snapshot(onlyBundles bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        let scope = bundles.union(MenuBarLayoutResolver.systemItemOwners)
+        enqueuePartial(scope: scope, completion: completion)
+    }
+
+    private func enqueueFull(_ completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        coalesceLock.lock()
+        coalesceFullCompletions.append(completion)
+        let inFlight = coalesceInFlight
+        coalesceLock.unlock()
+        guard !inFlight else { return }
+        scheduleWalkStart()
+    }
+
+    private func enqueuePartial(scope: Set<String>,
+                                completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        coalesceLock.lock()
+        coalescePartialWaiters.append((scope, completion))
+        let inFlight = coalesceInFlight
+        coalesceLock.unlock()
+        guard !inFlight else { return }
+        scheduleWalkStart()
+    }
+
+    private func scheduleWalkStart() {
+        coalesceLock.lock()
+        guard !walkStartScheduled, !coalesceInFlight else {
+            coalesceLock.unlock()
+            return
+        }
+        walkStartScheduled = true
+        coalesceLock.unlock()
+        DispatchQueue.main.async { [weak self] in
+            self?.startBatchedWalk()
+        }
+    }
+
+    private func startBatchedWalk() {
+        coalesceLock.lock()
+        walkStartScheduled = false
+        guard !coalesceInFlight else {
+            coalesceLock.unlock()
+            return
+        }
+        guard !coalesceFullCompletions.isEmpty || !coalescePartialWaiters.isEmpty else {
+            coalesceLock.unlock()
+            return
+        }
+        coalesceInFlight = true
+        if !coalesceFullCompletions.isEmpty {
+            activeWalkIsFull = true
+            coalesceScope = []
+        } else {
+            activeWalkIsFull = false
+            coalesceScope = coalescePartialWaiters.reduce(into: Set<String>()) { partial, waiter in
+                partial.formUnion(waiter.scope)
+            }
+        }
+        coalesceLock.unlock()
+        let onlyBundles = activeWalkIsFull ? nil : coalesceScope
+        runWalk(onlyBundles: onlyBundles) { [weak self] items in
+            self?.finishWalk(items: items)
+        }
+    }
+
+    private func finishWalk(items: [MenuBarInventoryItem]) {
+        coalesceLock.lock()
+        let walkWasFull = activeWalkIsFull
+        let walkedScope = coalesceScope
+        let fullWaiters = coalesceFullCompletions
+        let partialWaiters = coalescePartialWaiters
+        coalesceInFlight = false
+        activeWalkIsFull = false
+        coalesceScope = []
+        coalesceFullCompletions = []
+        coalescePartialWaiters = []
+        coalesceLock.unlock()
+
+        if walkWasFull {
+            DispatchQueue.main.async {
+                fullWaiters.forEach { $0(items) }
+                partialWaiters.forEach { scope, completion in
+                    completion(Self.filter(items, toScope: scope))
+                }
+            }
+            scheduleWalkStart()
+            return
+        }
+
+        var satisfied: [(Set<String>, ([MenuBarInventoryItem]) -> Void)] = []
+        var pending: [(Set<String>, ([MenuBarInventoryItem]) -> Void)] = []
+        for waiter in partialWaiters {
+            if waiter.scope.isSubset(of: walkedScope) {
+                satisfied.append(waiter)
+            } else {
+                pending.append(waiter)
+            }
+        }
+        DispatchQueue.main.async {
+            satisfied.forEach { scope, completion in
+                completion(Self.filter(items, toScope: scope))
+            }
+        }
+
+        if !pending.isEmpty {
+            let neededScope = pending.reduce(into: walkedScope) { $0.formUnion($1.0) }
+            let extraBundles = neededScope.subtracting(walkedScope)
+            if extraBundles.isEmpty {
+                DispatchQueue.main.async {
+                    pending.forEach { scope, completion in
+                        completion(Self.filter(items, toScope: scope))
+                    }
+                }
+            } else {
+                coalesceLock.lock()
+                coalesceInFlight = true
+                activeWalkIsFull = false
+                coalesceScope = neededScope
+                coalescePartialWaiters = pending
+                coalesceFullCompletions = fullWaiters
+                coalesceLock.unlock()
+                runWalk(onlyBundles: extraBundles.union(MenuBarLayoutResolver.systemItemOwners)) { [weak self] extra in
+                    guard let self else { return }
+                    var merged = items
+                    let touched = Set(extra.compactMap(\.bundleIdentifier))
+                    merged.removeAll { item in
+                        guard let bundle = item.bundleIdentifier else { return false }
+                        return touched.contains(bundle)
+                    }
+                    merged.append(contentsOf: extra)
+                    self.finishWalk(items: merged)
+                }
+                return
+            }
+        }
+
+        if !fullWaiters.isEmpty {
+            coalesceLock.lock()
+            coalesceFullCompletions.append(contentsOf: fullWaiters)
+            coalesceLock.unlock()
+        }
+        scheduleWalkStart()
+    }
+
+    private static func filter(_ items: [MenuBarInventoryItem], toScope scope: Set<String>) -> [MenuBarInventoryItem] {
+        items.filter { item in
+            guard let bundle = item.bundleIdentifier else { return true }
+            return scope.contains(bundle)
+        }
+    }
+
+    private func runWalk(onlyBundles: Set<String>?,
+                         done: @escaping ([MenuBarInventoryItem]) -> Void) {
+        let apps = Self.statusItemCandidates(onlyBundles: onlyBundles)
+        let scopeLabel = onlyBundles == nil ? "full" : "partial"
         DispatchQueue.global(qos: .userInitiated).async {
+            let interval = MenuBarPerformanceSignpost.beginInventory(scopeLabel, appCount: apps.count)
             let start = Date()
             let items = Self.statusItems(of: apps)
-            NSLog("NativeVisibility: inventory of \(apps.count) apps took \(Int(Date().timeIntervalSince(start) * 1000)) ms")
-            DispatchQueue.main.async { completion(items) }
+            MenuBarPerformanceSignpost.endInventory(interval)
+            #if DEBUG
+            let scope = onlyBundles == nil ? "full" : "partial(\(apps.count))"
+            NSLog("NativeVisibility: inventory \(scope) took \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+            #endif
+            done(items)
         }
+    }
+
+    private static func statusItemCandidates(onlyBundles: Set<String>?) -> [App] {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        let now = ProcessInfo.processInfo.systemUptime
+        appsCacheLock.lock()
+        let cached = cachedStatusCandidates
+        appsCacheLock.unlock()
+        func buildAll() -> [App] {
+            NSWorkspace.shared.runningApplications
+                .filter { app in
+                    app.processIdentifier != ownPID
+                        && mayOwnStatusItems(bundleURL: app.bundleURL, bundleIdentifier: app.bundleIdentifier)
+                }
+                .map { (pid: $0.processIdentifier, bundleIdentifier: $0.bundleIdentifier, name: $0.localizedName,
+                        runsOutsideApplicationsFolder: runsOutsideApplicationsFolder($0.bundleURL)) }
+        }
+
+        var all: [App]
+        if let cached, now - cached.uptime < appsCacheTTL {
+            all = cached.apps
+        } else {
+            all = buildAll()
+            appsCacheLock.lock()
+            cachedStatusCandidates = (uptime: now, apps: all)
+            appsCacheLock.unlock()
+        }
+        if let onlyBundles {
+            let known = Set(all.compactMap(\.bundleIdentifier))
+            if !onlyBundles.isSubset(of: known) {
+                all = buildAll()
+                appsCacheLock.lock()
+                cachedStatusCandidates = (uptime: now, apps: all)
+                appsCacheLock.unlock()
+            }
+            return all.filter { app in
+                guard let bundle = app.bundleIdentifier else { return false }
+                return onlyBundles.contains(bundle)
+            }
+        }
+        return all
     }
 
     // macOS 27 hides an app run from outside an Applications folder although its
@@ -209,5 +421,39 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         AXValueGetValue(positionValue as! AXValue, .cgPoint, &position)
         AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
         return CGRect(origin: position, size: size)
+    }
+}
+
+/// Intervals for Instruments (os_signpost). Subsystem `com.dwarvesv.minimalbar`.
+enum MenuBarPerformanceSignpost {
+    private static let log = Logger(subsystem: "com.dwarvesv.minimalbar", category: "MenuBar")
+    private static let signposter = OSSignposter(logger: log)
+
+    static func beginInventory(_ kind: String, appCount: Int) -> OSSignpostIntervalState {
+        signposter.beginInterval("inventory_walk",
+                                 id: signposter.makeSignpostID(),
+                                 "\(kind, privacy: .public) apps=\(appCount, privacy: .public)")
+    }
+
+    static func endInventory(_ state: OSSignpostIntervalState) {
+        signposter.endInterval("inventory_walk", state)
+    }
+
+    static func beginCollapse() -> OSSignpostIntervalState {
+        signposter.beginInterval("collapse", id: signposter.makeSignpostID())
+    }
+
+    static func endCollapse(_ state: OSSignpostIntervalState) {
+        signposter.endInterval("collapse", state)
+    }
+
+    static func beginLayoutRead(_ scope: String) -> OSSignpostIntervalState {
+        signposter.beginInterval("layout_read",
+                                 id: signposter.makeSignpostID(),
+                                 "\(scope, privacy: .public)")
+    }
+
+    static func endLayoutRead(_ state: OSSignpostIntervalState) {
+        signposter.endInterval("layout_read", state)
     }
 }

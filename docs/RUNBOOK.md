@@ -107,6 +107,8 @@ the real `/Applications`). Never judge arrow or hiding behaviour on a copy outsi
 
 ## Release
 
+Menu-bar collapse and inventory signposts: see [PERFORMANCE.md](PERFORMANCE.md).
+
 1. Verify the stack: every PR reviewed, builds green, behavioral checks above run.
 2. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the project file
    (every occurrence: the App Store target's four configurations plus the

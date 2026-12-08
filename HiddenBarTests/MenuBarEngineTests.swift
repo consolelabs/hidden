@@ -52,6 +52,16 @@ private final class FakeInventory: MenuBarInventoryProviding {
         snapshots += 1
         if answers { completion(items) }
     }
+
+    func snapshot(onlyBundles bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        snapshots += 1
+        if answers {
+            completion(items.filter { item in
+                guard let bundle = item.bundleIdentifier else { return true }
+                return bundles.contains(bundle)
+            })
+        }
+    }
 }
 
 private final class FakeAssertion: NativeVisibilityAssertion {
@@ -373,6 +383,9 @@ final class MultiDisplayLayoutTests: XCTestCase {
         visibility.succeed(0)
         let held = visibility.requests.map(\.bundles)
         engine.refreshHeldLayout()
+        let debounce = expectation(description: "held layout refresh debounce")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { debounce.fulfill() }
+        wait(for: [debounce], timeout: 1)
         XCTAssertEqual(visibility.requests.map(\.bundles), held + held)
     }
 
@@ -1148,7 +1161,7 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
     func testAPinSetInSettingsSurvivesAMisreadSeparator() {
         observed.sections = ["com.always": .alwaysHidden, "com.visible": .visible]
         table.sections = ["com.always": .hidden, "com.visible": .visible]
-        let engine = makeEngine()
+        let engine = makeEngine(revealed: false)
         alwaysHiddenFrame = atLeftEdge
         collapse(engine)
         engine.expand()
@@ -1241,7 +1254,8 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
     // When the first read has no boundary and the next one has
     // Then the first reads as before (hidden) and the next puts the app back in always hidden
     func testAFirstLaunchMisreadHealsAtTheNextGoodRead() {
-        let engine = makeEngine()
+        let engine = makeEngine(revealed: false)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false, refreshExpanded: false)
         alwaysHiddenFrame = atLeftEdge
         collapse(engine)
         XCTAssertEqual(table.sections["com.always"], .hidden)
@@ -1257,8 +1271,9 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
     func testAnAlwaysHiddenSectionTurnedOffReadsEverythingLeftOfTheArrowAsHidden() {
         pins = false
         observed.sections = ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible]
-        let engine = makeEngine()
+        let engine = makeEngine(revealed: false)
         items.alwaysHiddenItem = nil
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
         collapse(engine)
         XCTAssertEqual(observed.sections["com.always"], .hidden)
         XCTAssertEqual(expandedBundles(engine), [own, "com.always", "com.hidden", "com.visible"])
@@ -1638,6 +1653,139 @@ final class NativeVisibilityEngineTests: XCTestCase {
                        "a ghost must not move or seed pins")
         statusItems.toggleItem.isVisible = true
         XCTAssertFalse(engine.realignCollapsedBarToArrow(), "the arrow is still a ghost")
+    }
+
+    func testSecondCollapseSkipsAccessibilityWhenSectionMemoryIsTrusted() {
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden"] },
+            isLTR: { true },
+            pinnedSections: InMemorySectionMemory(), pinsSections: { false },
+            trailingPositions: {
+                MenuBarTrailingPositions(values: [
+                    "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 1300,
+                    "status:com.visible::Item-0": 1400,
+                    "status:com.hidden::Item-0": 1100,
+                ])
+            })
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, 1)
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        engine.expand()
+        let readsAfterExpand = inventory.snapshots
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, readsAfterExpand,
+                       "a re-collapse reuses section memory when MenuBarAgent is unchanged")
+        visibility.succeed(1)
+    }
+
+    func testSecondCollapseSkipsAccessibilityWhenPinsAreSet() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true },
+            trailingPositions: {
+                MenuBarTrailingPositions(values: [
+                    "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 1300,
+                    "status:com.visible::Item-0": 1400,
+                    "status:com.hidden::Item-0": 1100,
+                ])
+            })
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, 1)
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        engine.expand()
+        let readsAfterExpand = inventory.snapshots
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, readsAfterExpand, "a pinned re-collapse reuses the last unrestricted read")
+        visibility.succeed(1)
+    }
+
+    func testExpandAfterRevealAllSkipsAccessibilityWhenPinsAreSet() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true },
+            trailingPositions: {
+                MenuBarTrailingPositions(values: [
+                    "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 1300,
+                    "status:com.visible::Item-0": 1400,
+                    "status:com.hidden::Item-0": 1100,
+                ])
+            })
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        engine.expand()
+        let readsBeforeExpand = inventory.snapshots
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        engine.expand()
+        XCTAssertEqual(inventory.snapshots, readsBeforeExpand,
+                       "expanded presentation reuses the cached layout while pinned sections are set")
+    }
+
+    func testLaunchedAppSinceLastReadForcesAccessibilityOnCollapse() {
+        let pins = InMemorySectionMemory()
+        pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
+        let statusItems = items!
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = NativeVisibilityEngine(
+            items: statusItems, inventory: inventory, visibility: visibility, clock: clock,
+            captureActivity: capture, ownBundleIdentifier: "com.dwarvesv.minimalbar",
+            itemFrame: { item in
+                item === statusItems.toggleItem ? separator : alwaysHiddenSeparator
+            },
+            displays: { [mainDisplay] },
+            runningBundleIdentifiers: { ["com.visible", "com.hidden", "com.new"] },
+            isLTR: { true },
+            pinnedSections: pins, pinsSections: { true },
+            trailingPositions: {
+                MenuBarTrailingPositions(values: [
+                    "status:com.dwarvesv.minimalbar::hiddenbar_expandcollapse": 1300,
+                    "status:com.visible::Item-0": 1400,
+                    "status:com.hidden::Item-0": 1100,
+                ])
+            })
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, 1)
+        visibility.succeed(0)
+        engine.expand()
+        engine.applicationLaunched("com.new")
+        let readsBefore = inventory.snapshots
+        engine.collapse { _ in }
+        XCTAssertEqual(inventory.snapshots, readsBefore + 1, "an app that started since the last read needs a fresh inventory")
+        visibility.succeed(1)
     }
 
     // Once the arrow is on the bar, the follow-up read adds an app Settings has

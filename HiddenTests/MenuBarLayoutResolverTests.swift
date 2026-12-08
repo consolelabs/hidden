@@ -687,6 +687,115 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.store[fresh], 368)
     }
 
+    func test_fromPinsAndAgent_buildsSectionsWithoutAccessibility() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let positions = [arrow: 300.0, "status:com.visible::Item-0": 250.0, "status:com.hidden::Item-0": 350.0]
+        let pins = ["com.visible": MenuBarSection.visible, "com.hidden": MenuBarSection.hidden]
+        let layout = MenuBarLayout.fromPinsAndAgent(positions: positions, pins: pins)
+        XCTAssertEqual(layout.sections["com.visible"], .visible)
+        XCTAssertEqual(layout.sections["com.hidden"], .hidden)
+    }
+
+    func test_pruneColdStore_dropsAbsentUnpinnedIcons() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let gone = "status:com.gone::Item-0"
+        let store = [arrow: 300.0, gone: 280.0]
+        let agent = [arrow: 300.0]
+        let pruned = MenuBarPositionSync.pruneColdStore(store, agent: agent, pinnedBundles: [])
+        XCTAssertNil(pruned[gone])
+        XCTAssertEqual(pruned[arrow], 300)
+        let kept = MenuBarPositionSync.pruneColdStore(store, agent: agent, pinnedBundles: ["com.gone"])
+        XCTAssertEqual(kept[gone], 280)
+    }
+
+    func test_pruneStore_keepsRecentCatalogEntries() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let key = "status:com.vacation::Item-0"
+        let store = [arrow: 300.0, key: 280.0]
+        let agent = [arrow: 300.0]
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        let seen = ["com.vacation": now.addingTimeInterval(-7 * 24 * 3600)]
+        let pruned = MenuBarPositionSync.pruneStore(store, agent: agent, pinnedBundles: [],
+                                                    catalogFirstSeen: seen, now: now)
+        XCTAssertEqual(pruned[key], 280)
+        let stale = MenuBarPositionSync.pruneStore(store, agent: agent, pinnedBundles: [],
+                                                   catalogFirstSeen: seen,
+                                                   now: now.addingTimeInterval(MenuBarPositionSync.storeRetention + 1))
+        XCTAssertNil(stale[key])
+    }
+
+    func test_writeAgentUpdates_mergesOnlyChangedKeys() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("com.apple.MenuBar.plist")
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        try Self.writePositions([arrow: 395, wechat: 341], to: url)
+        MenuBarAgentWriteGuard.resetIgnoreDeadlineForTests()
+        try MenuBarTrailingPositions.writeAgentUpdates([wechat: 340], to: url)
+        let reread = try XCTUnwrap(MenuBarTrailingPositions.load(from: url))
+        XCTAssertEqual(reread.values[wechat], 340)
+        XCTAssertEqual(reread.values[arrow], 395)
+    }
+
+    func test_updatesAfterBoundaryMove_usesAgentNumbersWithoutInventory() {
+        let updates = PinnedDragApply.updatesAfterBoundaryMove(
+            items: [],
+            arrow: CGRect(x: 100, y: 0, width: 1, height: 22),
+            alwaysHidden: nil,
+            isLTR: true,
+            excluding: "com.dwarvesv.minimalbar",
+            currentSection: { _ in .visible },
+            ignoringDrags: [],
+            positions: ["com.hidden": 400, "com.visible": 200],
+            arrowPosition: 300,
+            separatorPosition: nil)
+        XCTAssertEqual(updates.map(\.bundle), ["com.hidden"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    func test_agentFingerprint_isStableForSameTable() {
+        let table = [MenuBarPositionSync.arrowKey: 100.0, "status:com.a::Item-0": 200.0]
+        XCTAssertEqual(MenuBarPositionSync.agentFingerprint(table),
+                       MenuBarPositionSync.agentFingerprint(table))
+        XCTAssertEqual(MenuBarPositionSync.agentFingerprint(table),
+                       MenuBarPositionSync.agentFingerprint(table))
+    }
+
+    func test_trailingPositionsWrite_skipsIdenticalOnDiskValues() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("com.apple.MenuBar.plist")
+        let values = [MenuBarPositionSync.arrowKey: 395.0]
+        try Self.writePositions(values, to: url)
+        MenuBarAgentWriteGuard.resetIgnoreDeadlineForTests()
+        try MenuBarTrailingPositions(values: values).write(to: url)
+        let reread = try XCTUnwrap(MenuBarTrailingPositions.load(from: url))
+        XCTAssertEqual(reread.values, values)
+    }
+
+    func test_needsPull_whenStoreAndAgentAgree() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 395.0, wechat: 341.0]
+        let agent = [arrow: 395.0, wechat: 341.0]
+        XCTAssertFalse(MenuBarPositionSync.needsPull(store: store, agent: agent))
+        let fresh = "status:com.example.fresh::Item-0"
+        XCTAssertTrue(MenuBarPositionSync.needsPull(store: store, agent: store.merging([fresh: 200]) { _, n in n }))
+        XCTAssertTrue(MenuBarPositionSync.needsPull(store: store, agent: [arrow: 395, wechat: 320]))
+    }
+
+    func test_writeGuard_ignoresOurOwnMenuBarAgentEcho() {
+        MenuBarAgentWriteGuard.resetIgnoreDeadlineForTests()
+        let now = Date().timeIntervalSinceReferenceDate
+        XCTAssertFalse(MenuBarAgentWriteGuard.ignoresFileEvent(now: now))
+        MenuBarAgentWriteGuard.noteHiddenBarWroteMenuBarAgent(now: now)
+        XCTAssertTrue(MenuBarAgentWriteGuard.ignoresFileEvent(now: now + 0.1))
+        XCTAssertFalse(MenuBarAgentWriteGuard.ignoresFileEvent(now: now + 0.4))
+    }
+
     func test_watch_pullsWhenThePlistFileChanges() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

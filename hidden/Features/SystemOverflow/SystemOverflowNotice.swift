@@ -55,14 +55,16 @@ enum SystemOverflowExpandMatcher {
                                   inventory: [MenuBarInventoryItem],
                                   indicators: [SystemOverflowButton],
                                   displays: [MenuBarDisplay],
-                                  primaryScreenMaxY: CGFloat?) -> Set<String> {
+                                  primaryScreenMaxY: CGFloat?,
+                                  agentListedBundles: Set<String>? = nil) -> Set<String> {
         guard !indicators.isEmpty else { return [] }
         let system = MenuBarLayoutResolver.systemItemOwners
         return hidden.filter { bundle in
             guard running.contains(bundle), !system.contains(bundle),
                   bundle != MenuBarLayoutResolver.systemExtrasBundle else { return false }
+            if let listed = agentListedBundles, !listed.contains(bundle) { return true }
             let items = inventory.filter { $0.bundleIdentifier == bundle }
-            if items.isEmpty { return true }
+            if items.isEmpty { return agentListedBundles == nil }
             // An app that did not answer cannot be judged.
             if items.contains(where: { $0.isUnreadable }) { return false }
             return items.contains { isInOverflow($0.frame, indicators: indicators, displays: displays, primaryScreenMaxY: primaryScreenMaxY) }
@@ -97,6 +99,15 @@ final class SystemOverflowNotice {
     private let policy = SystemOverflowNoticePolicy(defaults: AppDefaults.store)
     private var isChecking = false
     private var isCheckingExpand = false
+    private var lastExpandInventoryAt: Date?
+    private var lastExpandHidden: Set<String> = []
+    private static let expandInventoryTTL: TimeInterval = 45
+
+    /// Display geometry changed; cached expand overflow checks may be stale.
+    func invalidateCachedChecks() {
+        lastExpandInventoryAt = nil
+        lastExpandHidden = []
+    }
 
     /// Call after a collapse the user asked for (click or hotkey). `isCollapsed`
     /// is asked again when the delayed check runs, so an expand in between cancels it.
@@ -122,12 +133,32 @@ final class SystemOverflowNotice {
                 guard let self = self else { return }
                 // No « means nothing overflowed; the inventory walk is skipped.
                 guard isExpanded(), !buttons.isEmpty else { self.isCheckingExpand = false; return }
-                inventory.snapshot { [weak self] items in
-                    guard let self = self else { return }
-                    let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
+                if let last = self.lastExpandInventoryAt,
+                   self.lastExpandHidden == hiddenBundles,
+                   Date().timeIntervalSince(last) < Self.expandInventoryTTL {
+                    self.isCheckingExpand = false
+                    return
+                }
+                let agentListed = MenuBarTrailingPositions.loadAgent(from: MenuBarTrailingPositions.storeURL)
+                    .map { Set(MenuBarPositionSync.statusBundles(in: $0.values)) }
+                let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
+                let system = MenuBarLayoutResolver.systemItemOwners
+                let candidates = hiddenBundles.filter {
+                    running.contains($0) && !system.contains($0)
+                        && $0 != MenuBarLayoutResolver.systemExtrasBundle
+                }
+                let needsFrames = Set(candidates.filter { bundle in
+                    guard let listed = agentListed else { return true }
+                    return listed.contains(bundle)
+                })
+                let finishExpandCheck: ([MenuBarInventoryItem]) -> Void = { [weak self] items in
+                    guard let self else { return }
+                    self.lastExpandInventoryAt = Date()
+                    self.lastExpandHidden = hiddenBundles
                     let moved = SystemOverflowExpandMatcher.bundlesInOverflow(
                         hidden: hiddenBundles, running: running, inventory: items, indicators: buttons,
-                        displays: MenuBarDisplay.current(), primaryScreenMaxY: NSScreen.screens.first?.frame.maxY)
+                        displays: MenuBarDisplay.current(), primaryScreenMaxY: NSScreen.screens.first?.frame.maxY,
+                        agentListedBundles: agentListed)
                     guard SystemOverflowNoticePolicy.shouldShowAfterExpand(isExpanded: isExpanded(),
                                                                            hiddenItemInOverflow: !moved.isEmpty,
                                                                            alreadyShown: !self.policy.shouldShowAfterExpand()) else {
@@ -137,6 +168,11 @@ final class SystemOverflowNotice {
                     NSLog("SystemOverflow: expanded; macOS moved \(moved.sorted()) into «")
                     self.presentExpandNotice()
                 }
+                if needsFrames.isEmpty {
+                    finishExpandCheck([])
+                    return
+                }
+                inventory.snapshot(onlyBundles: needsFrames, completion: finishExpandCheck)
             }
         }
     }

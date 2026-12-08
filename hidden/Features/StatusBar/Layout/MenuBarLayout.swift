@@ -182,6 +182,17 @@ struct MenuBarDisplay: Equatable {
         let point = CGPoint(x: frame.midX, y: frame.midY)
         return displays.first { $0.accessibilityFrame.contains(point) }
     }
+
+    /// Fingerprint of connected displays (geometry and scale). Changes when
+    /// screens attach, detach, or move; inventory frames from an older layout epoch
+    /// must not be merged into a new read without re-measuring or an agent rebuild.
+    static func connectionFingerprint(screens: [NSScreen] = NSScreen.screens) -> String {
+        screens.map { screen in
+            let frame = screen.frame
+            return String(format: "%.1f,%.1f,%.1f,%.1f,%.2f",
+                          frame.minX, frame.minY, frame.width, frame.height, screen.backingScaleFactor)
+        }.joined(separator: "|")
+    }
 }
 
 protocol MenuBarInventoryProviding: AnyObject {
@@ -191,6 +202,15 @@ protocol MenuBarInventoryProviding: AnyObject {
     // while nothing is hidden: once a native visibility assertion is active,
     // hidden items report stale frames.
     func snapshot(completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    /// Walk only the listed bundle ids (plus system owners when implemented).
+    /// Defaults to a full walk.
+    func snapshot(onlyBundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void)
+}
+
+extension MenuBarInventoryProviding {
+    func snapshot(onlyBundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        snapshot(completion: completion)
+    }
 }
 
 // The section each app was last read in, per bundle.
@@ -393,6 +413,7 @@ enum PinnedSectionResolver {
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
                         placedByUser: Set<String> = [],
+                        acceptObservedMoves: Bool = true,
                         observed: inout [String: MenuBarSection],
                         table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
         var resolved: [String: MenuBarSection] = [:]
@@ -411,7 +432,8 @@ enum PinnedSectionResolver {
                 // a reflow around it is not a move.
                 let acrossTheArrow = (pinned == .visible || pinned == .hidden)
                     && (position == .visible || position == .hidden)
-                if !placedByUser.contains(bundle), acrossTheArrow, pinned != position {
+                if !placedByUser.contains(bundle), acrossTheArrow, pinned != position,
+                   acceptObservedMoves || observed[bundle] != position {
                     table[bundle] = position
                 }
             }
@@ -590,6 +612,21 @@ struct MenuBarLayout: Equatable {
     // Apps sit right of the arrow and none left of it: a collapse hides nothing.
     var hasNothingToHide: Bool {
         return !bundles(in: [.visible]).isEmpty && bundles(in: [.hidden, .alwaysHidden]).isEmpty
+    }
+
+    /// Section map from MenuBarAgent numbers and the pinned table, without an
+    /// Accessibility walk. Optional metadata comes from the last full read.
+    static func fromPinsAndAgent(positions: [String: Double],
+                                 pins: [String: MenuBarSection],
+                                 rememberedUnkeepable: [String: String] = [:],
+                                 prior: MenuBarLayout? = nil) -> MenuBarLayout {
+        let sections = MenuBarPositionSync.roster(positions: positions, pins: pins)
+        var layout = MenuBarLayout(sections: sections, appsMacOSHides: rememberedUnkeepable)
+        if let prior {
+            layout.unprovenVisibleSystemItems = prior.unprovenVisibleSystemItems
+            layout.unnameableVisibleItems = prior.unnameableVisibleItems
+        }
+        return layout
     }
 }
 
@@ -888,7 +925,23 @@ struct MenuBarTrailingPositions: Equatable {
 
     /// Publish through cfprefsd. `Data.write` updates the file and leaves the
     /// cache MenuBarAgent is reading on the old numbers.
+    /// Writes only keys whose values differ from the on-disk agent table.
+    static func writeAgentUpdates(_ updates: [String: Double], to url: URL = storeURL) throws {
+        guard !updates.isEmpty else { return }
+        let baseline = load(from: url)?.values ?? loadAgent(from: url)?.values ?? [:]
+        var merged = baseline
+        var touched = false
+        for (key, value) in updates where merged[key] != value {
+            merged[key] = value
+            touched = true
+        }
+        guard touched else { return }
+        try MenuBarTrailingPositions(values: merged).write(to: url)
+    }
+
     func write(to url: URL) throws {
+        if let onDisk = Self.load(from: url), onDisk.values == values { return }
+        MenuBarAgentWriteGuard.noteHiddenBarWroteMenuBarAgent()
         let domain = url.path as CFString
         let key = Self.positionsKey as CFString
         if let data = try? Data(contentsOf: url),
@@ -926,12 +979,18 @@ enum MenuBarPositionSync {
     }
 
     static func pull(store: [String: Double], agent: [String: Double],
-                     sections: [String: MenuBarSection] = [:]) -> Result {
+                     sections: [String: MenuBarSection] = [:],
+                     pinnedBundles: Set<String> = []) -> Result {
         // After launch the saved numbers stay. MenuBarAgent moving an icon on
         // its own is written back. A drag or a section change updates the store
         // first, so this keeps that new place.
-        merge(store: store, agent: agent, storeWinsKnownKeys: true,
-              onlyKeysTheAgentHas: true, sections: sections)
+        var result = merge(store: store, agent: agent, storeWinsKnownKeys: true,
+                           onlyKeysTheAgentHas: true, sections: sections)
+        if !pinnedBundles.isEmpty {
+            result.store = pruneStore(result.store, agent: result.agent, pinnedBundles: pinnedBundles,
+                                      catalogFirstSeen: catalogFirstSeen())
+        }
+        return result
     }
 
     /// The file and the cache can disagree while a drop is landing. Prefer
@@ -953,6 +1012,66 @@ enum MenuBarPositionSync {
     /// the drag. Numbers MenuBarAgent left alone are not.
     static func draggedKeys(store: [String: Double], agent: [String: Double]) -> Set<String> {
         Set(store.keys.filter { agent[$0] != nil && store[$0] != agent[$0] })
+    }
+
+    /// False when MenuBarAgent already matches the saved numbers and there is
+    /// no new icon to slot beside the arrow.
+    static func needsPull(store: [String: Double], agent: [String: Double]) -> Bool {
+        guard !store.isEmpty else { return true }
+        if agent.keys.contains(where: { isPlaceableIcon($0) && store[$0] == nil }) { return true }
+        return store.contains { key, value in
+            guard let current = agent[key] else { return false }
+            return current != value
+        }
+    }
+
+    /// Stable hash of MenuBarAgent's position table for skipping redundant pulls.
+    static func agentFingerprint(_ agent: [String: Double]) -> UInt64 {
+        var hasher = Hasher()
+        for key in agent.keys.sorted() {
+            hasher.combine(key)
+            hasher.combine(agent[key]!)
+        }
+        return UInt64(bitPattern: Int64(hasher.finalize()))
+    }
+
+    /// Drops saved numbers for icons MenuBarAgent no longer lists, unless the
+    /// bundle is pinned (its section must survive a temporary absence).
+    static func pruneColdStore(_ store: [String: Double], agent: [String: Double],
+                               pinnedBundles: Set<String>) -> [String: Double] {
+        pruneStore(store, agent: agent, pinnedBundles: pinnedBundles, catalogFirstSeen: [:])
+    }
+
+    /// Thirty-day grace for cataloged apps that left the bar before dropping
+    /// their saved numbers. Unpinned keys with no catalog entry go immediately.
+    static let storeRetention: TimeInterval = 30 * 24 * 3600
+
+    static func catalogFirstSeen(from defaults: UserDefaults = AppDefaults.store) -> [String: Date] {
+        guard let raw = defaults.dictionary(forKey: "menuBarCatalogFirstSeen") as? [String: Double] else {
+            return [:]
+        }
+        return raw.mapValues { Date(timeIntervalSince1970: $0) }
+    }
+
+    static func pruneStore(_ store: [String: Double], agent: [String: Double],
+                           pinnedBundles: Set<String>,
+                           catalogFirstSeen: [String: Date],
+                           now: Date = Date()) -> [String: Double] {
+        var next = store
+        for key in store.keys {
+            guard isPlaceableIcon(key), agent[key] == nil else { continue }
+            guard let bundle = appBundle(of: key), !pinnedBundles.contains(bundle) else { continue }
+            if let seen = catalogFirstSeen[bundle],
+               now.timeIntervalSince(seen) < storeRetention {
+                continue
+            }
+            next.removeValue(forKey: key)
+        }
+        return next
+    }
+
+    static func agentUpdates(desired: [String: Double], current: [String: Double]) -> [String: Double] {
+        desired.filter { current[$0.key] != $0.value }
     }
 
     /// The hidden control stays on its saved number. MenuBarAgent moves it
@@ -1037,11 +1156,15 @@ enum MenuBarPositionSync {
         let moved = draggedKeys(store: defaults.values, agent: agent)
         let keys = keysKeptFromDrag(moved)
         guard !moved.isEmpty else { return (nil, false) }
-        let store = keepingDragged(defaults.values, agent: agent, keys: keys)
+        let pins = UserDefaultsPinnedSections().sections
+        var store = keepingDragged(defaults.values, agent: agent, keys: keys)
+        store = pruneStore(store, agent: agent, pinnedBundles: Set(pins.keys),
+                           catalogFirstSeen: catalogFirstSeen())
         defaults.values = store
-        let restored = pull(store: store, agent: agent).agent
-        if restored != agent {
-            try? MenuBarTrailingPositions(values: restored).write(to: MenuBarTrailingPositions.storeURL)
+        let restored = pull(store: store, agent: agent, pinnedBundles: Set(pins.keys)).agent
+        let updates = agentUpdates(desired: restored, current: agent)
+        if !updates.isEmpty {
+            try? MenuBarTrailingPositions.writeAgentUpdates(updates, to: MenuBarTrailingPositions.storeURL)
         }
         if !keys.isEmpty {
             AppLog.publicLine("MenuBarOrder: kept the icons the drag moved")
@@ -1057,8 +1180,9 @@ enum MenuBarPositionSync {
         guard !defaults.values.isEmpty else { return }
         let result = placing(section, of: bundle, store: defaults.values, agent: agent)
         defaults.values = result.store
-        guard result.agent != agent else { return }
-        try? MenuBarTrailingPositions(values: result.agent).write(to: MenuBarTrailingPositions.storeURL)
+        let updates = agentUpdates(desired: result.agent, current: agent)
+        guard !updates.isEmpty else { return }
+        try? MenuBarTrailingPositions.writeAgentUpdates(updates, to: MenuBarTrailingPositions.storeURL)
     }
 
     /// Halfway from the arrow toward the nearest icon on the clock side.
@@ -1276,14 +1400,21 @@ enum MenuBarAgentOrder {
             let seeded = defaults.values.isEmpty
             let known = MenuBarPositionSync.statusBundles(in: defaults.values)
             let sections = Self.adoptRoster(from: agent, onlyBundles: seeded ? nil : known)
-            let result = MenuBarPositionSync.launch(store: defaults.values, agent: agent, sections: sections)
+            let pinnedBundles = Set(UserDefaultsPinnedSections().sections.keys)
+            var result = MenuBarPositionSync.launch(store: defaults.values, agent: agent, sections: sections)
+            if !defaults.values.isEmpty {
+                result.store = MenuBarPositionSync.pruneStore(result.store, agent: result.agent,
+                                                              pinnedBundles: pinnedBundles,
+                                                              catalogFirstSeen: MenuBarPositionSync.catalogFirstSeen())
+            }
             defaults.values = result.store
             // Do not reload MenuBarAgent. Unloading it drops every other app's
             // status item, and most of them do not come back until that app
             // is opened again.
-            if result.agent != agent {
+            let updates = MenuBarPositionSync.agentUpdates(desired: result.agent, current: agent)
+            if !updates.isEmpty {
                 backup(url)
-                try? MenuBarTrailingPositions(values: result.agent).write(to: url)
+                try? MenuBarTrailingPositions.writeAgentUpdates(updates, to: url)
             }
             if !seeded {
                 // The new icon now sits just right of the arrow, so its section
@@ -1323,6 +1454,35 @@ enum MenuBarAgentOrder {
 
 }
 
+/// Hidden Bar's own MenuBarAgent writes re-enter the vnode watch; ignore them
+/// for a beat so pull does not run a full sync on its own echo.
+enum MenuBarAgentWriteGuard {
+    private static let lock = NSLock()
+    private static var ignoreUntil: TimeInterval = 0
+
+    static func noteHiddenBarWroteMenuBarAgent(deadline: TimeInterval = 0.35,
+                                               now: TimeInterval = Date().timeIntervalSinceReferenceDate) {
+        lock.lock()
+        ignoreUntil = max(ignoreUntil, now + deadline)
+        lock.unlock()
+    }
+
+    static func ignoresFileEvent(now: TimeInterval = Date().timeIntervalSinceReferenceDate) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return ignoreUntil > now
+    }
+
+    #if DEBUG
+    // Lets unit tests start from a clean deadline when another test just wrote.
+    static func resetIgnoreDeadlineForTests() {
+        lock.lock()
+        ignoreUntil = 0
+        lock.unlock()
+    }
+    #endif
+}
+
 /// After launch, the saved numbers are the positions. A plist change is
 /// written back unless the user is dragging; a section change or a finished
 /// drag updates the saved numbers first.
@@ -1331,9 +1491,14 @@ enum MenuBarAgentOrder {
 /// already there.
 final class MenuBarPositionWatch {
     private var source: DispatchSourceFileSystemObject?
+    private var scheduledPull: DispatchWorkItem?
     private let queue = DispatchQueue(label: "menubar-position-watch")
     private let url: URL
     private let onPlaced: () -> Void
+    /// Coalesce bursts from MenuBarAgent / cfprefsd into one pull.
+    private let pullDebounce: TimeInterval = 0.08
+    /// Last agent table that matched the store without a pull (file-only check).
+    private var lastSkippedAgentFingerprint: UInt64?
 
     init(url: URL = MenuBarTrailingPositions.storeURL, onPlaced: @escaping () -> Void = {}) {
         self.url = url
@@ -1341,7 +1506,10 @@ final class MenuBarPositionWatch {
         queue.sync { self.arm() }
     }
 
-    deinit { source?.cancel() }
+    deinit {
+        scheduledPull?.cancel()
+        source?.cancel()
+    }
 
     private func arm() {
         source?.cancel()
@@ -1355,7 +1523,7 @@ final class MenuBarPositionWatch {
         source.setEventHandler { [weak self] in
             guard let self else { return }
             let replaced = source.data.intersection([.rename, .delete, .revoke]).isEmpty == false
-            self.pull()
+            self.schedulePull()
             if replaced { self.arm() }
         }
         source.setCancelHandler { close(fd) }
@@ -1363,7 +1531,19 @@ final class MenuBarPositionWatch {
         self.source = source
     }
 
+    private func schedulePull() {
+        scheduledPull?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.scheduledPull = nil
+            self.pull()
+        }
+        scheduledPull = work
+        queue.asyncAfter(deadline: .now() + pullDebounce, execute: work)
+    }
+
     private func pull() {
+        if MenuBarAgentWriteGuard.ignoresFileEvent() { return }
         if MenuBarPositionSync.userIsDragging {
             MenuBarPositionSync.dragTouchedFile = true
             return
@@ -1375,24 +1555,36 @@ final class MenuBarPositionWatch {
         }
         MenuBarPositionSync.acceptDragUntil = 0
         guard let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values else { return }
+        let fingerprint = MenuBarPositionSync.agentFingerprint(agent)
+        if fingerprint == lastSkippedAgentFingerprint { return }
         let defaults = UserDefaultsMenuBarPositions()
         let store = defaults.values
+        if !store.isEmpty, let fileAgent = MenuBarTrailingPositions.load(from: url)?.values,
+           !MenuBarPositionSync.needsPull(store: store, agent: fileAgent) {
+            lastSkippedAgentFingerprint = MenuBarPositionSync.agentFingerprint(fileAgent)
+            return
+        }
+        lastSkippedAgentFingerprint = fingerprint
         guard !store.isEmpty else {
             _ = MenuBarAgentOrder.adoptRoster(from: agent)
             return
         }
+        guard MenuBarPositionSync.needsPull(store: store, agent: agent) else { return }
         // Pin icons we already saved. A new icon stays unpinned until it has
         // been moved to the first spot right of the arrow.
         let known = MenuBarPositionSync.statusBundles(in: store)
         let sections = MenuBarAgentOrder.adoptRoster(from: agent, onlyBundles: known)
-        let result = MenuBarPositionSync.pull(store: store, agent: agent, sections: sections)
+        let pinnedBundles = Set(UserDefaultsPinnedSections().sections.keys)
+        let result = MenuBarPositionSync.pull(store: store, agent: agent, sections: sections,
+                                              pinnedBundles: pinnedBundles)
         if result.store != store {
             defaults.values = result.store
         }
-        guard result.agent != agent else { return }
+        let updates = MenuBarPositionSync.agentUpdates(desired: result.agent, current: agent)
+        guard !updates.isEmpty else { return }
         _ = MenuBarAgentOrder.adoptRoster(from: result.agent)
         do {
-            try MenuBarTrailingPositions(values: result.agent).write(to: url)
+            try MenuBarTrailingPositions.writeAgentUpdates(updates, to: url)
         } catch {
             return
         }

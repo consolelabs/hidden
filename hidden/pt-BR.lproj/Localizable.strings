@@ -81,6 +81,7 @@ Passos para ver os ícones sempre ocultos:
 "Icons" = "Ícones";
 "Appearance" = "Aparência";
 "Advanced" = "Avançado";
+"Loading…" = "Carregando…";
 "About" = "Sobre";
 "Hidden Bar is working" = "O Hidden Bar está funcionando";
 "Click the arrow in the menu bar, or press %@, to show hidden icons." = "Clique na seta na barra de menus ou pressione %@ para mostrar os ícones ocultos.";
@@ -129,7 +130,7 @@ Passos para ver os ícones sempre ocultos:
 "Show all icons when the microphone or camera turns on" = "Mostrar todos os ícones quando o microfone ou a câmera ligar";
 "So you see which app is using it. Click the arrow to hide again." = "Assim você vê qual app está usando. Clique na seta para ocultar de novo.";
 "Fade the arrow when icons are hidden" = "Esmaecer a seta quando os ícones estiverem ocultos";
-"The arrow turns almost invisible until you need it. It is still there to click." = "A seta fica quase invisível até você precisar dela. Ela continua lá para ser clicada.";
+"The arrow becomes invisible until you need it. It is still there to click." = "A seta fica invisível até você precisar dela. Ela continua lá para ser clicada.";
 "Each preview shows the arrow with icons hidden, then shown." = "Cada prévia mostra a seta com os ícones ocultos e, depois, visíveis.";
 "Show this window when Hidden Bar opens" = "Mostrar esta janela quando o Hidden Bar abrir";
 "Make room for icons while they are shown" = "Abrir espaço para os ícones enquanto estiverem visíveis";

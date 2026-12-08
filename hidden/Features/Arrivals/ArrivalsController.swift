@@ -105,12 +105,12 @@ final class ArrivalsController {
     // Starts listening. Safe to call twice.
     func start() {
         guard observer == nil else { return }
-        observer = center.addObserver(forName: .menuBarCatalogChanged, object: nil, queue: nil) { [weak self] note in
+        observer = center.addObserver(forName: .menuBarCatalogChanged, object: nil, queue: .main) { [weak self] note in
             let arrivals = note.userInfo?[MenuBarItemCatalog.arrivalsKey] as? [String] ?? []
             self?.catalogChanged(arrivals: arrivals)
         }
         // A timer set before a sleep may not count the sleep, so a wake re-checks every question.
-        wakeObserver = wakeCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { [weak self] _ in
+        wakeObserver = wakeCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.refresh()
         }
         refresh()

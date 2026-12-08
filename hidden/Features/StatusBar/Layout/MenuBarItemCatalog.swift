@@ -105,7 +105,7 @@ final class MenuBarItemCatalog {
         state = MenuBarCatalogState(firstSeen: stored.map { $0.mapValues { Date(timeIntervalSince1970: $0) } })
         state.apply(table: pinnedTable())
         entries = makeEntries()
-        observers.append((center, center.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: nil) { [weak self] _ in
+        observers.append((center, center.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.pinnedSectionsChanged()
         }))
     }
@@ -142,7 +142,7 @@ final class MenuBarItemCatalog {
     func observeLaunches(on centers: [NotificationCenter]) {
         for launchCenter in centers {
             for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-                observers.append((launchCenter, launchCenter.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                observers.append((launchCenter, launchCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                     self?.refreshRunning()
                 }))
             }

@@ -245,6 +245,14 @@ final class SystemOverflowTests: XCTestCase {
         XCTAssertEqual(result, ["b.app"])
     }
 
+    func test_hiddenAppAbsentFromMenuBarAgentIsInOverflowWithoutInventory() {
+        let result = SystemOverflowExpandMatcher.bundlesInOverflow(
+            hidden: ["a.app", "b.app"], running: ["a.app", "b.app"], inventory: [],
+            indicators: [mainButton], displays: MenuBarDisplay.displays(screenFrames: [main, portrait]),
+            primaryScreenMaxY: primaryMaxY, agentListedBundles: ["a.app"])
+        XCTAssertEqual(result, ["b.app"])
+    }
+
     func test_nothingIsInOverflowWithoutAButton() {
         XCTAssertEqual(overflowed(hidden: ["a.app"], inventory: [], indicators: []), [])
     }

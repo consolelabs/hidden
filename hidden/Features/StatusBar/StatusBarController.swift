@@ -90,7 +90,7 @@ class StatusBarController: MenuBarItemProvider {
             }
         },
         isSuspended: { [weak self] in self?.isPresenting ?? false },
-        screens: ScreenBand.live)
+        screens: { [weak self] in self?.menuBarBands() ?? ScreenBand.live() })
     // Tests stand in for presentation mode, which would hold a real restriction.
     var presentingOverride: Bool?
     // True while the arrow's context menu is up.
@@ -139,17 +139,21 @@ class StatusBarController: MenuBarItemProvider {
     #if HIDDENBAR_NATIVE_VISIBILITY
     private var pinnedDragMonitor: PinnedDragMonitor?
     #endif
+    private var cachedMenuBarBands: [ScreenBand]?
 
     // True while the pointer sits in any screen's menubar band (the strip between
     // visibleFrame.maxY and frame.maxY, which is the menubar's exact height there).
     // On fullscreen spaces the menubar is hidden and the band collapses to ~zero,
     // so this returns false there: intentional, no visible menubar = no deferral.
     private var isMouseInMenuBar: Bool {
-        let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.contains { screen in
-            mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
-                && mouse.y >= screen.visibleFrame.maxY && mouse.y <= screen.frame.maxY
-        }
+        MenuBarBand.contains(NSEvent.mouseLocation, in: menuBarBands())
+    }
+
+    private func menuBarBands() -> [ScreenBand] {
+        if let cachedMenuBarBands { return cachedMenuBarBands }
+        let bands = ScreenBand.live()
+        cachedMenuBarBands = bands
+        return bands
     }
 
     // The preferences window is an ordinary app window, not in the menu bar, so
@@ -274,7 +278,13 @@ class StatusBarController: MenuBarItemProvider {
         NSLog("HoverToExpand: enabled, installing global mouse monitor")
         hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             guard let self = self else { return }
-            guard self.isCollapsed && self.isMouseInMenuBar else {
+            let mouse = NSEvent.mouseLocation
+            guard MenuBarBand.contains(mouse, in: self.menuBarBands()) else {
+                self.hoverDwellTimer?.invalidate()
+                self.hoverDwellTimer = nil
+                return
+            }
+            guard self.isCollapsed else {
                 self.hoverDwellTimer?.invalidate()
                 self.hoverDwellTimer = nil
                 return
@@ -301,9 +311,11 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleScreenParametersChanged() {
         // Re-apply the recomputed length to the LIVE item when collapsed, or a
         // display hot-plug leaves the separator at a stale length (PR #354).
+        cachedMenuBarBands = nil
         let wasCollapsed = isCollapsed
         menuBarEngine.invalidateLayout()
         #if HIDDENBAR_NATIVE_VISIBILITY
+        SystemOverflowNotice.shared.invalidateCachedChecks()
         presentationController?.syncMirror()
         #endif
         if wasCollapsed && Preferences.areSeparatorsHidden {
