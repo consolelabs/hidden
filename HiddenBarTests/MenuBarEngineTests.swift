@@ -1303,6 +1303,83 @@ final class UnkeepableItemsOptInTests: XCTestCase {
     }
 }
 
+// A Live Activity lands left of the arrow and cannot be dragged out (#610). With
+// the macOS extras row pinned to Visible and the pause switch on, the bar stays
+// whole for it, wherever it sits.
+final class PinnedSystemExtrasTests: XCTestCase {
+    private let focus = "com.apple.menuextra.focusmode"
+    private let siri = "com.apple.menuextra.siri"
+
+    func testEverySystemExtraIsListedWhereverItSitsAndOnlyTheOnesRightOfTheArrowAreVisible() {
+        let layout = MenuBarLayoutResolver.resolve(inventory: [systemExtra(focus, x: 1400), systemExtra(siri, x: 1100)],
+                                                   separatorFrame: separator, alwaysHiddenSeparatorFrame: nil,
+                                                   isLTR: true, excludingBundle: nil)
+        XCTAssertEqual(layout.unprovenSystemItems, [focus, siri])
+        XCTAssertEqual(layout.unprovenVisibleSystemItems, [focus])
+    }
+
+    func testCountingExtrasAsVisibleAddsTheOnesLeftOfTheArrowOnce() {
+        var layout = MenuBarLayout(sections: [:])
+        layout.unprovenSystemItems = [focus, siri]
+        layout.unprovenVisibleSystemItems = [focus]
+        layout.countSystemExtrasAsVisible()
+        layout.countSystemExtrasAsVisible()
+        XCTAssertEqual(layout.unprovenVisibleSystemItems, [focus, siri])
+    }
+
+    private func collapse(extrasSection: MenuBarSection?, pinsSections: Bool = true,
+                          pausesHiding: Bool = true) -> (requests: Int, results: [CollapseResult], engine: NativeVisibilityEngine) {
+        let items = FakeItems()
+        let inventory = FakeInventory()
+        let clockItem = systemExtra("com.apple.menuextra.clock", x: 1500)
+        // Focus sits left of the arrow, as a new Live Activity does.
+        inventory.items = [systemExtra(focus, x: 1100), clockItem, item("com.app", x: 1400)]
+        let visibility = FakeVisibility()
+        let table = InMemorySectionMemory()
+        if let extrasSection { table.sections[MenuBarLayoutResolver.systemExtrasBundle] = extrasSection }
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                            ownBundleIdentifier: "com.dwarvesv.minimalbar",
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] },
+                                            isLTR: { true },
+                                            pausesHidingForUnkeepableItems: { pausesHiding },
+                                            pinnedSections: table,
+                                            pinsSections: { pinsSections })
+        engine.scheduleVisibilityCheck = { $0() }
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        // macOS drops the extra from Accessibility once it hid it.
+        inventory.items = [clockItem, item("com.app", x: 1400)]
+        visibility.succeed(0)
+        return (visibility.requests.count, results, engine)
+    }
+
+    func testPinnedVisibleExtrasKeepTheBarWholeWhenMacOSHidesOneLeftOfTheArrow() {
+        let (_, results, engine) = collapse(extrasSection: .visible)
+        XCTAssertEqual(results, [.refused(.unkeepableIcons(names: ["Focus"]))])
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertNil(engine.currentHold, "nothing stays held")
+    }
+
+    func testExtrasPinnedHiddenStillCollapseWhenOneSitsLeftOfTheArrow() {
+        let (_, results, engine) = collapse(extrasSection: .hidden)
+        XCTAssertEqual(results, [.collapsed])
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testWithoutPinnedSectionsThePositionStillDecides() {
+        let (_, results, _) = collapse(extrasSection: .visible, pinsSections: false)
+        XCTAssertEqual(results, [.collapsed])
+    }
+
+    func testPinnedVisibleExtrasDoNothingWithoutThePauseSwitch() {
+        let (_, results, engine) = collapse(extrasSection: .visible, pausesHiding: false)
+        // Every app and extra is pinned visible here, so the collapse hides nothing.
+        XCTAssertEqual(results, [.collapsedNothingHidden])
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+}
+
 // MARK: - Native engine
 
 final class NativeVisibilityEngineTests: XCTestCase {
@@ -1619,6 +1696,49 @@ final class NativeVisibilityEngineTests: XCTestCase {
             XCTAssertFalse(SystemMenuBarClock.isOnClock(CGPoint(x: 798, y: 26), frame: paddedClock, isLTR: isLTR),
                            "a corner stays outside")
         }
+    }
+
+    // The clock item is 22 pt tall (y 4 to 26) in a 30 pt bar, and its hosting group
+    // spans the bar. macOS opens Notification Center for a click anywhere in that
+    // height (measured on 27.2.1), so the click test takes the group's vertical
+    // extent; a click flicked up to the screen's top edge is on the clock.
+    private let clockItem = CGRect(x: 816, y: 4, width: 123, height: 22)
+    private let clockHost = CGRect(x: 816, y: 0, width: 124, height: 30)
+
+    func testClockClickFrameTakesTheWholeBarHeightFromTheHostingGroup() {
+        let frame = SystemMenuBarClock.clickFrame(item: clockItem, host: clockHost)
+        XCTAssertEqual(frame, CGRect(x: 816, y: 0, width: 123, height: 30))
+        for y in [0.5, 1.5, 3.5, 4.5, 15, 25.5, 26.5, 28.5, 29.5] as [CGFloat] {
+            XCTAssertTrue(SystemMenuBarClock.isOnClock(CGPoint(x: 870, y: y), frame: frame, isLTR: true), "y \(y) is on the clock")
+            XCTAssertTrue(SystemMenuBarClock.isOnClock(CGPoint(x: 870, y: y), frame: frame, isLTR: false), "y \(y) is on the clock, mirrored")
+        }
+        XCTAssertFalse(SystemMenuBarClock.isOnClock(CGPoint(x: 870, y: 30), frame: frame, isLTR: true), "below the bar")
+        XCTAssertFalse(SystemMenuBarClock.isOnClock(CGPoint(x: 870, y: -0.5), frame: frame, isLTR: true), "above the screen")
+    }
+
+    func testClockClickFrameKeepsTheItemsHorizontalExtentAndFallsBackToTheItem() {
+        let wideHost = CGRect(x: 600, y: 0, width: 340, height: 30)
+        XCTAssertEqual(SystemMenuBarClock.clickFrame(item: clockItem, host: wideHost).minX, 816)
+        XCTAssertEqual(SystemMenuBarClock.clickFrame(item: clockItem, host: wideHost).width, 123)
+        XCTAssertEqual(SystemMenuBarClock.clickFrame(item: clockItem, host: nil), clockItem)
+        XCTAssertEqual(SystemMenuBarClock.clickFrame(item: clockItem, host: .zero), clockItem)
+        let insideHost = CGRect(x: 816, y: 6, width: 123, height: 12)
+        XCTAssertEqual(SystemMenuBarClock.clickFrame(item: clockItem, host: insideHost), clockItem,
+                       "a host smaller than the item never shrinks it")
+    }
+
+    func testAClickAtTheTopEdgeOfTheBarIsAClockClick() {
+        let frame = SystemMenuBarClock.clickFrame(item: clockItem, host: clockHost)
+        let verdict = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
+                                              location: CGPoint(x: 870, y: 1.5),
+                                              clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
+        XCTAssertEqual(verdict.clock, frame)
+        XCTAssertNil(verdict.note, "nothing is dropped")
+        let bottom = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
+                                             location: CGPoint(x: 870, y: 28.5),
+                                             clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
+        XCTAssertEqual(bottom.clock, frame)
+        XCTAssertNil(bottom.note)
     }
 
     func testReplayKeepsAPointerInThePaddingAndCentresOtherwise() {

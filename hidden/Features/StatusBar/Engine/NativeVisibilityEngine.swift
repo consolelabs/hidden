@@ -576,6 +576,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 observed: &observed, table: &table)
+                // Pinned to Visible, the macOS extras row decides for every extra, also one
+                // macOS put left of the arrow: the pause switch keeps the bar whole for it (#610).
+                if layout.sections[MenuBarLayoutResolver.systemExtrasBundle] == .visible {
+                    layout.countSystemExtrasAsVisible()
+                }
                 self.sectionMemory.sections = observed
                 self.pinnedSections.sections = table
                 tableChanged = table != tableBefore
