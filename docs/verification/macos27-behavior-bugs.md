@@ -23,7 +23,7 @@ AXGroup | desc=group | x=816 y=0 w=123 h=30
 Verdict: PASS
 ```
 
-Control, Hidden Bar quit: macOS opens Notification Center for a click at every height of the bar.
+Control, Hidden Bar quit: macOS opens Notification Center for a click at every height of the bar. (One earlier screenshot at 28.5 pt showed no panel; screenshots in this guest can lag the screen, and the cause was not pinned down. The sweep below reads the panel state after each click, and the fixed-build run further down opens the panel at 28.5 pt through Hidden Bar's replay, which would not work if macOS rejected a click at that height.)
 
 ```
 Command: hb-vnc mclick 1750,<y> at the clock (1 pt = 2 px), Hidden Bar not running, then read the panel
@@ -246,3 +246,6 @@ Verdict: PASS
 - The #633 hold-and-replay of a click that lands during a hide-list swap: the swap lasts about 100 ms and cannot be timed over VNC, so it is covered by the existing unit tests only.
 - `HiddenTests` (they launch the app as test host) were not run: the test guests have no Xcode, and the rule is no app tests on the Mini's desktop.
 - Command-drag of a Live Activity (the second half of #610): Command-drag does not register over VNC on 27.3, so neither outcome is claimed.
+- The pinned "macOS extras" row can go back to Hidden when an extra comes or goes (the resolver reads the change of position as a drag). `testThePinnedExtrasRowFollowsAPositionChangeUnlessDragsAreIgnored` shows it, and that "Ignore drags" on the row prevents it. Exempting the row in code is a product call and is not part of this change.
+- The text of the arrow notice still says the items "sit right of the arrow"; for a Live Activity left of it that is wrong. Changing it touches every locale and is not part of this change.
+- #603: the arrow frame was not measured before and after the section read; one read on `hb-macos2721` (a quick expand and collapse with an always-hidden app pinned) logged an inventory but no "arrow at" line and no timeout line, which is not explained.

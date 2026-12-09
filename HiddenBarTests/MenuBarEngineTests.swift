@@ -1327,6 +1327,30 @@ final class PinnedSystemExtrasTests: XCTestCase {
         XCTAssertEqual(layout.unprovenVisibleSystemItems, [focus, siri])
     }
 
+    func testALiveActivityHasAReadableName() {
+        XCTAssertEqual(NativeVisibilityEngine.displayName(ofSystemItem: "live-activity-pill-com.apple.ClockAngel"), "Live Activity")
+        XCTAssertEqual(NativeVisibilityEngine.displayName(ofSystemItem: "com.apple.menuextra.focusmode"), "Focus")
+    }
+
+    // The extras share one table key, so an extra that comes or goes moves the
+    // position the read reports, and the resolver counts that as a drag. Known:
+    // the row goes back to Hidden unless "Ignore drags" is ticked on it.
+    func testThePinnedExtrasRowFollowsAPositionChangeUnlessDragsAreIgnored() {
+        let extras = MenuBarLayoutResolver.systemExtrasBundle
+        func resolve(ignoring: Set<String>) -> MenuBarSection? {
+            var observed: [String: MenuBarSection] = [extras: .hidden]   // the pill sat left of the arrow
+            var table: [String: MenuBarSection] = [extras: .visible]     // the user pinned it Visible
+            // Focus shows right of the arrow, then goes off while the pill is still left of it.
+            for position in [MenuBarSection.visible, .hidden] {
+                _ = PinnedSectionResolver.resolve(read: [extras: position], launchedSinceRead: [],
+                                                  ignoringDrags: ignoring, observed: &observed, table: &table)
+            }
+            return table[extras]
+        }
+        XCTAssertEqual(resolve(ignoring: []), .hidden, "without Ignore drags the pin goes back to Hidden")
+        XCTAssertEqual(resolve(ignoring: [extras]), .visible, "with Ignore drags it holds")
+    }
+
     private func collapse(extrasSection: MenuBarSection?, pinsSections: Bool = true,
                           pausesHiding: Bool = true) -> (requests: Int, results: [CollapseResult], engine: NativeVisibilityEngine) {
         let items = FakeItems()

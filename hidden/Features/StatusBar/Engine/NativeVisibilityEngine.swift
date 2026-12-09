@@ -1575,6 +1575,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     // "com.apple.menuextra.now-playing" -> "Now Playing".
     static func displayName(ofSystemItem identifier: String) -> String {
+        // "live-activity-pill-com.apple.ClockAngel": the app part is not a name to show.
+        if identifier.hasPrefix("live-activity-pill") { return "Live Activity" }
         let known = ["focusmode": "Focus", "now-playing": "Now Playing", "user": "User",
                      "siri": "Siri", "stagemanager": "Stage Manager", "timemachine": "Time Machine"]
         let name = identifier.components(separatedBy: ".").last ?? identifier

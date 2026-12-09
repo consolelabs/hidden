@@ -289,8 +289,9 @@ struct MenuBarLayout: Equatable {
     // their bundle can try to keep them, so the engine checks they stay shown.
     var unprovenVisibleSystemItems: [String] = []
     // Every such system extra, wherever it sits. A new one (a Live Activity) lands
-    // left of the arrow and cannot be ⌘-dragged out, so where it sits does not say
-    // whether the user wants it shown (#610).
+    // left of the arrow, and the reporter of #610 could not ⌘-drag it out (not
+    // measured here: ⌘-drag does not register over VNC on 27.3), so where it sits
+    // does not say whether the user wants it shown.
     var unprovenSystemItems: [String] = []
     // Apps macOS will not keep although their bundle id is allowed, by bundle,
     // with the name Preferences shows. Kept whatever section they are in, as
