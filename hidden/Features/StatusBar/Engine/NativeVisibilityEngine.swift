@@ -197,6 +197,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // (`pausesHidingForUnkeepableItems`) keeps the whole bar shown instead.
     private var unkeepableSystemItems: Set<String> = []
     private let pausesHidingForUnkeepableItems: () -> Bool
+    // The switch as `pauseHidingDidChange` last saw it, so an unrelated
+    // preference change is told apart from a flip of this one.
+    private var pauseWasOn: Bool
     // True while an alert of the app is on screen: the system's Accessibility
     // prompt would cover it, and the app has no Dock icon to bring it back.
     private let defersAuthorizationPrompt: () -> Bool
@@ -235,6 +238,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         self.pinnedSections = pinnedSections
         self.pinsSections = pinsSections
         self.pausesHidingForUnkeepableItems = pausesHidingForUnkeepableItems
+        pauseWasOn = pausesHidingForUnkeepableItems()
         self.defersAuthorizationPrompt = defersAuthorizationPrompt
         self.inventory = inventory
         self.visibility = visibility
@@ -338,9 +342,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 self.state = .expanded
                 return completion(.unavailable)
             }
-            if !self.holdsPresentationList, self.pausesHidingForUnkeepableItems(),
-               let blocker = layout.keepWholeBlocker(unkeepableSystemItems: self.unkeepableSystemItems) {
+            if let blocker = self.pauseBlocker(in: layout) {
                 self.logUnavailableOnce("NativeVisibility: hiding unavailable: an icon right of the arrow cannot be kept visible, so the bar stays whole", detail: blocker.reason)
+                // An expanded bar can hold a restriction for the always-hidden
+                // section; left held, macOS would go on hiding the blocker.
+                self.revealAll()
                 self.state = .expanded
                 return completion(.refused(.unkeepableIcons(names: blocker.names)))
             }
@@ -453,6 +459,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
         withLayout { [weak self] layout in
             guard let self = self else { return }
+            if let blocker = self.pauseBlocker(in: layout) {
+                self.logUnavailableOnce("NativeVisibility: hiding unavailable: an icon right of the arrow cannot be kept visible, so the bar stays whole", detail: blocker.reason)
+                return self.revealAll()
+            }
             guard let wanted = self.hold(whenBar: .expanded, layout: layout) else {
                 return self.revealAll()
             }
@@ -468,6 +478,28 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func revealAll() {
         releaseAssertion()
         setSeparatorsVisible(true)
+    }
+
+    // Why nothing may be hidden now, when the pause switch is on and an icon
+    // right of the arrow cannot be kept visible. The one answer for a collapse
+    // and for an expanded bar that would hide the always-hidden section; the
+    // strict presentation list outranks it.
+    private func pauseBlocker(in layout: MenuBarLayout?) -> (reason: String, names: [String])? {
+        guard !holdsPresentationList, pausesHidingForUnkeepableItems(), let layout = layout else { return nil }
+        return layout.keepWholeBlocker(unkeepableSystemItems: unkeepableSystemItems)
+    }
+
+    // The pause switch may have flipped (the controller calls this for every
+    // preference change, so it compares). On an expanded bar the held
+    // restriction for the always-hidden section is re-decided at once: dropped
+    // while an icon cannot be kept visible, taken again when the switch is off.
+    // A collapsed bar is left to its next collapse.
+    func pauseHidingDidChange() {
+        let pauses = pausesHidingForUnkeepableItems()
+        guard pauses != pauseWasOn else { return }
+        pauseWasOn = pauses
+        guard state == .expanded else { return }
+        applyExpandedPresentation()
     }
 
     // The sections as the user arranged them. Read fresh only from an
@@ -1276,6 +1308,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func reconcileHold(superseding: Bool = false) {
         guard assertion != nil, state != .calibrating else { return }
         guard superseding || generation == assertionGeneration else { return }
+        // An expanded bar holds a restriction only for the always-hidden section.
+        if state == .expanded, pauseBlocker(in: layout) != nil {
+            return revealAll()
+        }
         guard let wanted = hold(whenBar: state, layout: layout), wanted != (inFlightHold ?? currentHold) else { return }
         NSLog("NativeVisibility: holding \(wanted.bundles.count) apps (was \(assertionBundles.count)); newly allowed \(Set(wanted.bundles).subtracting(assertionBundles).sorted())")
         activate(wanted, keepingHeldOnFailure: true) { [weak self] succeeded in

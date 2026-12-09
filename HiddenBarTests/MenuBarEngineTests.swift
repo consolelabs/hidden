@@ -5225,3 +5225,219 @@ final class ClockClickReplayTests: XCTestCase {
         XCTAssertTrue(throttle.allows(.outsideMenuBar, at: 106))
     }
 }
+
+// MARK: - Pause hiding and the always-hidden section (#637)
+
+// An app run from outside /Applications is allowed but macOS hides it anyway
+// whenever a restriction is held. With "Pause hiding" on, nothing may stay
+// hidden for it: not on a collapse, and not on an expanded bar that holds a
+// restriction only for the always-hidden section.
+final class PauseHidingAlwaysHiddenTests: XCTestCase {
+    private let own = "com.dwarvesv.minimalbar"
+    private let blocker = "com.synology.drive"
+    private var items: FakeItems!
+    private var inventory: FakeInventory!
+    private var visibility: FakeVisibility!
+    private var pause = false
+    private var pins = false
+
+    override func setUp() {
+        super.setUp()
+        items = FakeItems()
+        inventory = FakeInventory()
+        inventory.items = [outsideApp(blocker, x: 1400), item("com.hidden", x: 1100)]
+        visibility = FakeVisibility()
+        pause = false
+        pins = false
+    }
+
+    private func makeEngine() -> NativeVisibilityEngine {
+        let items = self.items!
+        let table = InMemorySectionMemory()
+        table.sections = [blocker: .visible, "com.hidden": .hidden]
+        return NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                      ownBundleIdentifier: own,
+                                      itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                      displays: { [mainDisplay] },
+                                      isLTR: { true },
+                                      pausesHidingForUnkeepableItems: { [unowned self] in pause },
+                                      pinnedSections: table,
+                                      pinsSections: { [unowned self] in pins })
+    }
+
+    // The bar expanded with the always-hidden section hidden and the restriction landed.
+    private func expandedHoldingAlwaysHidden(_ engine: NativeVisibilityEngine) -> FakeAssertion {
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(visibility.requests.count, 1, "the always-hidden section is held")
+        return visibility.succeed(0)
+    }
+
+    // Given the always-hidden section on and an app from outside /Applications right of the arrow
+    // When the bar expands with the pause switch on
+    // Then no restriction is held and the always-hidden section shows, so the app is not hidden
+    func testExpandedBarHoldsNothingWhilePausedForABlocker() {
+        pause = true
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+
+        XCTAssertEqual(visibility.requests.count, 0, "macOS would hide the app although it is allowed")
+        XCTAssertNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true, "the whole bar shows")
+    }
+
+    // Control: same bar with the switch off
+    func testExpandedBarStillHoldsAlwaysHiddenWithPauseOff() {
+        let engine = makeEngine()
+        _ = expandedHoldingAlwaysHidden(engine)
+
+        XCTAssertEqual(engine.currentHold?.bundles.sorted(), ["com.hidden", blocker].sorted())
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false, "the always-hidden section stays hidden")
+    }
+
+    // Control: switch on but nothing that macOS hides
+    func testExpandedBarStillHoldsAlwaysHiddenWithoutABlocker() {
+        pause = true
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+
+        XCTAssertEqual(visibility.requests.count, 1)
+        visibility.succeed(0)
+        XCTAssertNotNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+    }
+
+    // Given the always-hidden restriction held on an expanded bar
+    // When the switch is on and a collapse is refused for the blocker
+    // Then the held restriction is dropped and the always-hidden section shows
+    func testPausedCollapseReleasesTheHeldAlwaysHiddenRestriction() {
+        let engine = makeEngine()
+        let held = expandedHoldingAlwaysHidden(engine)
+
+        pause = true
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+
+        XCTAssertEqual(results, [.refused(.unkeepableIcons(names: ["iStat Menus"]))])
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(held.isInvalidated, "left held, macOS would go on hiding the app")
+        XCTAssertNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(visibility.requests.count, 1, "no new restriction")
+    }
+
+    // Given pinned sections, where the controller hides the separators before it collapses,
+    // and that expanded restriction still in flight
+    // When the collapse is refused for the blocker and the restriction lands afterwards
+    // Then it is dropped as it lands
+    func testPausedCollapseUnderPinnedSectionsDropsARestrictionStillInFlight() {
+        pins = true
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(visibility.requests.count, 1)
+
+        pause = true
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        let late = visibility.succeed(0)
+
+        XCTAssertEqual(results, [.refused(.unkeepableIcons(names: ["iStat Menus"]))])
+        XCTAssertTrue(late.isInvalidated)
+        XCTAssertNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+    }
+
+    // Given the restriction held and the blocker gone before the next collapse
+    // When the collapse runs with the switch on
+    // Then it hides as usual: nothing stayed latched by the refusal
+    func testCollapseHidesAgainOnceTheBlockerIsGone() {
+        let engine = makeEngine()
+        _ = expandedHoldingAlwaysHidden(engine)
+        pause = true
+        engine.collapse { _ in }
+
+        inventory.items = [item("com.visible", x: 1400), item("com.hidden", x: 1100)]
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        XCTAssertEqual(visibility.requests.count, 2)
+        visibility.succeed(1)
+
+        XCTAssertEqual(results, [.collapsed])
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(visibility.requests[1].bundles, [own, "com.visible"])
+    }
+
+    // Given the always-hidden restriction held and a blocker right of the arrow
+    // When the pause switch is turned on
+    // Then the restriction is dropped at once, without waiting for a collapse
+    func testTurningPauseOnReleasesTheHeldRestrictionAtOnce() {
+        let engine = makeEngine()
+        let held = expandedHoldingAlwaysHidden(engine)
+
+        pause = true
+        engine.pauseHidingDidChange()
+
+        XCTAssertTrue(held.isInvalidated)
+        XCTAssertNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(visibility.requests.count, 1)
+    }
+
+    // Given the restriction dropped for the pause switch
+    // When the switch is turned off
+    // Then the always-hidden section is held again
+    func testTurningPauseOffHoldsAlwaysHiddenAgain() {
+        pause = true
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(visibility.requests.count, 0)
+
+        pause = false
+        engine.pauseHidingDidChange()
+        XCTAssertEqual(visibility.requests.count, 1)
+        visibility.succeed(0)
+
+        XCTAssertNotNil(engine.currentHold)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+    }
+
+    // The controller calls the hook for every preference change.
+    func testAnUnrelatedPreferenceChangeLeavesTheRestrictionAlone() {
+        let engine = makeEngine()
+        let held = expandedHoldingAlwaysHidden(engine)
+
+        engine.pauseHidingDidChange()
+        engine.pauseHidingDidChange()
+
+        XCTAssertFalse(held.isInvalidated)
+        XCTAssertEqual(visibility.requests.count, 1)
+    }
+
+    // A collapsed bar is left to its next collapse.
+    func testTurningPauseOnLeavesACollapsedBarAlone() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        let held = visibility.succeed(0)
+
+        pause = true
+        engine.pauseHidingDidChange()
+
+        XCTAssertFalse(held.isInvalidated)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // Given the restriction held and the switch turned on without the hook
+    // When an app launches and the held list is recomputed
+    // Then the expanded bar drops the restriction instead of swapping it
+    func testAnAppLaunchDoesNotRenewTheRestrictionWhilePausedForABlocker() {
+        let engine = makeEngine()
+        let held = expandedHoldingAlwaysHidden(engine)
+
+        pause = true
+        engine.applicationLaunched("com.new.app")
+
+        XCTAssertTrue(held.isInvalidated)
+        XCTAssertNil(engine.currentHold)
+        XCTAssertEqual(visibility.requests.count, 1)
+    }
+}
