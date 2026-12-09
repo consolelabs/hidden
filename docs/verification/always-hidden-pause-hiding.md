@@ -147,7 +147,48 @@ Test names that contain "Pause", "Hold" or "Blocker" are shown as the runner pri
 
 ## macOS 27.2.1 guest
 
-VM_SECTION_TODO
+Guest `hb-macos2721`, macOS 27.2.1 (26B131), 1920x1200 (960x600 pt, bar 30 pt). Guest audio muted at boot (`osascript ... output muted true`, read back `true`). Hidden Bar builds: Developer ID signed (team W777S7V8TN), built from trusted refs by the gate kit's `hb-vm-build`, never run on the build host.
+
+| Build | Ref | Version | CDHash |
+|---|---|---|---|
+| Control | `develop` 7f44a68 | 1.13.4 (25) | `b64a4a3a56de6554d535c785196ef6d88ff886c5` |
+| Fix | this branch, 76a7538 (same engine code as 7ec9ef4) | 1.13.4 (25) | `b0b462329c36283b1fe7e56f107839e364f7fc2f` |
+| Original in the guest, put back at the end | released 1.13.4 | 1.13.4 | `29dd50b102006c61c3f43f4c2e53c4ac07abac72` |
+
+The app that macOS hides: **iStat Menus Menubar**, run from `~/Library/Application Support/iStat Menus 7/` (outside `/Applications`), pinned to Visible in Settings > Icons (`pinnedSections` = 0), Always Hidden section on, Pinned sections on (default), "Hide icons again" off. This is the situation of the issue: Settings > Advanced lists it under the pause switch ("Seen on this Mac: iStat Menus Menubar", `*-2b-*.png`). Synology Drive Client is installed in the guest but not signed in, so its menu bar part does not run; iStat is the same class (an allowed app that runs outside Applications). The arrow sits at x=646 pt; iStat items sit on both sides of it. The Always Hidden section is hidden and shown with the arrow's right-click set to "Show always-hidden icons" (the same call as Option-click, `showHideSeparatorsAndAlwayHideArea`); for Settings the right-click was set back to "Show menu". All clicks went in over VNC; the pause switch in the second scenario is the real switch in Settings > Advanced (VNC click), not `defaults write`.
+
+All screenshots are in `always-hidden-pause-hiding/`: menu bar strips of the right 1140 px of the 1920 px frame, or the whole frame where the Settings window matters.
+
+### 1. Pause switch on from the start; show, then hide the Always Hidden section
+
+Preset (app quit): pause = on, right-click = show always-hidden. Launch, then two right-clicks on the arrow. Hidden Bar's log goes to `/tmp/hb.log` (`open --stderr`).
+
+| Step | Control (7f44a68) | Fix (76a7538) |
+|---|---|---|
+| Launch | Collapse refused, bar whole, iStat visible: `hiding unavailable: ... they sit right of the arrow: ["iStat Menus Menubar"]` (`red-1a-launch-whole-bar.png`) | same |
+| Right-click 1 (show the section), right-click 2 (hide it again) | **every iStat item is gone, left and right of the arrow** (`red-1b-after-hide-always-hidden.png`). The log shows a fresh read (`arrow at x=646.0; visible [..., "com.bjango.istatmenus.status"]`) and no refusal: the expanded bar took a restriction | **iStat stays visible**, the Always Hidden separator `\|` stays in the bar (`green-1-after-hide-always-hidden.png`). Same two reads in the log, `areSeparatorsHidden` = 1 afterwards |
+
+Control verdict: RED, as expected (the bug). Fix verdict: PASS.
+
+### 2. Switch off, restriction held; turn the switch on, off, on in Settings > Advanced
+
+Preset: pause = off. Launch (collapses as before), click the arrow to expand: the restriction for the Always Hidden section is held and macOS hides iStat (`red-2a-held-pause-off.png`, `green-2a-held-pause-off.png`, both show the bar without iStat, which is the switch-off behavior). Open Settings > Advanced and click the pause switch.
+
+| Step | Control (7f44a68) | Fix (76a7538) |
+|---|---|---|
+| Switch on | **iStat stays gone**, nothing in the log (`red-2b-switch-on-iStat-still-gone.png`: switch on, Advanced lists iStat, bar has no iStat) | **iStat is back at once**, the Always Hidden separator shows, log `hiding unavailable: an icon right of the arrow cannot be kept visible, so the bar stays whole` (`green-2b-switch-on-iStat-back.png`) |
+| Switch off | not run | the restriction is held again: iStat gone, section hidden (`green-2c-switch-off-held-again.png`) |
+| Switch on again | not run | whole again (`green-2d-switch-on-whole-again.png`) |
+
+Control verdict: RED, as expected. Fix verdict: PASS. After the three flips the process was alive (RSS about 120 MB) and the log held five lines for the whole scenario: no loop.
+
+### 3. Arrow clicks with the switch on (fix only)
+
+Three left-clicks on the arrow with the switch on: the bar stays whole every time and iStat stays visible (`green-3-after-arrow-clicks.png`); the log shows two section reads for the three clicks and no restriction.
+
+### Guest cleanup
+
+The original 1.13.4 was put back into `/Applications` (CDHash above, read back), the two test builds are kept under the guest's `~/hb-swap/`, the Hidden Bar preferences were put back (pause off, iStat pinned Always hidden, auto-hide on, right-click key removed), and `lume stop hb-macos2721` ran: `lume ls` shows every VM `stopped`.
 
 ## Not proven
 
