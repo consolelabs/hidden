@@ -4866,17 +4866,35 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
     }
 
     // Given a launched app that never lists an item
-    // When the three reads (1 s, 3 s, 10 s after the start) all come back empty
+    // When every read (up to 450 s after the start) comes back empty
     // Then it stops there
     func testTheReadsAreBounded() {
         let engine = heldEngine()
         engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
         visibility.succeed(visibility.requests.count - 1)
-        time.advance(to: 120)
+        time.advance(to: 900)
         XCTAssertEqual(inventory.pidReads.count, NativeVisibilityEngine.launchReadWaits.count)
-        XCTAssertEqual(NativeVisibilityEngine.launchReadWaits.reduce(0, +), 10)
+        XCTAssertEqual(NativeVisibilityEngine.launchReadWaits.reduce(0, +), 450)
         XCTAssertTrue(launchReads.isEmpty)
         XCTAssertNil(table.sections["com.new"])
+    }
+
+    // Given an app that puts its icon up 80 s after it started (it signs in first)
+    // When the reads go on past the first ten seconds
+    // Then it is found and listed, which the first three reads alone missed (#612)
+    func testAnIconThatAppearsEightySecondsAfterTheStartIsStillListed() {
+        let engine = heldEngine()
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 60)
+        XCTAssertNil(table.sections["com.new"], "no icon yet")
+        inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
+        time.advance(to: 90)
+        XCTAssertEqual(table.sections["com.new"], .visible)
+        XCTAssertEqual(launchReads.count, 1)
+        let reads = inventory.pidReads.count
+        time.advance(to: 900)
+        XCTAssertEqual(inventory.pidReads.count, reads, "no read after it was found")
     }
 
     // Given a launched app waiting for its read

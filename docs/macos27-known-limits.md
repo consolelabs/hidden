@@ -20,6 +20,8 @@ Settings > Advanced > **Pause hiding while macOS shows Now Playing, Focus and si
 
 While one of those items shows, Hidden Bar hides nothing, so the item stays visible. The price is that your other icons stay visible too, for as long as the item is on screen. With iStat Menus that means for as long as iStat runs: checked on 1.13.4, the bar stays whole on every collapse, with the log line `hiding unavailable: an icon right of the arrow cannot be kept visible, so the bar stays whole`. If you want iStat hidden like the rest, leave the switch off and put iStat left of the arrow.
 
+A new Live Activity (a Clock timer, say) lands left of the arrow on macOS 27.3, and macOS does not let you ⌘-drag it out. With Pinned sections on, set the "macOS extras (Focus, Now Playing...)" row in Settings > Icons to Visible: with the pause switch on, Hidden Bar then keeps the bar whole while such an item shows, wherever macOS put it. (Pinned sections is on by default. The "macOS extras" row is listed after Hidden Bar has seen one of these items.)
+
 ## Limit of the workaround
 
 If an item appears while the bar is already collapsed (a scheduled Focus turning on, music starting), it stays hidden until the next expand. macOS does not report the item to apps while hiding is on, so Hidden Bar cannot see it. Expanding the bar once fixes it.

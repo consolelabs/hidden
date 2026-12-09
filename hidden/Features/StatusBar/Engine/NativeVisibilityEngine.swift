@@ -166,9 +166,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // An app that starts while a restriction is held is not in any read until the
     // next collapse from an unrestricted bar, which pinned sections with an
     // always-hidden app never allow (#618). So its own items are read, alone: at
-    // these waits after the launch (1 s, 3 s and 10 s since it started), until
-    // they are found, the app quits, or the restriction is gone.
-    static let launchReadWaits: [TimeInterval] = [1, 2, 7]
+    // these waits after the launch (1, 3, 10, 30, 90, 210 and 450 s since it
+    // started), until they are found, the app quits, or the restriction is gone.
+    // An app that signs in or syncs first puts its icon up well after the start
+    // (#612); a read costs one process, so the waits grow.
+    static let launchReadWaits: [TimeInterval] = [1, 2, 7, 20, 60, 120, 240]
     var scheduleLaunchRead: (TimeInterval, @escaping () -> Void) -> Void = {
         DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
     }

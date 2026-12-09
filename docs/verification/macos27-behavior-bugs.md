@@ -1,11 +1,12 @@
 # Verification: clock clicks bar-wide, pinned extras left of the arrow
 
-Two macOS 27 behavior fixes in the direct build, each reproduced on a build of `develop` (`3b1d87e`, Developer ID signed, CDHash `0ca60066c7ae816651a4f41cae1ebbb8107b940a`) in the Lume test guests before the change.
+Three macOS 27 behavior fixes in the direct build, each reproduced on a build of `develop` (`3b1d87e`, Developer ID signed, CDHash `0ca60066c7ae816651a4f41cae1ebbb8107b940a`) in the Lume test guests before the change.
 
 - Clock (#604, #616): a click on the clock in the top or bottom 4 pt of the menu bar was dropped while icons were hidden.
 - Live Activities (#610): with Pinned sections on, the macOS extras row set to Visible and the pause switch on, a Live Activity left of the arrow stayed hidden.
+- Late icons (#612): with an always-hidden app pinned, an app whose icon appears more than 10 s after it starts never reached Settings > Icons.
 
-The other two clusters (#603, #612) found no reproducible bug on `develop`; the write-up is in the PR body.
+#603 found no reproducible bug on `develop`; the write-up is in the PR body.
 
 ## Before the change: reproduced on `develop`
 
@@ -65,6 +66,30 @@ NativeVisibility: arrow at x=718.0; visible ["com.apple.UIKitSystemApp", "com.ap
 Verdict: RED, as expected (the bug: no "hiding unavailable" line, the bar collapsed, the pill stayed hidden)
 ```
 
+### #612 on macOS 27.2.1 (26B131), guest `hb-macos2721`
+
+The guest holds an always-hidden pinned app (iStat Menus Status, `pinnedSections` = 2), so every expand keeps a restriction held and no collapse reads the whole bar. A test app (`StatusProbe`, an `LSUIElement` agent in `/Applications`, ad hoc signed, built for this run) puts its status item up 25 s after it starts.
+
+```
+Command: echo 25 > ~/.statusprobe-delay; open -g -a /Applications/StatusProbe.app; wait 43 s; click the arrow (expand), park the pointer, wait for the auto-collapse (22 s); defaults read com.dwarvesv.minimalbar pinnedSections | grep -c probe
+Exit: 0
+Output:
+NativeVisibility: holding 5 apps (was 4); newly allowed ["com.probe.statusprobe"]
+NativeVisibility: no status item found for a launched app after 3 reads; the next collapse reads it
+table-has-probe=0   (after the expand and the auto-collapse: no read happened, the app is not listed)
+Verdict: RED, as expected (the bug: the icon is on screen, the app is not in the Icons list)
+```
+
+Control, same app on `hb-macos273` with no always-hidden app (every collapse reads the whole bar): the app is listed at the next collapse, so the gap needs the held restriction.
+
+```
+Command: defaults read com.dwarvesv.minimalbar pinnedSections | grep probe   (after the next auto-collapse)
+Exit: 0
+Output:
+    "com.probe.statusprobe" = 0;
+Verdict: PASS
+```
+
 ## Unit tests
 
 Pure `HiddenBarTests` (no app host, nothing launched), both schemes, after the change:
@@ -73,7 +98,7 @@ Pure `HiddenBarTests` (no app host, nothing launched), both schemes, after the c
 Command: xcodebuild test -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -configuration Debug-Direct -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -only-testing:HiddenBarTests
 Exit: 0
 Output:
-599 test cases passed, 0 failed
+600 test cases passed, 0 failed
 ** TEST SUCCEEDED **
 Verdict: PASS
 ```
@@ -82,7 +107,7 @@ Verdict: PASS
 Command: xcodebuild test -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar App Store" -configuration Debug -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO -only-testing:HiddenBarTests
 Exit: 0
 Output:
-607 test cases passed, 0 failed
+609 test cases passed, 0 failed
 ** TEST SUCCEEDED **
 Verdict: PASS
 ```
@@ -139,7 +164,29 @@ Test case 'PinnedSystemExtrasTests.testPinnedVisibleExtrasKeepTheBarWholeWhenMac
 Verdict: RED, as expected
 ```
 
-Both files were restored from a copy taken before the change; the full suites above ran on the restored files.
+Late icons: the waits in `NativeVisibilityEngine.launchReadWaits` were set back to `[1, 2, 7]`, then `LaunchedAppDiscoveryTests` ran:
+
+```
+Command: xcodebuild test ... -only-testing:HiddenBarTests/LaunchedAppDiscoveryTests   (waits back to [1, 2, 7])
+Exit: 65
+Output:
+** TEST FAILED **
+Test case 'LaunchedAppDiscoveryTests.testAnIconThatAppearsEightySecondsAfterTheStartIsStillListed()' failed (0.367 seconds)
+Test case 'LaunchedAppDiscoveryTests.testTheReadsAreBounded()' failed (0.004 seconds)
+Verdict: RED, as expected
+```
+
+```
+Command: xcodebuild test ... -only-testing:HiddenBarTests/LaunchedAppDiscoveryTests   (restored)
+Exit: 0
+Output:
+** TEST SUCCEEDED **
+Test case 'LaunchedAppDiscoveryTests.testAnIconThatAppearsEightySecondsAfterTheStartIsStillListed()' passed (0.004 seconds)
+Test case 'LaunchedAppDiscoveryTests.testTheReadsAreBounded()' passed (0.003 seconds)
+Verdict: PASS
+```
+
+Each file was restored from a copy taken before the change; the full suites above ran on the restored files.
 
 ## Repo gates
 
