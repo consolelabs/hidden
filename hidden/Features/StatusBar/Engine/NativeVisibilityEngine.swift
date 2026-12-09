@@ -166,9 +166,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // An app that starts while a restriction is held is not in any read until the
     // next collapse from an unrestricted bar, which pinned sections with an
     // always-hidden app never allow (#618). So its own items are read, alone: at
-    // these waits after the launch (1 s, 3 s and 10 s since it started), until
-    // they are found, the app quits, or the restriction is gone.
-    static let launchReadWaits: [TimeInterval] = [1, 2, 7]
+    // these waits after the launch (1, 3, 10, 30, 90, 210 and 450 s since it
+    // started), until they are found, the app quits, or the restriction is gone.
+    // An app that signs in or syncs first puts its icon up well after the start
+    // (#612); a read costs one process, so the waits grow.
+    static let launchReadWaits: [TimeInterval] = [1, 2, 7, 20, 60, 120, 240]
     var scheduleLaunchRead: (TimeInterval, @escaping () -> Void) -> Void = {
         DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
     }
@@ -576,6 +578,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 observed: &observed, table: &table)
+                // Pinned to Visible, the macOS extras row decides for every extra, also one
+                // macOS put left of the arrow: the pause switch keeps the bar whole for it (#610).
+                if layout.sections[MenuBarLayoutResolver.systemExtrasBundle] == .visible {
+                    layout.countSystemExtrasAsVisible()
+                }
                 self.sectionMemory.sections = observed
                 self.pinnedSections.sections = table
                 tableChanged = table != tableBefore
@@ -1568,6 +1575,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     // "com.apple.menuextra.now-playing" -> "Now Playing".
     static func displayName(ofSystemItem identifier: String) -> String {
+        // "live-activity-pill-com.apple.ClockAngel": the app part is not a name to show.
+        if identifier.hasPrefix("live-activity-pill") { return "Live Activity" }
         let known = ["focusmode": "Focus", "now-playing": "Now Playing", "user": "User",
                      "siri": "Siri", "stagemanager": "Stage Manager", "timemachine": "Time Machine"]
         let name = identifier.components(separatedBy: ".").last ?? identifier

@@ -288,6 +288,11 @@ struct MenuBarLayout: Equatable {
     // Visible-section system extras that no system item identifier covers. Only
     // their bundle can try to keep them, so the engine checks they stay shown.
     var unprovenVisibleSystemItems: [String] = []
+    // Every such system extra, wherever it sits. A new one (a Live Activity) lands
+    // left of the arrow, and the reporter of #610 could not ⌘-drag it out (not
+    // measured here: ⌘-drag does not register over VNC on 27.3), so where it sits
+    // does not say whether the user wants it shown.
+    var unprovenSystemItems: [String] = []
     // Apps macOS will not keep although their bundle id is allowed, by bundle,
     // with the name Preferences shows. Kept whatever section they are in, as
     // pinned sections may move them after the read.
@@ -302,6 +307,14 @@ struct MenuBarLayout: Equatable {
         layout.sections.merge(earlier.sections) { current, _ in current }
         layout.appsMacOSHides.merge(earlier.appsMacOSHides) { current, _ in current }
         return layout
+    }
+
+    // The macOS extras row is pinned to Visible: every system extra counts as one
+    // the user wants shown, whichever side of the arrow macOS put it on.
+    mutating func countSystemExtrasAsVisible() {
+        for identifier in unprovenSystemItems where !unprovenVisibleSystemItems.contains(identifier) {
+            unprovenVisibleSystemItems.append(identifier)
+        }
     }
 
     func bundles(in wanted: Set<MenuBarSection>) -> [String] {
@@ -419,6 +432,7 @@ enum MenuBarLayoutResolver {
                 // Unidentified ones are assumed covered by system item identifiers.
                 guard let identifier = item.systemIdentifier,
                       !extrasKeptBySystemItem.contains(identifier) else { continue }
+                layout.unprovenSystemItems.append(identifier)
                 if section == .visible {
                     layout.unprovenVisibleSystemItems.append(identifier)
                 }

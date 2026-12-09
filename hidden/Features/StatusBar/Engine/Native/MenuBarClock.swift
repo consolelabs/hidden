@@ -568,6 +568,20 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         }
     }
 
+    // The menu extra is 22 pt tall inside a 30 pt bar, 4 pt of margin above and
+    // below, but macOS takes a click anywhere in the item's hosting group, the full
+    // bar height. Measured on 27.2.1 with Hidden Bar quit: clicks at 0.5, 1.5, 26.5,
+    // 28.5 and 29.5 pt all open Notification Center. Taking the extra's own frame
+    // dropped a click made at the top edge, where the pointer lands when it is
+    // flicked up. Only the vertical extent comes from the group; the horizontal
+    // one stays the item's.
+    static func clickFrame(item: CGRect, host: CGRect?) -> CGRect {
+        guard let host = host, host.height > 0 else { return item }
+        let top = min(item.minY, host.minY)
+        let bottom = max(item.maxY, host.maxY)
+        return CGRect(x: item.minX, y: top, width: item.width, height: bottom - top)
+    }
+
     // Each item sits in a hosting group: bar > group > menu extra.
     private static func clocks() -> [(element: AXUIElement, frame: CGRect)] {
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: ownerBundleIdentifier).first else { return [] }
@@ -576,10 +590,11 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         guard let bar = value(of: app, "AXExtrasMenuBar") else { return [] }
         var clocks: [(element: AXUIElement, frame: CGRect)] = []
         for group in children(of: bar as! AXUIElement) {
+            let host = AccessibilityMenuBarInventory.frame(of: group)
             for item in [group] + children(of: group)
             where value(of: item, "AXIdentifier") as? String == clockIdentifier {
                 if let frame = AccessibilityMenuBarInventory.frame(of: item) {
-                    clocks.append((item, frame))
+                    clocks.append((item, clickFrame(item: frame, host: host)))
                 }
             }
         }
