@@ -90,6 +90,47 @@ Output:
 Verdict: PASS
 ```
 
+## After the change: fixed builds in the guests
+
+Developer ID signed builds of pushed commits: `79093ae` (CDHash `4def4123d1ba134cec85a9b0b75987af3ffdad3d`) for the clock and Live Activity checks, `7679b42` (CDHash `7c6a14defb0567985ffc18f2083b7e55b0501e3f`) for the late-icon check. The two differ only in the launch-read waits, the known limits page and this file.
+
+```
+Command: hb-vnc mclick 1750,<y> at the clock on hb-macos2721 (27.2.1), bar collapsed, fixed build; /tmp/hb.log read
+Exit: 0
+Output:
+y=30px (15.0pt): OPEN
+y=3px (1.5pt): OPEN
+y=5px (2.5pt): OPEN
+y=57px (28.5pt): OPEN
+y=59px (29.5pt): OPEN
+NativeVisibility: a click on the clock while collapsed; expanding   (5 times, one per click)
+NativeVisibility: lifting the restriction for a click on the clock  (5 times)
+no "clock click dropped" line
+Verdict: PASS
+```
+
+```
+Command: Clock timer running on hb-macos273 (27.3); pinned "macOS extras" = Visible; pause switch on; fixed build started; /tmp/hb.log read
+Exit: 0
+Output:
+NativeVisibility: macOS hid ["live-activity-pill-com.apple.ClockAngel"] although they sit right of the arrow; keeping the bar whole while they are there
+NativeVisibility: visible without a bundle id []; visible system extras to check ["live-activity-pill-com.apple.ClockAngel"]
+NativeVisibility: hiding unavailable: an icon right of the arrow cannot be kept visible, so the bar stays whole
+Verdict: PASS (the pill stays on screen: 610-after-pill-stays-visible.png)
+```
+
+```
+Command: echo 25 > ~/.statusprobe-delay; open -g -a /Applications/StatusProbe.app; wait 43 s; defaults read com.dwarvesv.minimalbar pinnedSections | grep -c probe   (hb-macos2721, always-hidden app pinned, build 7679b42)
+Exit: 0
+Output:
+NativeVisibility: holding 5 apps (was 4); newly allowed ["com.probe.statusprobe"]
+NativeVisibility: a launched app showed its status item while a restriction is held; it is visible
+table-has-probe=1
+Verdict: PASS
+```
+
+Checked on the way and not a bug: relaunching the probe (set visible) while collapsed kept it visible (#603 path), and a click at the middle of the clock with a notification banner on screen opened the panel on the first click.
+
 ## Unit tests
 
 Pure `HiddenBarTests` (no app host, nothing launched), both schemes, after the change:
@@ -202,6 +243,6 @@ Verdict: PASS
 
 ## Not proven
 
-- The fixed build in the Lume guests: this file is committed first so the branch can be pushed and built; the run on the fixed build follows in a later commit.
+- The #633 hold-and-replay of a click that lands during a hide-list swap: the swap lasts about 100 ms and cannot be timed over VNC, so it is covered by the existing unit tests only.
 - `HiddenTests` (they launch the app as test host) were not run: the test guests have no Xcode, and the rule is no app tests on the Mini's desktop.
 - Command-drag of a Live Activity (the second half of #610): Command-drag does not register over VNC on 27.3, so neither outcome is claimed.
