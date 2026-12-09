@@ -122,6 +122,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private var hoverMonitor: Any?
     private var pinnedSectionsObserver: NSObjectProtocol?
+    private var pauseHidingObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
 
     // True while the pointer sits in any screen's menu bar band, using the
@@ -196,6 +197,7 @@ class StatusBarController: MenuBarItemProvider {
         pendingDeactivation?.invalidate()
         NotificationCenter.default.removeObserver(self)
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
+        pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
@@ -271,6 +273,10 @@ class StatusBarController: MenuBarItemProvider {
                 // The engine posts after a ⌘-drag, having applied it already.
                 guard let native = native, note.object as AnyObject? !== native else { return }
                 native.pinnedSectionsDidChange()
+            }
+            // Flipping the pause switch re-decides an expanded bar's restriction at once.
+            pauseHidingObserver = NotificationCenter.default.addObserver(forName: .prefsChanged, object: nil, queue: .main) { [weak native] _ in
+                native?.pauseHidingDidChange()
             }
             native.onUserChangedBar = { [weak self] in
                 #if HIDDENBAR_NATIVE_VISIBILITY
