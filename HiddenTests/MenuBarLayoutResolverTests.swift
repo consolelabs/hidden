@@ -706,8 +706,18 @@ final class PinnedDragApplyTests: XCTestCase {
         let keys = MenuBarPositionSync.keysNeedingAgentWriteAfterDrag(
             store: MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [moved]),
             agent: agent, storeBefore: storeBefore, adopted: [moved])
-        XCTAssertTrue(keys.contains(moved))
-        XCTAssertFalse(keys.contains(unrelated))
+        XCTAssertEqual(keys, Set([moved]))
+    }
+
+    func test_agentWritesAfterKeepDrag_iconAdoptDoesNotRewriteMenuBarAgent() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let omlx = "status:app.omlx::Item-0"
+        let storeBefore = [arrow: 184.0, omlx: 200.0]
+        let agent = [arrow: 362.0, omlx: 396.0]
+        let store = MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [omlx])
+        let updates = MenuBarPositionSync.agentWritesAfterKeepDrag(
+            store: store, agent: agent, storeBefore: storeBefore, adopted: [omlx])
+        XCTAssertTrue(updates.isEmpty)
     }
 
     func test_adoptKeysForDrag_picksSoleMovedBundle() {
@@ -744,6 +754,141 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
     }
 
+    func test_adoptKeysForDrag_whenAgentCommittedBeforeSession_usesPrefsLagOnly() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 359.0, separator: 579.0, corp: 231.0, wechat: 55.0]
+        let agent = [arrow: 359.0, separator: 579.0, corp: 725.0, wechat: 55.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_dragToVisible_whenAgentCommittedBeforeSession() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 380.0, corp: 231.0]
+        let agent = [arrow: 380.0, corp: 348.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_prefsLag_skipsWhenSeveralBundlesLag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let store = [arrow: 380.0, corp: 231.0, omlx: 500.0]
+        let agent = [arrow: 380.0, corp: 571.0, omlx: 414.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_iconKeysWithPinnedSectionDrift_corplinkPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0]
+        let agent = [arrow: 348.0, separator: 534.0, corp: 714.0, wechat: 55.0]
+        let keys = MenuBarPositionSync.iconKeysWithPinnedSectionDrift(
+            in: agent, store: store,
+            sections: ["com.volcengine.corplink": .hidden, "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(keys, [corp])
+    }
+
+    func test_adoptKeysForDrag_pinnedSectionDriftWhenSessionEmpty() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0]
+        let agent = [arrow: 348.0, separator: 534.0, corp: 714.0, wechat: 55.0]
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsPinnedSections.key)
+        defaults.set(
+            ["com.volcengine.corplink": MenuBarSection.hidden.rawValue,
+             "com.tencent.xinWeChat": MenuBarSection.visible.rawValue],
+            forKey: UserDefaultsPinnedSections.key)
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsPinnedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPinnedSections.key) }
+        }
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_sessionMotionWinsOverStalePrefs() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atStart = [arrow: 300.0, corp: 571.0, omlx: 500.0]
+        let store = [arrow: 300.0, corp: 231.0, omlx: 500.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: store)
+        let agent = [arrow: 300.0, corp: 571.0, omlx: 396.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [omlx])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_storeBaseline_skipsAmbiguousSmallDrifts() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 300.0, surge: 320.0, wechat: 50.0]
+        let agent = [arrow: 300.0, surge: 328.0, wechat: 56.0]
+        MenuBarPositionSync.beginDragSession(agent: agent)
+        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_sessionEmpty_adoptsDominantStoreDrift() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atDrop = [arrow: 348.0, separator: 534.0, corp: 720.0, wechat: 55.0, omlx: 348.0]
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0, omlx: 500.0]
+        MenuBarPositionSync.beginDragSession(agent: atDrop, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: atDrop)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_prefersAccessibilityGrabBundleOverNeighborMotion() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atStart = [arrow: 348.0, separator: 534.0, corp: 720.0, omlx: 278.0]
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, omlx: 278.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.volcengine.corplink")
+        let agent = [arrow: 348.0, separator: 534.0, corp: 720.0, omlx: 348.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_syncStoreMirroringAgent_skipsUnreliableZeroSlots() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let orca = "status:com.stablyai.orca.menu-bar::Item-0"
+        let meso = "status:ac.meso.app::Item-0"
+        let store = [arrow: 386.0, orca: 24.0, meso: 48.0]
+        let agent = [arrow: 386.0, orca: 0, meso: 48.0]
+        let mirrored = MenuBarPositionSync.syncStoreMirroringAgent(store: store, agent: agent)
+        XCTAssertEqual(mirrored[orca], 24.0)
+        XCTAssertEqual(mirrored[meso], 48.0)
+    }
+
     func test_adoptKeysForDrag_moduleIconOnly() {
         let arrow = MenuBarPositionSync.arrowKey
         let focus = "module:FocusModes"
@@ -764,6 +909,72 @@ final class PinnedDragApplyTests: XCTestCase {
             sections: ["com.nssurge.surge-mac": .visible], ignoringDrags: [])
         XCTAssertEqual(updates.map(\.bundle), ["com.nssurge.surge-mac"])
         XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    func test_sectionUpdatesAfterIconDrag_promotesPlacedHiddenWhenAgentPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let agent = [arrow: 386.0, separator: 572.0, corp: 752.0]
+        let defaults = AppDefaults.store
+        let prior = defaults.stringArray(forKey: UserDefaultsPlacedSections.key)
+        defaults.set(["com.volcengine.corplink"], forKey: UserDefaultsPlacedSections.key)
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsPlacedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPlacedSections.key) }
+        }
+        let updates = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [corp],
+            sections: ["com.volcengine.corplink": .hidden], ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.volcengine.corplink"])
+        XCTAssertEqual(updates.first?.section, .alwaysHidden)
+    }
+
+    func test_promotePinnedSectionsFromAgent_corplinkPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let agent = [arrow: 348.0, separator: 534.0, corp: 763.0]
+        let defaults = AppDefaults.store
+        let priorPins = defaults.dictionary(forKey: UserDefaultsPinnedSections.key)
+        defaults.set(["com.volcengine.corplink": MenuBarSection.hidden.rawValue],
+                       forKey: UserDefaultsPinnedSections.key)
+        defer {
+            if let priorPins { defaults.set(priorPins, forKey: UserDefaultsPinnedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPinnedSections.key) }
+        }
+        XCTAssertTrue(MenuBarPositionSync.promotePinnedSectionsFromAgent(agent: agent, store: agent))
+        let pinned = UserDefaultsPinnedSections().sections["com.volcengine.corplink"]
+        XCTAssertEqual(pinned, .alwaysHidden)
+    }
+
+    func test_dragPinnedAlignment_movesCorplinkIntoHiddenBand() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let table = [arrow: 386.0, separator: 572.0, corp: 752.0]
+        let aligned = MenuBarPositionSync.dragPinnedAlignment(
+            MenuBarPositionSync.Result(store: table, agent: table),
+            sections: ["com.volcengine.corplink": .hidden])
+        let slot = aligned.agent[corp]!
+        XCTAssertGreaterThan(slot, 386.0)
+        XCTAssertLessThan(slot, 572.0)
+    }
+
+    func test_dragPinnedAlignment_afterControlDropUsesAgentSlots() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 251.0]
+        let agent = [arrow: 348.0, separator: 580.0, corp: 752.0]
+        var merged = store
+        merged[separator] = 580.0
+        let aligned = MenuBarPositionSync.dragPinnedAlignment(
+            MenuBarPositionSync.Result(store: merged, agent: agent),
+            sections: ["com.volcengine.corplink": .hidden])
+        let slot = aligned.agent[corp]!
+        XCTAssertGreaterThan(slot, 348.0)
+        XCTAssertLessThan(slot, 580.0)
     }
 
     func test_dragPinnedAlignment_movesOnlyMisplacedPinnedApp() {
@@ -813,12 +1024,45 @@ final class PinnedDragApplyTests: XCTestCase {
         MenuBarPositionSync.endDragSession()
     }
 
-    func test_movedControlKeys_withoutSession_iconDriftIsNotAControlDrag() {
+    func test_movedControlKeys_withoutSession_separatorStoreDriftIsControlDrag() {
         let arrow = MenuBarPositionSync.arrowKey
         let separator = MenuBarPositionSync.separatorKey
         let surge = "status:com.nssurge.surge-mac::Item-0"
-        let store = [arrow: 286.0, separator: 520.0, surge: 320.0]
-        let agent = [arrow: 324.0, separator: 580.0, surge: 340.0]
+        let store = [arrow: 348.0, separator: 568.0, surge: 320.0]
+        let agent = [arrow: 348.0, separator: 682.0, surge: 340.0]
+        MenuBarPositionSync.endDragSession()
+        let moved = MenuBarPositionSync.movedControlKeys(store: store, agent: agent)
+        XCTAssertTrue(moved.contains(separator))
+    }
+
+    func test_syncIconDrift_skipsManyBundles() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let a = "status:com.example.a::Item-0"
+        let b = "status:com.example.b::Item-0"
+        MenuBarPositionSync.endDragSession()
+        UserDefaultsMenuBarPositions().values = [arrow: 300.0, separator: 500.0, a: 10.0, b: 20.0]
+        let agent = [arrow: 300.0, separator: 500.0, a: 15.0, b: 25.0]
+        XCTAssertFalse(MenuBarPositionSync.syncIconDriftFromAgent(agent: agent))
+    }
+
+    func test_controlMirrorStoreForTests_copiesAgentLayout() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, corp: 300.0]
+        let agent = [arrow: 348.0, separator: 682.0, corp: 752.0]
+        let mirrored = MenuBarPositionSync.controlMirrorStoreForTests(store: store, agent: agent)
+        XCTAssertEqual(mirrored[separator], 682.0)
+        XCTAssertEqual(mirrored[corp], 752.0)
+    }
+
+    func test_movedControlKeys_withoutSession_iconDriftOnlyIsNotAControlDrag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, surge: 320.0]
+        let agent = [arrow: 348.0, separator: 568.0, surge: 340.0]
         MenuBarPositionSync.endDragSession()
         XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
     }
@@ -849,6 +1093,25 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.agent[surge], 415)
         XCTAssertEqual(result.agent[jetty], 590)
         XCTAssertEqual(result.store, result.agent)
+    }
+
+    func test_launchHonoringMenuBarAgent_stalePrefsDoNotPinArrowBeforeRenumber() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let corruptStore = [arrow: 184.0, separator: 520.0, wechat: 50.0, omlx: 200.0]
+        let agent = [arrow: 360.0, separator: 580.0, wechat: 55.0, omlx: 396.0]
+        let storeWins = MenuBarPositionSync.launch(store: corruptStore, agent: agent, sections: [:])
+        let afterStoreWins = MenuBarPositionSync.launchRegionLayout(storeWins, sections: [:])
+        XCTAssertEqual(afterStoreWins.agent[arrow]!, 184.0, accuracy: 0.001)
+
+        let agentWins = MenuBarPositionSync.launchHonoringMenuBarAgent(
+            store: corruptStore, agent: agent, sections: [:])
+        let afterAgentWins = MenuBarPositionSync.launchRegionLayout(agentWins, sections: [:])
+        XCTAssertEqual(afterAgentWins.agent[arrow]!, 360.0, accuracy: 0.001)
+        XCTAssertLessThan(afterAgentWins.agent[wechat]!, afterAgentWins.agent[arrow]!)
+        XCTAssertGreaterThan(afterAgentWins.agent[omlx]!, afterAgentWins.agent[arrow]!)
     }
 
     func test_renumberFromAgentOrder_crowdedHiddenBandStaysBelowSeparator() {
@@ -883,8 +1146,21 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.controlRelayoutResult(store: store, agent: agent, sections: pins,
                                                                movedControls: [separator])
         XCTAssertEqual(result.agent[separator], 580)
-        XCTAssertEqual(result.agent[fancy], 330, "hidden-band icon between arrow and separator")
-        XCTAssertEqual(result.agent[jetty], 590, "always-hidden icon past the separator")
+        XCTAssertEqual(result.agent[fancy], 590, "always-hidden pin stays past the separator")
+        XCTAssertEqual(result.agent[jetty], 600, "always-hidden icon after the other always-hidden icon")
+    }
+
+    func test_controlRelayout_pinnedAlwaysHiddenPastSeparatorAfterSeparatorDrag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, corp: 682.0]
+        let agent = [arrow: 348.0, separator: 682.0, corp: 650.0]
+        let pins = ["com.volcengine.corplink": MenuBarSection.alwaysHidden]
+        let result = MenuBarPositionSync.controlRelayoutResult(store: store, agent: agent, sections: pins,
+                                                               movedControls: [separator])
+        XCTAssertEqual(result.agent[separator], 682)
+        XCTAssertGreaterThan(result.agent[corp]!, result.agent[separator]!)
     }
 
     func test_controlRelayout_renumbersEveryIconClockSideOfTheArrow() {

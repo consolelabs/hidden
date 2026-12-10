@@ -1964,6 +1964,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
             // hiding, so it is left alone then.
             if !table.isEmpty {
                 sectionMemory.sections = sectionMemory.sections.filter { listed($0.key) }
+                for (bundle, section) in table {
+                    sectionMemory.sections[bundle] = section
+                }
             }
         }
         switch state {

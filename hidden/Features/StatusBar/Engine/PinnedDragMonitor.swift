@@ -105,7 +105,9 @@ final class PinnedDragMonitor {
             commandDrag = event.modifierFlags.contains(.command)
             MenuBarPositionSync.dragTouchedFile = false
             MenuBarPositionSync.userIsDragging = true
+            MenuBarPositionSync.setPreferredDragBundle(nil)
             MenuBarPositionSync.beginDragSession()
+            captureDragBundle(at: mouse)
         case .leftMouseDragged:
             guard let start = dragStart else { return }
             guard isInMenuBar(mouse) || isInMenuBar(start) else {
@@ -140,6 +142,15 @@ final class PinnedDragMonitor {
 
     private func isInMenuBar(_ point: CGPoint) -> Bool {
         MenuBarBand.contains(point, in: menuBarBands())
+    }
+
+    private func captureDragBundle(at point: CGPoint) {
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        let ax = MenuBarBand.accessibilityPoint(fromAppKit: point, primaryScreenHeight: primaryHeight)
+        inventory.snapshot { items in
+            let bundle = PinnedDragApply.hitBundle(at: ax, in: items, excluding: self.ownBundleIdentifier)
+            MenuBarPositionSync.setPreferredDragBundle(bundle)
+        }
     }
 
     private func finishDrag(start: CGPoint, end: CGPoint, bundleHint: String?) {
