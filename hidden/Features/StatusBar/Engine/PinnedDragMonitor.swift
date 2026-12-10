@@ -96,13 +96,6 @@ final class PinnedDragMonitor {
     }
 
     private func handle(_ event: NSEvent) {
-        guard isEnabled() else {
-            dragStart = nil
-            dragDidMove = false
-            commandDrag = false
-            MenuBarPositionSync.userIsDragging = false
-            return
-        }
         let mouse = NSEvent.mouseLocation
         switch event.type {
         case .leftMouseDown:
@@ -112,6 +105,7 @@ final class PinnedDragMonitor {
             commandDrag = event.modifierFlags.contains(.command)
             MenuBarPositionSync.dragTouchedFile = false
             MenuBarPositionSync.userIsDragging = true
+            MenuBarPositionSync.beginDragSession()
         case .leftMouseDragged:
             guard let start = dragStart else { return }
             guard isInMenuBar(mouse) || isInMenuBar(start) else {
@@ -136,8 +130,8 @@ final class PinnedDragMonitor {
                 || MenuBarPositionSync.dragTouchedFile
             MenuBarPositionSync.dragTouchedFile = false
             if moved { MenuBarPositionSync.noteDragEnded() }
-            let bundleHint = moved ? MenuBarPositionSync.keepDraggedPositions().bundle : nil
-            guard command, moved else { return }
+            let bundleHint = moved ? MenuBarPositionSync.draggedBundleHint() : nil
+            guard command, moved, isEnabled() else { return }
             finishDrag(start: start, end: mouse, bundleHint: bundleHint)
         default:
             break
@@ -258,6 +252,7 @@ final class PinnedDragMonitor {
                     guard !updates.isEmpty else { return }
                     NSLog("PinnedDrag: control boundary moved; updating \(updates.count) apps \(updates.map(\.bundle))")
                     self.applyMany(updates.map { (section: $0.section, bundle: $0.bundle) })
+                    MenuBarPositionSync.relayoutAfterControlBoundaryMoveFromAgent()
                 }
             }
             if places.arrow != nil, !places.byBundle.isEmpty {

@@ -43,6 +43,17 @@ enum AppLog {
               stderr)
     }
 
+    // Engineer diagnostics: bundle ids and bar state only (no window titles).
+    static func publicDiagnostic(_ message: String) {
+        os_log("%{public}@", log: log, type: .default, message)
+        fputs(stderrLine(message,
+                         timestamp: timestamps.string(from: Date()),
+                         process: ProcessInfo.processInfo.processName,
+                         pid: ProcessInfo.processInfo.processIdentifier,
+                         thread: pthread_mach_thread_np(pthread_self())),
+              stderr)
+    }
+
     // The shape NSLog writes to stderr, so a captured file reads the same.
     static func stderrLine(_ message: String, timestamp: String, process: String, pid: Int32, thread: UInt32) -> String {
         "\(timestamp) \(process)[\(pid):\(thread)] \(message)\n"

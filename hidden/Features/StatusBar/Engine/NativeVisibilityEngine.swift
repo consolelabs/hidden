@@ -321,6 +321,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     func collapse(completion report: @escaping (CollapseResult) -> Void) {
         NSLog("NativeVisibility: collapse() (was \(state), presentation \(holdsPresentationList ? "on" : "off"))")
         alwaysHiddenSeparatorRevealedThisExpansion = false
+        tuckAlwaysHiddenOnNextExpandedHold = false
         let collapseInterval = MenuBarPerformanceSignpost.beginCollapse()
         // Presentation mode shows "could not hide" when a collapse that should
         // have hidden everything did not.
@@ -483,6 +484,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     func expand() {
         NSLog("NativeVisibility: expand() (was \(state), forceHidden \(showsForceHidden))")
+        // Plain expand shows the hidden section; a tuck flag left after
+        // collapse-time separator prefs must not shrink the next hold (#224).
+        tuckAlwaysHiddenOnNextExpandedHold = false
         // The deepest reveal lasts one expanded period: collapsing and expanding
         // again puts the force-hidden icons away as usual.
         showsForceHidden = false
@@ -529,7 +533,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
             return
         }
         guard assertion != nil else { return }
-        if let cached = trustedCachedLayout() {
+        if let fresh = layoutFromPinsAndAgent() {
+            layout = fresh
+        } else if let cached = trustedCachedLayout() {
             layout = cached
         }
         guard let wanted = hold(whenBar: state, layout: layout) else { return }
@@ -606,7 +612,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
         // section ends their reveal as well.
         if separatorHidden {
             showsForceHidden = false
-            if tuckingAfterReveal {
+            // A tuck without refreshing the expanded hold (collapse preflight)
+            // must not stick: the next arrow expand should show hidden icons.
+            if tuckingAfterReveal, refreshExpanded {
                 tuckAlwaysHiddenOnNextExpandedHold = true
             }
         } else if changed {
@@ -1283,6 +1291,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         let generation = self.generation
         inFlightHold = hold
         let allowed = (ownBundleIdentifier.map { [$0] } ?? []) + hold.bundles
+        logActivatedHold(hold, presenting: presentingHold)
         NSLog("NativeVisibility: activating \(hold.bundles.count) apps, \(hold.systemItems.count) system tokens")
         visibility.activate(allowedSystemItems: hold.systemItems,
                             allowedBundleIdentifiers: allowed) { [weak self] result in
@@ -2063,6 +2072,43 @@ final class NativeVisibilityEngine: MenuBarEngine {
         if let detail {
             NSLog("NativeVisibility: hiding unavailable: \(detail)")
         }
+    }
+
+    private func logActivatedHold(_ hold: NativeHold, presenting: Bool) {
+        let bar = sectionBarState(for: state)
+        AppLog.publicDiagnostic(
+            "NativeVisibility: hold apps=\(hold.bundles.count) tokens=\(hold.systemItems.count) "
+                + "engine=\(state) bar=\(bar) presenting=\(presenting) "
+                + "tuckAlwaysHidden=\(tuckAlwaysHiddenOnNextExpandedHold) "
+                + "hideAlwaysHidden=\(hidesAlwaysHiddenSection) pins=\(pinsSections())"
+        )
+        let previous = Set(assertionBundles)
+        let current = Set(hold.bundles)
+        let added = current.subtracting(previous).sorted()
+        let removed = previous.subtracting(current).sorted()
+        if !added.isEmpty {
+            AppLog.publicDiagnostic("NativeVisibility: newly allowed \(added.joined(separator: ","))")
+        }
+        if !removed.isEmpty {
+            AppLog.publicDiagnostic("NativeVisibility: no longer allowed \(removed.joined(separator: ","))")
+        }
+        for chunk in Self.diagnosticChunks(hold.bundles.sorted().joined(separator: ","), prefix: "NativeVisibility: bundles ") {
+            AppLog.publicDiagnostic(chunk)
+        }
+    }
+
+    private static func diagnosticChunks(_ payload: String, prefix: String, maxLength: Int = 900) -> [String] {
+        guard !payload.isEmpty else {
+            return ["\(prefix)(none)"]
+        }
+        var chunks: [String] = []
+        var start = payload.startIndex
+        while start < payload.endIndex {
+            let end = payload.index(start, offsetBy: maxLength, limitedBy: payload.endIndex) ?? payload.endIndex
+            chunks.append(prefix + String(payload[start..<end]))
+            start = end
+        }
+        return chunks
     }
 
     // Checks whether macOS hid a system extra the allow-list could only try to
