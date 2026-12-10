@@ -122,6 +122,46 @@ enum AutoStart {
         !underXCTest && !debugBuild
     }
 
+    static let autoStartKey = "isAutoStart"
+
+    // The entry point the app uses at launch: read macOS's login-item status
+    // without calling register() or unregister(). If the user added Hidden Bar
+    // in System Settings > Login Items while the stored preference is still
+    // off, adopt it instead of silently removing their login item.
+    @discardableResult
+    static func syncAtLaunchUnlessTesting(
+        defaults: UserDefaults = AppDefaults.store,
+        key: String = autoStartKey,
+        service: LoginItemServing = SMAppService.mainApp,
+        touchLoginItems: Bool = shouldTouchLoginItems()
+    ) -> Bool {
+        guard touchLoginItems else {
+            NSLog("AutoStart: skipped (test or Debug build), login items untouched")
+            return defaults.bool(forKey: key)
+        }
+        return syncAtLaunch(defaults: defaults, key: key, service: service)
+    }
+
+    // Reads the current SMAppService status at launch and adopts an existing
+    // system registration (.enabled or .requiresApproval) into preferences
+    // without mutating SMAppService.
+    @discardableResult
+    static func syncAtLaunch(
+        defaults: UserDefaults = AppDefaults.store,
+        key: String = autoStartKey,
+        service: LoginItemServing = SMAppService.mainApp
+    ) -> Bool {
+        let status = service.status
+        let stored = defaults.bool(forKey: key)
+        if !stored && (status == .enabled || status == .requiresApproval) {
+            defaults.set(true, forKey: key)
+            NSLog("AutoStart: status = \(status.rawValue), adopted into preferences")
+            return true
+        }
+        NSLog("AutoStart: status = \(status.rawValue)")
+        return stored
+    }
+
     // The entry point the app uses: apply(), unless this is a test or Debug run.
     // Skipping reports success so a Preferences toggle still sticks in Debug.
     @discardableResult

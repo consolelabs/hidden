@@ -21,35 +21,42 @@ enum MenuBarEngineFactory {
 
     static func make(items: MenuBarItemProvider) -> MenuBarEngine {
         #if HIDDENBAR_NATIVE_VISIBILITY
-        let agentLaunches = AgentLaunchNotifications(isActive: {
-            AgentLaunchNotifications.isActive(pinnedSectionsEnabled: Preferences.pinnedSectionsEnabled)
-        })
-        let engine = NativeVisibilityEngine(items: items,
-                                            captureActivity: CaptureActivityMonitor(),
-                                            runningBundleIdentifiers: {
-                                                Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
-                                            },
-                                            runsFromApplicationsFolder: runsFromApplicationsFolder,
-                                            pausesHidingForUnkeepableItems: { Preferences.pauseHidingForUnkeepableItems },
-                                            defersAuthorizationPrompt: { AppStoreMigration.isAlertOnScreen },
-                                            expandsWhenCaptureStarts: { Preferences.showWholeBarWhenCaptureStarts },
-                                            sensitiveApps: { Preferences.presentationSensitiveApps },
-                                            sectionMemory: UserDefaultsSectionMemory(),
-                                            workspaceNotifications: NSWorkspace.shared.notificationCenter,
-                                            pinnedSections: UserDefaultsPinnedSections(),
-                                            placedSections: UserDefaultsPlacedSections(),
-                                            systemSections: UserDefaultsSystemSections(),
-                                            pinsSections: { Preferences.pinnedSectionsEnabled },
-                                            ignoredDrags: { UserDefaultsDragLocks().bundles },
-                                            agentLaunches: agentLaunches,
-                                            trailingPositions: { MenuBarTrailingPositions.loadAgent() })
-        let catalog = MenuBarItemCatalog.shared
-        engine.onUnrestrictedRead = { layout, inventory in
-            ArrivalsController.shared.noteInventory(inventory)
-            catalog.record(layout: layout, inventory: inventory)
+        if usesNativeEngine() {
+            let agentLaunches = AgentLaunchNotifications(isActive: {
+                AgentLaunchNotifications.isActive(pinnedSectionsEnabled: Preferences.pinnedSectionsEnabled)
+            })
+            let engine = NativeVisibilityEngine(items: items,
+                                                captureActivity: CaptureActivityMonitor(),
+                                                runningBundleIdentifiers: {
+                                                    Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+                                                },
+                                                runsFromApplicationsFolder: runsFromApplicationsFolder,
+                                                pausesHidingForUnkeepableItems: { Preferences.pauseHidingForUnkeepableItems },
+                                                defersAuthorizationPrompt: { AppStoreMigration.isAlertOnScreen },
+                                                expandsWhenCaptureStarts: { Preferences.showWholeBarWhenCaptureStarts },
+                                                sensitiveApps: { Preferences.presentationSensitiveApps },
+                                                sectionMemory: UserDefaultsSectionMemory(),
+                                                workspaceNotifications: NSWorkspace.shared.notificationCenter,
+                                                pinnedSections: UserDefaultsPinnedSections(),
+                                                placedSections: UserDefaultsPlacedSections(),
+                                                systemSections: UserDefaultsSystemSections(),
+                                                pinsSections: { Preferences.pinnedSectionsEnabled },
+                                                ignoredDrags: { UserDefaultsDragLocks().bundles },
+                                                agentLaunches: agentLaunches,
+                                                trailingPositions: { MenuBarTrailingPositions.loadAgent() },
+                                                rearrange: CommandDragWatcher())
+            let catalog = MenuBarItemCatalog.shared
+            engine.onUnrestrictedRead = { layout, inventory in
+                ArrivalsController.shared.noteInventory(inventory)
+                catalog.record(layout: layout, inventory: inventory)
+            }
+            engine.onLaunchRead = { layout, inventory in
+                catalog.record(layout: layout, inventory: inventory)
+            }
+            catalog.observeLaunches(on: [NSWorkspace.shared.notificationCenter, agentLaunches])
+            return engine
         }
-        catalog.observeLaunches(on: [NSWorkspace.shared.notificationCenter, agentLaunches])
-        return engine
+        preconditionFailure("HIDDENBAR_NATIVE_VISIBILITY is required (macOS 27+)")
         #else
         preconditionFailure("HIDDENBAR_NATIVE_VISIBILITY is required (macOS 27+)")
         #endif

@@ -181,6 +181,22 @@ defaults write com.dwarvesv.minimalbar AppleLanguages '(en)'
 
 To undo any of them: `defaults delete com.dwarvesv.minimalbar <key>`.
 
+### Compact menu bar spacing (system-wide)
+
+Hidden Bar does not include an in-app setting for menu bar icon spacing because macOS stores `NSStatusItemSpacing` in the system-wide `-currentHost` global domain, where changes persist even if you uninstall Hidden Bar or switch between the App Store and direct builds.
+
+If you want tighter spacing between menu bar icons on macOS 26 and earlier, you can set it manually in Terminal:
+
+```sh
+# reduce spacing between menu bar icons (affects all apps)
+defaults -currentHost write -globalDomain NSStatusItemSpacing -int 6
+
+# reset back to the macOS default
+defaults -currentHost delete -globalDomain NSStatusItemSpacing
+```
+
+This change affects every menu bar app on your Mac and requires logging out and back in (or relaunching your menu bar apps) to take effect.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -189,6 +205,7 @@ To undo any of them: `defaults delete com.dwarvesv.minimalbar <key>`.
 | Login item missing after denying it once | System Settings > General > Login Items: re-enable Hidden Bar, then toggle the pref off/on |
 | The old "LauncherApplication" login item from a version before 1.11 (System Settings > General > Login Items & Extensions lists it inside "Hidden Bar" under Allow in the Background; a "Hidden Bar" row there is normal while launch at login is on) | With "Open Hidden Bar at login" on, launch the current version once; it removes the old item. Otherwise turn "Open Hidden Bar at login" off and on in Settings |
 | App language stuck | See the `AppleLanguages` command above, or System Settings > General > Language & Region > Applications |
+| An icon is still missing after I expand (MacBooks with a notch, macOS 26 and earlier, direct build) | macOS does not draw the icons that do not fit right of the notch. Right-click the arrow and choose **Show Notch Items**: Hidden Bar expands the bar if it is collapsed and lists the icons behind the notch, and only those. Choose one and its own menu opens where the icon sits, just below the notch. Icons you hid yourself are not in the list; they are back in the bar once it is expanded. The list can only click an icon: macOS offers no way to right-click one it does not draw. If an icon does something else on a right-click, ⌘-drag it next to the arrow, so that another icon ends up behind the notch instead |
 | A second arrow « appears when I expand (macOS 27 direct build) | The icons Hidden Bar reveals do not all fit in the menu bar (on a notched MacBook, right of the notch), so macOS puts some into its own « button. macOS offers no setting to turn this off. Click « to see them, and move icons you rarely use to the always-hidden section (Settings > Icons) to make room. Hidden Bar says this once, the first time an expand overflows |
 | Nothing hides on a macOS 27 beta | Known (issue #360); the menu bar re-architecture broke the hiding mechanism, fix under investigation |
 | A new or just-updated app's icon shows up already hidden | macOS 26 and earlier, or the App Store build: expected, see "Why new icons start hidden" below; ⌘-drag it to the right of the separator once. macOS 27 direct build: new and relaunched apps start visible (Pinned sections, beta) |

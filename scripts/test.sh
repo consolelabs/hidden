@@ -13,6 +13,9 @@
 # Env: HIDDEN_TEST_EXTRA_SETTINGS  extra xcodebuild build settings, space separated
 #                                  (CI sets COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf).
 #
+# Locale: tests assert English UI text, so the run pins -testLanguage en -testRegion US
+# (the schemes pin the same), whatever the host's language is.
+#
 # How it is fast:
 #   - build-for-testing once per scheme, then test-without-building, into a
 #     persistent derived-data dir that survives between runs (warm builds are
@@ -45,7 +48,7 @@ while [ $# -gt 0 ]; do
     --dd) shift; DD_ROOT="${1:?--dd needs a directory}" ;;
     --scheme) shift; ONLY_SCHEME="${1:?--scheme needs direct or appstore}"
               case "$ONLY_SCHEME" in direct|appstore) ;; *) echo "--scheme: expected direct or appstore" >&2; exit 2 ;; esac ;;
-    -h|--help) sed -n 2,28p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,31p "$0"; exit 0 ;;
     *) echo "usage: scripts/test.sh [--changed [BASE]] [--no-parallel-testing] [--serial] [--dd DIR] [--scheme direct|appstore]" >&2; exit 2 ;;
   esac
   shift
@@ -77,7 +80,7 @@ select_file() { # select_file TESTFILE : print "Target/Class" selectors for it
 # Source stem -> test files. Convention first (Foo.swift -> FooTests.swift in either
 # test dir); the engine and notch files are named differently from their tests.
 tests_for_source() { # tests_for_source STEM : print test file paths, nothing when unknown
-  local stem=$1 d f found=0
+  local stem=$1 d f
   case "$stem" in
     MenuBarEngine|MenuBarEngineFactory|NativeVisibilityEngine|NativeVisibilityBridge|AccessibilityMenuBarInventory|MenuBarLayout)
       echo HiddenBarTests/MenuBarEngineTests.swift
@@ -86,13 +89,15 @@ tests_for_source() { # tests_for_source STEM : print test file paths, nothing wh
       return ;;
     NotchOverflowController)
       echo HiddenTests/NotchOverflowPreferencesTests.swift
+      echo HiddenTests/NotchOverflowEnumerationTests.swift
+      echo HiddenTests/MenuBarExtraStateTests.swift
       echo HiddenTests/NotchOverflowMenuBuilderTests.swift
       echo HiddenTests/NotchGeometryTests.swift
       return ;;
   esac
   for d in $TEST_DIRS; do
     f="$d/${stem}Tests.swift"
-    [ -f "$f" ] && { echo "$f"; found=1; }
+    [ -f "$f" ] && echo "$f"
   done
   return 0
 }
@@ -115,7 +120,7 @@ if [ "$CHANGED" = 1 ]; then
           t=$(tests_for_source "$stem")
           if [ -z "$t" ]; then unsure="no test mapped for $f"; break; fi
           for tf in $t; do selectors="$selectors"$'\n'"$(select_file "$tf")"; done ;;
-        *.md|docs/*|img/*|LICENSE|PRIVACY_POLICY.md|.gitignore) ;; # no code, no test impact
+        *.md|docs/*|img/*|LICENSE|.gitignore) ;; # no code, no test impact
         *) unsure="$f can change any test (project, plist, script or unmapped source)"; break ;;
       esac
     done
@@ -147,7 +152,7 @@ run_scheme() { # run_scheme KEY SCHEME CONFIG
   t1=$(now)
   if [ "$rc_b" = 0 ]; then
     xcodebuild test-without-building -project "Hidden Bar.xcodeproj" -scheme "$scheme" -configuration "$config" \
-      -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
+      -derivedDataPath "$dd" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
       ${PARALLEL_ARGS[@]+"${PARALLEL_ARGS[@]}"} \
       -resultBundlePath "$RUN/$key.xcresult" ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"} > "$RUN/$key-test.log" 2>&1 || rc_t=$?
   fi

@@ -96,6 +96,7 @@ class StatusBarController: MenuBarItemProvider {
     // True while the arrow's context menu is up.
     private var isShowingOwnMenu = false
     private let glassMenu = StatusBarGlassMenuController()
+    private var isWaitingForNotchItems = false
 
     // Presentation mode is on: the reveal gestures and the arrivals question stay
     // quiet, since the room sees the screen.
@@ -135,18 +136,25 @@ class StatusBarController: MenuBarItemProvider {
     private var pressAlreadyHandled = false
     private var releaseWatchdog: Timer?
     private var pinnedSectionsObserver: NSObjectProtocol?
+    private var pauseHidingObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
     #if HIDDENBAR_NATIVE_VISIBILITY
     private var pinnedDragMonitor: PinnedDragMonitor?
     #endif
     private var cachedMenuBarBands: [ScreenBand]?
 
-    // True while the pointer sits in any screen's menubar band (the strip between
-    // visibleFrame.maxY and frame.maxY, which is the menubar's exact height there).
-    // On fullscreen spaces the menubar is hidden and the band collapses to ~zero,
-    // so this returns false there: intentional, no visible menubar = no deferral.
+    // True while the pointer sits in any screen's menu bar band, using the
+    // shared auto-hide-safe height floor (including the status window's height
+    // for macOS 27's 30 pt bar) when macOS auto-hides the menu bar, while
+    // returning false on full-screen spaces where no menu bar is shown.
     private var isMouseInMenuBar: Bool {
-        MenuBarBand.contains(NSEvent.mouseLocation, in: menuBarBands())
+        let windowHeight = btnExpandCollapse.button?.window?.frame.height ?? 0
+        return ScreenGeometry.isPointInMenuBar(
+            NSEvent.mouseLocation,
+            screens: ScreenGeometry.current(),
+            windowHeight: windowHeight,
+            isMenuBarAutoHidden: ScreenGeometry.isSystemMenuBarAutoHidden()
+        )
     }
 
     private func menuBarBands() -> [ScreenBand] {
@@ -161,7 +169,7 @@ class StatusBarController: MenuBarItemProvider {
     // full-bar Shift-click has the app `.regular`: it can be key then, so
     // auto-collapse must not dismiss Settings (#170).
     private var isPreferencesWindowVisible: Bool {
-        return isFullBarHeld && PreferencesWindowController.isVisible
+        (isFullBarHeld || wantsFullBar) && PreferencesWindowController.isVisible
     }
     
     //MARK: - Methods
@@ -246,8 +254,10 @@ class StatusBarController: MenuBarItemProvider {
 
     deinit {
         timer?.invalidate()
+        pendingDeactivation?.invalidate()
         NotificationCenter.default.removeObserver(self)
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
+        pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
@@ -340,10 +350,14 @@ class StatusBarController: MenuBarItemProvider {
             }
             native.expandBarForCapture = { [weak self] in
                 NSLog("Bar: a microphone or camera asked to expand")
-                self?.expandMenubar()
+                self?.expandMenubar(activatingApp: false)
             }
-            pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] _ in
-                native?.pinnedSectionsDidChange()
+            pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] note in
+                guard let native = native, note.object as AnyObject? !== native else { return }
+                native.pinnedSectionsDidChange()
+            }
+            pauseHidingObserver = NotificationCenter.default.addObserver(forName: .prefsChanged, object: nil, queue: .main) { [weak native] _ in
+                native?.pauseHidingDidChange()
             }
             native.onUserChangedBar = { [weak self] in
                 #if HIDDENBAR_NATIVE_VISIBILITY
@@ -779,13 +793,8 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    /// - Parameter refreshExpanded: rebuild the expanded hold so always-hidden
-    ///   icons vanish while the bar stays open (Option-click hide). Pass `false`
-    ///   when a collapse follows: refreshing first races the collapse and leaves
-    ///   the regular hidden section showing.
     private func hideSeparators(refreshExpanded: Bool = true) {
-        // Always tuck the preference, even if the always-hidden control is not
-        // yet placed: otherwise a plain expand keeps revealing that section (#224).
+        guard isBtnAlwaysHiddenValidPosition else { return }
         Preferences.areSeparatorsHidden = true
         menuBarEngine.updateAlwaysHiddenSection(
             enabled: Preferences.alwaysHiddenSectionEnabled,
@@ -793,10 +802,11 @@ class StatusBarController: MenuBarItemProvider {
             refreshExpanded: refreshExpanded)
     }
     
-    func expandCollapseIfNeeded() {
+    func expandCollapseIfNeeded(fullBarOnce: Bool = false) {
         //prevented rapid click cause icon show many in Dock
         if isToggle {return}
         isToggle = true
+        if fullBarOnce && isCollapsed { fullBarThisExpansion = true }
         menuBarEngine.userChangedBar()
         // Without Accessibility the collapse below hides nothing; show the
         // Preferences, which explain what is missing, instead of a dead click.
@@ -855,16 +865,24 @@ class StatusBarController: MenuBarItemProvider {
         noHidePolicy.recordShown(reason)
     }
 
+    private var fullBarThisExpansion = false
+
+    private var wantsFullBar: Bool {
+        Preferences.useFullStatusBarOnExpandEnabled || fullBarThisExpansion
+    }
+
     /// True while the app is the active one: set by a Shift-click, cleared by the
     /// next one or when the focus goes elsewhere. Expanding, collapsing and every
-    /// other path leave it alone, so nothing but Shift-click changes it. The old
-    /// "Use the full menu bar on expanding" preference is gone: its key is kept
-    /// for the App Store migration read only.
+    /// other path leave it alone, so nothing but Shift-click changes it.
     private var isFullBarHeld = false
 
     private func didFailToCollapseMenuBar() {
+        cancelPendingDeactivation()
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
+        }
+        if wantsFullBar {
+            NSApp.setActivationPolicy(.regular)
         }
     }
 
@@ -885,6 +903,10 @@ class StatusBarController: MenuBarItemProvider {
         if let button = btnExpandCollapse.button {
             button.image = collapsedArrowImage
         }
+        if wantsFullBar {
+            deactivateAfterCollapse()
+        }
+        fullBarThisExpansion = false
         revealController.barDidCollapse()
         #if HIDDENBAR_NATIVE_VISIBILITY
         if userInitiated {
@@ -894,11 +916,43 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
 
-    /// - Parameter revealAlwaysHidden: Option-click path only. A plain expand
-    ///   always tucks always-hidden icons, even if a stuck preference says otherwise (#224).
-    private func expandMenubar(userInitiated: Bool = false, revealAlwaysHidden: Bool = false) {
+    private var pendingDeactivation: Timer?
+
+    private func cancelPendingDeactivation() {
+        pendingDeactivation?.invalidate()
+        pendingDeactivation = nil
+    }
+
+    private func deactivateAfterCollapse() {
+        cancelPendingDeactivation()
+        guard NSApp.isActive, pointerIsInSelfHidingMenuBar else { return deactivateNow() }
+        let deadline = Date().addingTimeInterval(FullBarActivation.deactivationWaitLimit)
+        NSLog("FullBar: the pointer is in a menu bar that hides by itself; handing focus back once it leaves")
+        pendingDeactivation = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            guard NSApp.isActive, self.pointerIsInSelfHidingMenuBar, Date() < deadline else {
+                self.cancelPendingDeactivation()
+                if self.isCollapsed { self.deactivateNow() }
+                return
+            }
+        }
+    }
+
+    private func deactivateNow() {
+        NSApp.setActivationPolicy(.accessory)
+        NSApp.deactivate()
+    }
+
+    private var pointerIsInSelfHidingMenuBar: Bool {
+        let screens = NSScreen.screens.map { FullBarActivation.Screen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        let barHeight = max(btnExpandCollapse.button?.window?.frame.height ?? 0, NSStatusBar.system.thickness)
+        return FullBarActivation.waitsBeforeDeactivating(pointer: NSEvent.mouseLocation, screens: screens, barHeight: barHeight)
+    }
+
+    private func expandMenubar(activatingApp: Bool = true, userInitiated: Bool = false, revealAlwaysHidden: Bool = false) {
         NSLog("Bar: expand asked (userInitiated \(userInitiated), revealAlwaysHidden \(revealAlwaysHidden), state \(menuBarEngine.state), pointerInBar \(isMouseInMenuBar))")
         guard self.isCollapsed else {return}
+        cancelPendingDeactivation()
         #if HIDDENBAR_NATIVE_VISIBILITY
         // Read before the engine expands: it is what the bar hid until now.
         let hiddenBundles = userInitiated ? menuBarEngine.hiddenSectionBundles : []
@@ -922,6 +976,10 @@ class StatusBarController: MenuBarItemProvider {
         popupGuard.reset()
         loggedCollapseHolds.removeAll()
         autoCollapseIfNeeded()
+        if activatingApp && wantsFullBar {
+            NSApp.setActivationPolicy(.regular)
+            FullBarActivation.activate(NSApp)
+        }
         #if HIDDENBAR_NATIVE_VISIBILITY
         presentationController?.barExpanded()
         if userInitiated {
@@ -931,16 +989,18 @@ class StatusBarController: MenuBarItemProvider {
         #endif
     }
     
-    // Kept for the prefs notification: a Shift-click is the only time the app
-    // leaves `.accessory`, so nothing else may drop it.
     @objc private func syncActivationPolicyWithFullStatusBar() {
         guard !isFullBarHeld else { return }
-        // Anything that ends the hold this way must not leave the titles hidden.
+        cancelPendingDeactivation()
         setMainMenuTitlesHidden(false)
-        guard NSApp.activationPolicy() != .accessory else { return }
+        let wantsRegular = wantsFullBar && !isCollapsed
+        let policy: NSApplication.ActivationPolicy = wantsRegular ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return }
         let keyWindow = NSApp.isActive ? NSApp.keyWindow : nil
-        NSApp.setActivationPolicy(.accessory)
-        if let keyWindow {
+        NSApp.setActivationPolicy(policy)
+        if wantsRegular {
+            FullBarActivation.activate(NSApp)
+        } else if let keyWindow {
             DispatchQueue.main.async { keyWindow.bringToFront() }
         }
     }
@@ -1191,7 +1251,33 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc func showNotchOverflow() {
-        notchOverflowController.showOverflowMenuFromSeparator(near: btnExpandCollapse)
+        guard notchOverflowController.ensureAccessibility() else { return }
+        guard !isWaitingForNotchItems else { return }
+        let showList = { [weak self] in
+            guard let self else { return }
+            self.isShowingOwnMenu = true
+            defer { self.isShowingOwnMenu = false }
+            self.notchOverflowController.showOverflowMenuFromSeparator(near: self.btnExpandCollapse)
+        }
+        guard isCollapsed else {
+            DispatchQueue.main.async(execute: showList)
+            return
+        }
+        // Collapsed, every hidden icon is parked off screen: none would be
+        // listed, and a parked icon's own menu opens off screen. Expand first
+        // and list once the item windows stop moving, for at most 1 s; an icon
+        // read mid-slide would be left out.
+        isWaitingForNotchItems = true
+        let baseline = NotchOverflowController.statusWindowSnapshot()
+        menuBarEngine.userChangedBar()
+        expandMenubar(userInitiated: true)
+        FrameStabilityPoller(
+            sample: NotchOverflowController.statusWindowSnapshot,
+            after: { delay, step in DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: step) }
+        ).run(from: baseline) { [weak self] _ in
+            self?.isWaitingForNotchItems = false
+            showList()
+        }
     }
     
     @objc func toggleAutoHide() {
@@ -1465,6 +1551,9 @@ extension StatusBarController {
         case "show-everything":
             // What the arrow menu's "Show Everything" runs.
             showEverything()
+        case "show-notch-items":
+            // What the arrow menu's "Show Notch Items" runs.
+            showNotchOverflow()
         case "click-clock":
             debugClickClock(pressingWithAX: argument == "ax")
         case "present":

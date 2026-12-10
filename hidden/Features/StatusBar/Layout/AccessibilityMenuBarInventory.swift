@@ -215,12 +215,57 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
             let start = Date()
             let items = Self.statusItems(of: apps)
             MenuBarPerformanceSignpost.endInventory(interval)
+            let ownPID = ProcessInfo.processInfo.processIdentifier
+            let ownItemsListed = Self.listsStatusItems(pid: ownPID)
+            let menuBarHidden = MenuBarHiddenRead.isHidden(items: items, ownItemsListed: ownItemsListed)
             #if DEBUG
             let scope = onlyBundles == nil ? "full" : "partial(\(apps.count))"
-            NSLog("NativeVisibility: inventory \(scope) took \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+            NSLog("NativeVisibility: inventory \(scope) took \(Int(Date().timeIntervalSince(start) * 1000)) ms; own items listed \(ownItemsListed.map(String.init) ?? "unknown"), menu bar hidden \(menuBarHidden)")
             #endif
-            done(items)
+            DispatchQueue.main.async { [weak self] in
+                self?.menuBarWasHiddenAtLastSnapshot = menuBarHidden
+                done(items)
+            }
         }
+    }
+
+    private(set) var menuBarWasHiddenAtLastSnapshot = false
+
+    func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        guard let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated,
+              Self.mayOwnStatusItems(bundleURL: running.bundleURL, bundleIdentifier: running.bundleIdentifier) else {
+            return completion([])
+        }
+        let app: App = (pid: pid, bundleIdentifier: running.bundleIdentifier, name: running.localizedName,
+                        runsOutsideApplicationsFolder: Self.runsOutsideApplicationsFolder(running.bundleURL))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let items: [MenuBarInventoryItem]
+            switch Self.read(app, timeout: Self.retryTimeout) {
+            case .items(let read):
+                items = read
+            case .timedOut:
+                items = []
+            case .refused:
+                items = app.bundleIdentifier.map {
+                    [MenuBarInventoryItem(bundleIdentifier: $0, frame: .zero, isUnreadable: true, ownerName: app.name,
+                                          runsOutsideApplicationsFolder: app.runsOutsideApplicationsFolder)]
+                } ?? []
+            }
+            DispatchQueue.main.async { completion(items) }
+        }
+    }
+
+    private static func listsStatusItems(pid: pid_t) -> Bool? {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, retryTimeout)
+        var barValue: CFTypeRef?
+        let barError = AXUIElementCopyAttributeValue(element, "AXExtrasMenuBar" as CFString, &barValue)
+        if barError == .cannotComplete || barError == .apiDisabled { return nil }
+        guard barError == .success, let bar = barValue else { return false }
+        var childrenValue: CFTypeRef?
+        let childrenError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &childrenValue)
+        if childrenError == .cannotComplete { return nil }
+        return !((childrenValue as? [AXUIElement])?.isEmpty ?? true)
     }
 
     private static func statusItemCandidates(onlyBundles: Set<String>?) -> [App] {

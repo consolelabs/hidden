@@ -127,13 +127,14 @@ DerivedData/
 # End of https://www.gitignore.io/api/macos,swift
 
 # Local agent/tooling layer (kept out of the repo)
-/.claude/
+/.claude/worktrees/
+/.claude/settings.local.json
 /CLAUDE.local.md
-/AGENTS.md
 /CLAUDE.md
 /WORKFLOW.md
 /docs/verification/**
 !/docs/verification/**/
+!/docs/verification/**/*.md
 !/docs/verification/**/*.png
 /_meta/
 /docs/specs/
