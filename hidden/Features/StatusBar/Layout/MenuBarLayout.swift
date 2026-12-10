@@ -415,7 +415,7 @@ final class UserDefaultsPlacedSections: MenuBarPlacedMemory {
 
 enum PinnedSectionResolver {
     // Where an app that starts with no pinned section goes.
-    static let newAppSection: MenuBarSection = .visible
+    static let newAppSection: MenuBarSection = .hidden
 
     // Turns one read of the bar into the sections to apply. First sighting of an
     // app fills the table (or `newAppSection` after a launch). Later position
@@ -2507,15 +2507,25 @@ enum MenuBarPositionSync {
         }
         let arrow = nextAgent[arrowKey] ?? nextStore[arrowKey]
         let newKeys = agent.keys.filter { isPlaceableIcon($0) && store[$0] == nil }.sorted()
-        var placed = Array(nextAgent.values)
         for key in newKeys {
-            if let bundle = appBundle(of: key), let section = sections[bundle], section != .visible {
-                continue
+            let placedBase = nextAgent.filter { !newKeys.contains($0.key) }.map(\.value)
+            let sep = nextAgent[separatorKey] ?? nextStore[separatorKey]
+            let section = appBundle(of: key).flatMap { sections[$0] }
+            let value: Double
+            if let arrow {
+                switch section {
+                case .visible:
+                    value = slotRightOfArrow(arrow: arrow, positions: placedBase)
+                case .alwaysHidden, .forcedHidden:
+                    value = slotPast(sep ?? arrow, positions: placedBase)
+                case .hidden, .none:
+                    value = slotFirstInHiddenBand(arrow: arrow, separator: sep, positions: placedBase)
+                }
+            } else {
+                value = agent[key] ?? 0
             }
-            let value = arrow.map { slotRightOfArrow(arrow: $0, positions: placed) } ?? agent[key] ?? 0
             nextAgent[key] = value
             nextStore[key] = value
-            placed.append(value)
         }
         for (key, value) in nextAgent where nextStore[key] == nil {
             nextStore[key] = value
@@ -2568,6 +2578,58 @@ enum MenuBarPositionSync {
         let further = positions.filter { $0 > edge + 0.5 }
         guard let nearest = further.min() else { return edge + 32 }
         return edge + (nearest - edge) / 2
+    }
+
+    /// First number in the hidden band: just past the arrow / toward the separator.
+    static func slotFirstInHiddenBand(arrow: Double, separator: Double?,
+                                      positions: [Double]) -> Double {
+        let floor = arrow + 0.001
+        let ceiling = separator.map { $0 - 0.001 } ?? (arrow + 50_000)
+        let inBand = positions.filter { $0 > floor && $0 < ceiling }.sorted()
+        if let nearest = inBand.first, nearest > arrow + clockSideSlotStep + 0.5 {
+            return arrow + (nearest - arrow) / 2
+        }
+        return arrow + clockSideSlotStep
+    }
+
+    static func agentIconKeysMissingFromStore(agent: [String: Double],
+                                            store: [String: Double]) -> Set<String> {
+        Set(agent.keys.filter { isPlaceableIcon($0) && store[$0] == nil })
+    }
+
+    /// MenuBarAgent registered a new icon: slot it in the hidden band, write prefs and agent.
+    @discardableResult
+    static func applyNewIconsFromAgent(agent: [String: Double]) -> Bool {
+        guard AppDefaults.allowsHostSideEffects else { return false }
+        guard !isMenuBarDragInProgress() else { return false }
+        let agent = sanitizePositionTable(agent)
+        let defaults = UserDefaultsMenuBarPositions()
+        let storeBefore = sanitizePositionTable(defaults.values)
+        guard !agentIconKeysMissingFromStore(agent: agent, store: storeBefore).isEmpty else {
+            return false
+        }
+        let pinTable = UserDefaultsPinnedSections()
+        let pinnedBundles = Set(pinTable.sections.keys)
+        var result = pull(store: storeBefore, agent: agent, sections: pinTable.sections,
+                          pinnedBundles: pinnedBundles)
+        let updates = agentUpdates(desired: result.agent, current: agent)
+        guard result.store != storeBefore || !updates.isEmpty else { return false }
+        let count = agentIconKeysMissingFromStore(agent: agent, store: storeBefore).count
+        logMenuBarPositions("positions after new icon placement (store)", positions: result.store)
+        defaults.values = result.store
+        if !updates.isEmpty {
+            do {
+                try MenuBarTrailingPositions.writeAgentUpdates(updates, to: MenuBarTrailingPositions.storeURL)
+            } catch {
+                AppLog.publicDiagnostic("MenuBarOrder: MenuBarAgent write failed: \(error.localizedDescription)")
+                return false
+            }
+        }
+        suppressSteadyPullUntil = Date().timeIntervalSinceReferenceDate + 45
+        AppLog.publicDiagnostic("MenuBarOrder: placed \(count) new icon(s) in hidden band beside controls")
+        let knownAfter = statusBundles(in: result.store)
+        _ = MenuBarAgentOrder.adoptRoster(from: result.agent, onlyBundles: knownAfter)
+        return true
     }
 
     /// An icon with no pin, or an explicit visible pin, belongs on the clock
@@ -2712,8 +2774,6 @@ enum MenuBarAgentOrder {
                 let pinsAfter = UserDefaultsPinnedSections().sections
                 result = MenuBarPositionSync.restorePinnedAlwaysHiddenFromRawAgent(
                     result, rawAgent: agent, sections: pinsAfter)
-                result.store = MenuBarPositionSync.syncStoreMirroringAgent(store: result.store,
-                                                                           agent: agent)
                 result.store = MenuBarPositionSync.storePinnedSlotsFromAgent(
                     result.store, agent: agent, sections: pinsAfter)
             }
@@ -2731,8 +2791,8 @@ enum MenuBarAgentOrder {
             // status item, and most of them do not come back until that app
             // is opened again.
             let updates = MenuBarPositionSync.agentUpdates(desired: result.agent, current: agent)
-            if seeded, !updates.isEmpty {
-                backup(url)
+            if !updates.isEmpty {
+                if seeded { backup(url) }
                 try? MenuBarTrailingPositions.writeAgentUpdates(updates, to: url)
             }
             if !seeded {
@@ -2938,6 +2998,12 @@ final class MenuBarPositionWatch {
         }
         guard MenuBarPositionSync.needsPull(store: store, agent: agent) else { return }
         if MenuBarPositionSync.attemptDragRenumberFromMenuBar() {
+            let notify = onPlaced
+            DispatchQueue.main.async(execute: notify)
+            return
+        }
+        if !MenuBarPositionSync.agentIconKeysMissingFromStore(agent: agent, store: store).isEmpty,
+           MenuBarPositionSync.applyNewIconsFromAgent(agent: agent) {
             let notify = onPlaced
             DispatchQueue.main.async(execute: notify)
             return

@@ -15,6 +15,7 @@
 - status-bar: on launch when prefs already exist, mirror MenuBarAgent into prefs without full-band renumber or writing MenuBarAgent, so restart does not reshuffle the whole bar.
 - status-bar: after a drag with no MenuBarAgent session motion, adopt the one icon whose prefs lag clearly dominates other drifts, promote a sole pinned section mismatch (slot already matched), and skip mirroring unreliable slot 0 rows from MenuBarAgent into prefs.
 - status-bar: after a solo icon adopt, do not bulk-copy every pinned app's MenuBarAgent slot into prefs; keep the drag session snapshot stable while the mouse is down; prefer the Accessibility grab target over neighbor motion; commit at most one icon adopt per drop.
+- status-bar: slot new MenuBarAgent icons in the first hidden-band position past the arrow (default section hidden) and write that placement back to MenuBarAgent when the plist gains keys.
 - status-bar: after moving the arrow or separator, mirror MenuBarAgent into prefs without renumbering or writing MenuBarAgent back; detect separator store drift as a control drag; skip multi-bundle icon drift sync so one drag cannot stomp the whole bar.
 - status-bar: after moving the arrow or separator, sync icon slots from MenuBarAgent into prefs and avoid `placing()` realign when solo icon adopt fails, so multi-icon drift does not scramble the bar.
 - status-bar: after moving the arrow or separator, rewrite misplaced pinned icons in MenuBarAgent to match their saved section instead of leaving prefs and Agent on different bands.

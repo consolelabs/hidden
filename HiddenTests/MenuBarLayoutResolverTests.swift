@@ -1250,39 +1250,47 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.store[surge], 303)
     }
 
-    func test_pull_newIconLeftOfTheArrowSitsJustRightOfIt() {
+    func test_pull_newIconSlotsFirstInHiddenBandBesideArrow() {
         let arrow = MenuBarPositionSync.arrowKey
         let neighbor = "status:com.neighbor::Item-0"
         let omlx = "status:app.omlx::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 319.25, neighbor: 318.5],
             agent: [arrow: 319.25, neighbor: 318.5, omlx: 335])
-        XCTAssertEqual(result.agent[omlx], 318.875, "the first spot to the right of the arrow")
-        XCTAssertEqual(result.store[omlx], 318.875)
+        XCTAssertEqual(result.agent[omlx], 329.25, "first hidden-band slot past the arrow")
+        XCTAssertEqual(result.store[omlx], 329.25)
         let pinned = MenuBarPositionSync.roster(positions: result.agent, pins: [:])
-        XCTAssertEqual(pinned["app.omlx"], .visible)
+        XCTAssertEqual(pinned["app.omlx"], .hidden)
     }
 
-    func test_pull_newIconOfAHiddenAppStaysWhereTheAgentPutIt() {
+    func test_pull_newPinnedHiddenIconSlotsBesideArrow() {
         let arrow = MenuBarPositionSync.arrowKey
         let omlx = "status:app.omlx::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 319.25],
             agent: [arrow: 319.25, omlx: 335],
             sections: ["app.omlx": .hidden])
-        XCTAssertEqual(result.agent[omlx], 335)
-        XCTAssertEqual(result.store[omlx], 335)
+        XCTAssertEqual(result.agent[omlx], 329.25)
+        XCTAssertEqual(result.store[omlx], 329.25)
     }
 
-    func test_pull_newIconIsWrittenBackBesideTheArrow() {
+    func test_pull_newIconIsWrittenBackInHiddenBand() {
         let arrow = MenuBarPositionSync.arrowKey
         let wechat = "status:com.tencent.xinWeChat::Item-0"
         let fresh = "status:com.example.new::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 395, wechat: 341],
             agent: [arrow: 395, wechat: 341, fresh: 48000])
-        XCTAssertEqual(result.agent[fresh], 368)
-        XCTAssertEqual(result.store[fresh], 368)
+        XCTAssertEqual(result.agent[fresh], 405)
+        XCTAssertEqual(result.store[fresh], 405)
+    }
+
+    func test_slotFirstInHiddenBand_insertsBeforeExistingHiddenIcons() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let slot = MenuBarPositionSync.slotFirstInHiddenBand(
+            arrow: 300, separator: 520,
+            positions: [300, 250, 360, 400])
+        XCTAssertEqual(slot, 330)
     }
 
     func test_fromPinsAndAgent_buildsSectionsWithoutAccessibility() {
