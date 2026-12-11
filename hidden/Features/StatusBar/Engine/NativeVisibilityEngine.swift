@@ -1241,11 +1241,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func pinnedCachedLayout() -> MenuBarLayout? {
         guard !holdsPresentationList else { return nil }
         guard pinsSections(), !pinnedSections.sections.isEmpty else { return nil }
-        guard launchedSinceRead.isEmpty else { return nil }
+        guard didAcceptPlausibleLayout, launchedSinceRead.isEmpty else { return nil }
         guard let layout = layoutFromPinsAndAgent() else { return nil }
-        let agentBundles = Set(MenuBarPositionSync.statusBundles(in: trailingPositions()?.values ?? [:]))
-        guard didAcceptPlausibleLayout else { return nil }
-        guard agentBundles == agentStatusBundlesAtLastRead else { return nil }
+        // A new status key in MenuBarAgent must not force a full Accessibility
+        // walk before the click can hide. Pins already name every section.
         return layout
     }
 
@@ -1832,7 +1831,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
         let isNew = layout?.sections[bundle] == nil && !isRemembered(bundle)
         launchedSinceRead.insert(bundle)
-        if isNew, let pid { scheduleLaunchReads(of: bundle, pid: pid) }
+        if isNew {
+            if AppDefaults.allowsHostSideEffects {
+                NotificationCenter.default.post(name: .menuBarNewStatusIconExpected, object: nil)
+            }
+            if let pid { scheduleLaunchReads(of: bundle, pid: pid) }
+        }
         guard var layout = layout, layout.sections[bundle] == nil else { return }
         layout.sections[bundle] = rememberedSection(of: bundle)
         self.layout = layout

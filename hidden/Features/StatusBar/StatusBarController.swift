@@ -521,7 +521,11 @@ class StatusBarController: MenuBarItemProvider {
         case .leftMouseDown:
             clearPendingPress()
             pressAlreadyHandled = false
-            guard let target = clickTarget(atEvent: event) else { return }
+            guard let target = clickTarget(atEvent: event) else {
+                MenuBarPositionSync.controlClickInProgress = false
+                return
+            }
+            MenuBarPositionSync.controlClickInProgress = !event.modifierFlags.contains(.command)
             // ⌘-drag re-zones the menu bar: leave that press to the system.
             guard !event.modifierFlags.contains(.command) else { return }
             pendingTarget = target
@@ -561,6 +565,7 @@ class StatusBarController: MenuBarItemProvider {
             guard pendingTimestamp != nil, clickTarget(atEvent: event) == nil else { return }
             clearPendingPress()
         case .leftMouseUp:
+            MenuBarPositionSync.controlClickInProgress = false
             // A press that already showed its icons is spent: its release hides nothing.
             guard !pressAlreadyHandled, let pressTimestamp = pendingTimestamp,
                   let target = clickTarget(atEvent: event), target == pendingTarget,
@@ -650,6 +655,7 @@ class StatusBarController: MenuBarItemProvider {
     private func clearPendingPress() {
         pendingTimestamp = nil
         pendingTarget = nil
+        MenuBarPositionSync.controlClickInProgress = false
     }
 
     private func clickTarget(atEvent event: NSEvent) -> ControlClickTarget? {

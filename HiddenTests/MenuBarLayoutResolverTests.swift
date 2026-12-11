@@ -424,8 +424,8 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.launch(
             store: [arrow: 395, wechat: 341],
             agent: [arrow: 395, wechat: 341, fresh: 48000])
-        XCTAssertEqual(result.agent[fresh], 368)
-        XCTAssertEqual(result.store[fresh], 368)
+        XCTAssertEqual(result.agent[fresh], 405)
+        XCTAssertEqual(result.store[fresh], 405)
         XCTAssertEqual(result.agent[wechat], 341)
     }
 
@@ -1285,12 +1285,50 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.store[fresh], 405)
     }
 
-    func test_slotFirstInHiddenBand_insertsBeforeExistingHiddenIcons() {
+    func test_launchHonoringMenuBarAgent_keepsSavedArrowWhenAgentParkedOnModules() {
         let arrow = MenuBarPositionSync.arrowKey
+        let sep = MenuBarPositionSync.separatorKey
+        let result = MenuBarPositionSync.launchHonoringMenuBarAgent(
+            store: [arrow: 348, sep: 551],
+            agent: [arrow: 15, sep: 551, "status:com.example.a::Item-0": 330])
+        XCTAssertEqual(result.store[arrow], 348)
+        XCTAssertEqual(result.agent[arrow], 348)
+        XCTAssertEqual(result.store[sep], 551)
+    }
+
+    func test_pull_missingStoreKeys_keepDistinctAgentSlots() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let a = "status:com.example.a::Item-0"
+        let b = "status:com.example.b::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 395],
+            agent: [arrow: 395, a: 330, b: 360])
+        XCTAssertEqual(result.store[a], 330)
+        XCTAssertEqual(result.store[b], 360)
+        XCTAssertNotEqual(result.store[a], result.store[b])
+    }
+
+    func test_slotFirstInHiddenBand_usesArrowPlusStepWhenFree() {
         let slot = MenuBarPositionSync.slotFirstInHiddenBand(
             arrow: 300, separator: 520,
             positions: [300, 250, 360, 400])
-        XCTAssertEqual(slot, 330)
+        XCTAssertEqual(slot, 310)
+    }
+
+    func test_slotFirstInHiddenBand_sitsInTheGapWhenStepTaken() {
+        let slot = MenuBarPositionSync.slotFirstInHiddenBand(
+            arrow: 300, separator: 520,
+            positions: [300, 310, 360, 400])
+        XCTAssertEqual(slot, 320)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_putsThemBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let fresh = "status:com.openclip.OpenClip::Item-0"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 405, "status:com.example.kept::Item-0": 408, fresh: 7.5])
+        XCTAssertEqual(next[fresh], 418)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 408)
     }
 
     func test_fromPinsAndAgent_buildsSectionsWithoutAccessibility() {
@@ -1403,6 +1441,8 @@ final class PinnedDragApplyTests: XCTestCase {
     }
 
     func test_watch_pullsWhenThePlistFileChanges() throws {
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1423,9 +1463,7 @@ final class PinnedDragApplyTests: XCTestCase {
         wait(for: [placed], timeout: 2)
         let freshKey = fresh
         let slot = UserDefaultsMenuBarPositions().values[freshKey]
-        let expected = MenuBarPositionSync.renumberFromAgentOrder(
-            agent: [arrow: 395, known: 341, freshKey: 200], sections: [:]).agent[freshKey]
-        XCTAssertEqual(slot, expected, "new icon renumbered from MenuBarAgent drop order")
+        XCTAssertEqual(slot, 405, "new icon slotted in hidden band beside the arrow")
         _ = watch
     }
 
