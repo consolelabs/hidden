@@ -1831,14 +1831,14 @@ final class NativeVisibilityEngineTests: XCTestCase {
                 ])
             })
         engine.collapse { _ in }
-        XCTAssertEqual(inventory.snapshots, 1)
+        XCTAssertEqual(inventory.snapshots, 0, "pins already name the allow list")
         visibility.succeed(0)
         XCTAssertEqual(engine.state, .collapsed)
 
         engine.expand()
         let readsAfterExpand = inventory.snapshots
         engine.collapse { _ in }
-        XCTAssertEqual(inventory.snapshots, readsAfterExpand, "a pinned re-collapse reuses the last unrestricted read")
+        XCTAssertEqual(inventory.snapshots, readsAfterExpand, "a pinned re-collapse does not walk Accessibility")
         visibility.succeed(1)
     }
 
@@ -1875,7 +1875,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
                        "expanded presentation reuses the cached layout while pinned sections are set")
     }
 
-    func testLaunchedAppSinceLastReadForcesAccessibilityOnCollapse() {
+    func testLaunchedAppSinceLastReadDoesNotWalkWhenPinsNameTheBar() {
         let pins = InMemorySectionMemory()
         pins.sections = ["com.visible": .visible, "com.hidden": .hidden]
         let statusItems = items!
@@ -1898,13 +1898,15 @@ final class NativeVisibilityEngineTests: XCTestCase {
                 ])
             })
         engine.collapse { _ in }
-        XCTAssertEqual(inventory.snapshots, 1)
+        XCTAssertEqual(inventory.snapshots, 0, "pins already name the allow list")
         visibility.succeed(0)
         engine.expand()
         engine.applicationLaunched("com.new")
         let readsBefore = inventory.snapshots
         engine.collapse { _ in }
-        XCTAssertEqual(inventory.snapshots, readsBefore + 1, "an app that started since the last read needs a fresh inventory")
+        XCTAssertEqual(inventory.snapshots, readsBefore, "a launch does not walk every app when pins name the bar")
+        XCTAssertFalse(visibility.requests.last?.bundles.contains("com.new") ?? true,
+                       "a new app takes the hidden section and stays out of the allow list")
         visibility.succeed(1)
     }
 

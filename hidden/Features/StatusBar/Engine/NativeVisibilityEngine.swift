@@ -567,6 +567,16 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
         guard let wanted = hold(whenBar: state, layout: layout) else { return }
         owedLayoutRefresh = false
+        // A plist tick often rebuilds the same allow list. Sending it again
+        // makes macOS reflow the bar for no change in who is hidden.
+        if assertion != nil,
+           assertionBundles == wanted.bundles,
+           assertionSystemItems == wanted.systemItems {
+            if state == .expanded {
+                applyExpandedSeparatorVisibility(holdSucceeded: true)
+            }
+            return
+        }
         if state == .expanded {
             activate(wanted, keepingHeldOnFailure: true) { [weak self] succeeded in
                 self?.applyExpandedSeparatorVisibility(holdSucceeded: succeeded)
@@ -1218,7 +1228,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     /// Whether `withLayout` must walk every app or only bundles that need proof.
     private func layoutInventoryReadScope(agentBundles: Set<String>) -> LayoutInventoryReadScope {
-        guard launchedSinceRead.isEmpty else { return .full }
+        let known = pinsSections() ? Set(pinnedSections.sections.keys) : Set(sectionMemory.sections.keys)
+        guard launchedSinceRead.subtracting(known).isEmpty else { return .full }
         guard didAcceptPlausibleLayout else { return .full }
         let newBundles = agentBundles.subtracting(agentStatusBundlesAtLastRead)
         let systemOwners = Set(MenuBarLayoutResolver.systemItemOwners)
@@ -1241,10 +1252,19 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func pinnedCachedLayout() -> MenuBarLayout? {
         guard !holdsPresentationList else { return nil }
         guard pinsSections(), !pinnedSections.sections.isEmpty else { return nil }
-        guard didAcceptPlausibleLayout, launchedSinceRead.isEmpty else { return nil }
-        guard let layout = layoutFromPinsAndAgent() else { return nil }
-        // A new status key in MenuBarAgent must not force a full Accessibility
-        // walk before the click can hide. Pins already name every section.
+        // The pause switch needs a real inventory: it keeps the bar whole when
+        // macOS would hide a visible icon. With the switch off, pins already
+        // name the allow list, so the walk would not change who stays shown.
+        guard didAcceptPlausibleLayout || !pausesHidingForUnkeepableItems() else { return nil }
+        guard var layout = layoutFromPinsAndAgent() else { return nil }
+        // Any app start sets launchedSinceRead, and only a full Accessibility
+        // walk used to clear it. Pins already name known apps. An app with no
+        // pin yet takes the new-app section, which is hidden.
+        // sectionMap defaults an app it has never seen to visible. A launch
+        // that has no pin yet belongs in the new-app section, which is hidden.
+        for bundle in launchedSinceRead where pinnedSections.sections[bundle] == nil {
+            layout.sections[bundle] = rememberedSection(of: bundle)
+        }
         return layout
     }
 

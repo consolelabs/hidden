@@ -1020,10 +1020,16 @@ enum MenuBarPositionSync {
         }
     }
 
-    /// MenuBarAgent sometimes reports slot 0 for icons while a drag is landing.
-    /// Do not mirror those into prefs or band math treats them as clock-side.
+    /// Slot 0 is the clock-edge position macOS writes after a drag. A positive
+    /// fraction under half a point is still not a placement.
     static func isReliableAgentSlot(_ value: Double) -> Bool {
-        value > 0.5
+        value == 0 || value > 0.5
+    }
+
+    /// A small positive number is a system module, not an icon the user dragged.
+    /// Zero is the clock edge and stays.
+    static func isModuleParkedSlot(_ value: Double) -> Bool {
+        value > 0 && value < 20
     }
 
     /// macOS often parks a brand-new icon on a huge trailing number.
@@ -1322,7 +1328,8 @@ enum MenuBarPositionSync {
             ?? agentForDragSync(store: store)
             ?? freshestAgentPositions()
             ?? [:]
-        logMenuBarPositions("positions before drag", positions: dragSessionAgentSnapshot ?? [:])
+        let count = dragSessionAgentSnapshot?.count ?? 0
+        AppLog.publicDiagnostic("MenuBarOrder: drag began count=\(count)")
     }
 
     static func endDragSession() {
@@ -1563,6 +1570,9 @@ enum MenuBarPositionSync {
         return adopted
     }
 
+    /// Arrow or separator motion at or under this is a nudge, not a control drag.
+    private static let controlNudgeLimit = 64.0
+
     /// Write only keys that need adjustment: the dropped icon, saved controls,
     /// and pinned placement for that bundle.
     static func agentWritesAfterKeepDrag(store: [String: Double], agent: [String: Double],
@@ -1571,7 +1581,17 @@ enum MenuBarPositionSync {
         let writeKeys = keysNeedingAgentWriteAfterDrag(store: store, agent: agent,
                                                        storeBefore: storeBefore, adopted: adopted)
         let bundles = Set(adopted.compactMap { appBundle(of: $0) })
-        return agentWritesForBundles(store: store, agent: agent, keys: writeKeys, bundles: bundles)
+        var updates = agentWritesForBundles(store: store, agent: agent, keys: writeKeys, bundles: bundles)
+        // A small control move during an icon drag is MenuBarAgent's nudge.
+        // Put the saved slot back so the section boundary stays where it was.
+        for key in [arrowKey, separatorKey] {
+            guard let saved = store[key], let live = agent[key] else { continue }
+            let delta = abs(saved - live)
+            if delta > 0.5, delta <= controlNudgeLimit {
+                updates[key] = saved
+            }
+        }
+        return updates
     }
 
     static func agentWritesForBundles(store: [String: Double], agent: [String: Double],
@@ -1596,6 +1616,7 @@ enum MenuBarPositionSync {
         let controlOnlyMove = sessionAll.contains(where: { $0 == arrowKey || $0 == separatorKey })
             && sessionIcons.isEmpty
         if controlOnlyMove { return [] }
+        if !movedControlKeys(store: store, agent: agent).isEmpty { return [] }
         let storeDrift = Set(draggedKeys(store: store, agent: agent).filter { isDragCandidateIconKey($0) })
         let preferred = adoptKeysForPreferredDragBundle(store: store, agent: agent, snapshot: snapshot,
                                                         storeDrift: storeDrift, sessionIcons: sessionIcons)
@@ -1867,9 +1888,33 @@ enum MenuBarPositionSync {
             return CGEventSource.buttonState(.combinedSessionState, button: CGMouseButton.left)
         }
         if Thread.isMainThread { return readDown() }
+        // The drag watcher calls this about 20 times a second. CGEvent is safe
+        // off the main thread; only a released button needs the AppKit check.
+        if CGEventSource.buttonState(.combinedSessionState, button: CGMouseButton.left) { return true }
         var down = false
         DispatchQueue.main.sync { down = readDown() }
         return down
+    }
+
+    /// Quartz point (origin at the top-left of the main display) in a menu-bar strip.
+    static func pointIsOverMenuBar(_ point: CGPoint, displayBounds: [CGRect],
+                                   thickness: CGFloat = 64) -> Bool {
+        displayBounds.contains { bounds in
+            point.x >= bounds.minX && point.x < bounds.maxX
+                && point.y >= bounds.minY && point.y < bounds.minY + thickness
+        }
+    }
+
+    /// A status-item drag stays in the menu bar. A click anywhere else must not
+    /// open a drag session when the position file happens to change.
+    static func pointerIsOverMenuBar() -> Bool {
+        guard let point = CGEvent(source: nil)?.location else { return false }
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return false }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return false }
+        let bounds = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+        return pointIsOverMenuBar(point, displayBounds: bounds)
     }
 
     /// True when MenuBarAgent's order for apps/modules differs from prefs.
@@ -2027,7 +2072,6 @@ enum MenuBarPositionSync {
         guard !isMenuBarDragInProgress() else { return false }
         guard !soloDragAdoptCommitted else { return false }
         let agent = sanitizePositionTable(agent)
-        logMenuBarPositions("positions after drop (MenuBarAgent)", positions: agent)
         let defaults = UserDefaultsMenuBarPositions()
         let storeBefore = sanitizePositionTable(defaults.values)
         let pins = UserDefaultsPinnedSections().sections
@@ -2045,23 +2089,20 @@ enum MenuBarPositionSync {
         let bundleHint = Set(adopted.compactMap { appBundle(of: $0) })
         AppLog.publicDiagnostic(
             "MenuBarOrder: adopt \(adopted.count) key(s) bundle=\(bundleHint.sorted().joined(separator: ","))")
+        // MenuBarAgent nudges the arrow and separator while an icon is dragged.
+        // Saving that nudge moves the section boundary and reorders the bar.
         var store = keepingDragged(storeBefore, agent: agent, keys: adopted)
-        for key in [arrowKey, separatorKey] where agent[key] != nil {
-            store[key] = agent[key]!
-        }
         let pinChanged = applyPinnedSectionsAfterIconDrag(agent: agent, adopted: adopted)
         store = pruneStore(store, agent: agent, pinnedBundles: pinnedBundles,
                            catalogFirstSeen: catalogFirstSeen())
-        let adoptedBundles = Set(adopted.compactMap { appBundle(of: $0) })
-        let updates = agentWritesForBundles(store: store, agent: agent, keys: adopted,
-                                            bundles: adoptedBundles)
+        let updates = agentWritesAfterKeepDrag(store: store, agent: agent,
+                                              storeBefore: storeBefore, adopted: adopted)
         let positionChanged = store != storeBefore || !updates.isEmpty
         guard positionChanged || pinChanged else {
             AppLog.publicDiagnostic("MenuBarOrder: adopt unchanged (store already matches)")
             return false
         }
         if positionChanged {
-            logMenuBarPositions("positions after keep drag (store)", positions: store)
             defaults.values = store
             if !updates.isEmpty {
                 do {
@@ -2114,12 +2155,8 @@ enum MenuBarPositionSync {
                 "MenuBarOrder: icon drift sync skipped (\(drift.count) keys \(bundles.count) bundles)")
             return false
         }
-        var store = keepingDragged(storeBefore, agent: agent, keys: drift)
-        for key in [arrowKey, separatorKey] where agent[key] != nil {
-            store[key] = agent[key]!
-        }
+        let store = keepingDragged(storeBefore, agent: agent, keys: drift)
         guard store != storeBefore else { return false }
-        logMenuBarPositions("positions after icon drift sync (store)", positions: store)
         defaults.values = store
         suppressSteadyPullUntil = Date().timeIntervalSinceReferenceDate + 45
         AppLog.publicDiagnostic("MenuBarOrder: synced icon drift from MenuBarAgent (\(drift.count) keys)")
@@ -2541,6 +2578,10 @@ enum MenuBarPositionSync {
         }
         let arrow = nextAgent[arrowKey] ?? nextStore[arrowKey]
         let newKeys = agent.keys.filter { isPlaceableIcon($0) && store[$0] == nil }.sorted()
+        // A bar we already saved gets each newcomer in the hidden band.
+        // An unsaved bar with several icons keeps MenuBarAgent's own slots.
+        let storeHasIcons = store.keys.contains { isPlaceableIcon($0) }
+        let keepAgentOrder = !storeHasIcons && newKeys.count > 1
         var occupied = nextAgent.filter { !newKeys.contains($0.key) }.map(\.value)
         for key in newKeys {
             let placedBase = occupied
@@ -2564,8 +2605,8 @@ enum MenuBarPositionSync {
                         value = slotPast(sep ?? arrow, positions: placedBase)
                     }
                 case .hidden, .none:
-                    if let agentSlot, isReliableAgentSlot(agentSlot), !looksLikeMacOSNewIconDrop(agentSlot),
-                       agentSlot >= controlSlotFloor {
+                    if keepAgentOrder, let agentSlot, isReliableAgentSlot(agentSlot),
+                       !looksLikeMacOSNewIconDrop(agentSlot), agentSlot >= controlSlotFloor {
                         value = agentSlot
                     } else {
                         value = slotFirstInHiddenBand(arrow: arrow, separator: sep, positions: placedBase)
@@ -2658,49 +2699,73 @@ enum MenuBarPositionSync {
     }
 
     /// Status icons MenuBarAgent parked on system-module numbers (0, or under 20).
-    /// Those are not a placement. First appearance belongs beside the hidden control.
-    static func rehomeIconsWithoutARealSlot(_ positions: [String: Double]) -> [String: Double] {
+    /// Those are not a placement. An icon that already has a section goes back
+    /// into that section. A first appearance, with no section yet, sits beside
+    /// the hidden control.
+    static func rehomeIconsWithoutARealSlot(_ positions: [String: Double],
+                                            sections: [String: MenuBarSection] = [:]) -> [String: Double] {
         guard let arrow = positions[arrowKey] else { return positions }
         let separator = positions[separatorKey]
         var next = positions
         var occupied = Array(positions.values)
         let parked = positions.keys.filter { key in
             guard isPlaceableIcon(key) else { return false }
-            return (positions[key] ?? 0) < 20
+            let slot = positions[key] ?? 0
+            if slot == 0 {
+                return appBundle(of: key).flatMap { sections[$0] } == nil
+            }
+            return isModuleParkedSlot(slot)
         }.sorted()
         for key in parked {
-            let slot = slotFirstInHiddenBand(arrow: arrow, separator: separator, positions: occupied)
+            let section = appBundle(of: key).flatMap { sections[$0] }
+            let slot: Double
+            switch section {
+            case .visible:
+                slot = slotRightOfArrow(arrow: arrow, positions: occupied)
+            case .alwaysHidden, .forcedHidden:
+                slot = slotPast(separator ?? arrow, positions: occupied)
+            case .hidden, .none:
+                slot = slotFirstInHiddenBand(arrow: arrow, separator: separator, positions: occupied)
+            }
             next[key] = slot
             occupied.append(slot)
         }
         return next
     }
 
-    /// Move icons sitting on module-sized numbers into the first hidden slot and pin them hidden.
+    /// Move icons sitting on module-sized numbers back into the section they
+    /// already have. Only an icon with no section yet is pinned hidden.
     @discardableResult
     static func applyRehomeBesideHiddenControl(_ result: inout Result) -> Bool {
         guard AppDefaults.allowsHostSideEffects else { return false }
+        let pins = UserDefaultsPinnedSections().sections
         let parked = Set(result.store.keys).union(result.agent.keys).filter { key in
             guard isPlaceableIcon(key) else { return false }
             let store = result.store[key] ?? 20
             let agent = result.agent[key] ?? 20
-            return store < 20 || agent < 20
+            let section = appBundle(of: key).flatMap { pins[$0] }
+            if store == 0 || agent == 0 { return section == nil }
+            return isModuleParkedSlot(store) || isModuleParkedSlot(agent)
         }
         let before = result.store.merging(result.agent) { store, agent in
-            if agent < 20, store >= 20 { return store }
+            if agent == 0 { return 0 }
+            if isModuleParkedSlot(agent), store >= 20 { return store }
             return agent
         }
-        let rehomed = rehomeIconsWithoutARealSlot(before)
+        let rehomed = rehomeIconsWithoutARealSlot(before, sections: pins)
         guard rehomed != result.agent || rehomed != result.store || !parked.isEmpty else { return false }
         result.agent = rehomed
         result.store = rehomed
-        var pins = UserDefaultsPinnedSections().sections
+        var nextPins = pins
+        var added = false
         for key in parked {
-            if let bundle = appBundle(of: key) {
-                pins[bundle] = .hidden
-            }
+            guard let bundle = appBundle(of: key), nextPins[bundle] == nil else { continue }
+            nextPins[bundle] = .hidden
+            added = true
         }
-        UserDefaultsPinnedSections().sections = pins
+        if added {
+            UserDefaultsPinnedSections().sections = nextPins
+        }
         return true
     }
 
@@ -3082,14 +3147,18 @@ final class MenuBarPositionWatch {
                 schedulePull(after: 0.05)
                 return
             }
-            MenuBarPositionSync.userIsDragging = true
-            if MenuBarPositionSync.dragSessionAgentSnapshot == nil {
-                MenuBarPositionSync.beginDragSession()
+            let draggingInBar = MenuBarPositionSync.dragSessionAgentSnapshot != nil
+                || MenuBarPositionSync.pointerIsOverMenuBar()
+            if draggingInBar {
+                MenuBarPositionSync.userIsDragging = true
+                if MenuBarPositionSync.dragSessionAgentSnapshot == nil {
+                    MenuBarPositionSync.beginDragSession()
+                }
+                MenuBarPositionSync.dragTouchedFile = true
+                wasDeferringMenuBarDrag = true
+                schedulePull(after: 0.05)
+                return
             }
-            MenuBarPositionSync.dragTouchedFile = true
-            wasDeferringMenuBarDrag = true
-            schedulePull(after: 0.05)
-            return
         }
         if wasDeferringMenuBarDrag {
             if MenuBarPositionSync.isMenuBarDragInProgress() {

@@ -429,9 +429,10 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.agent[wechat], 341)
     }
 
-    // A pin already says always hidden. Recording the icon for the first time
-    // must keep MenuBarAgent's number, not park it on the visible side.
-    func test_launch_keepsANewAlwaysHiddenIconWhereTheAgentPutIt() {
+    // A pin already says always hidden or hidden. A macOS far-drop number is
+    // not a placement: always hidden goes past the separator, hidden goes
+    // beside the arrow.
+    func test_launch_farDropGoesToItsPinnedSection() {
         let arrow = MenuBarPositionSync.arrowKey
         let separator = MenuBarPositionSync.separatorKey
         let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
@@ -442,9 +443,10 @@ final class PinnedDragApplyTests: XCTestCase {
                     fancy: 47000, tucked: 48600],
             sections: ["li.chih.mac.fancytool": .alwaysHidden, "com.telunkey.TelunKey": .hidden,
                        "com.tencent.xinWeChat": .visible])
-        XCTAssertEqual(result.agent[fancy], 47000)
-        XCTAssertEqual(result.store[fancy], 47000)
-        XCTAssertEqual(result.agent[tucked], 48600)
+        XCTAssertEqual(result.agent[fancy], 554)
+        XCTAssertEqual(result.store[fancy], 554)
+        XCTAssertEqual(result.agent[tucked], 338)
+        XCTAssertGreaterThan(result.agent[fancy] ?? 0, 522)
         XCTAssertEqual(result.agent[separator], 522)
     }
 
@@ -778,14 +780,14 @@ final class PinnedDragApplyTests: XCTestCase {
         MenuBarPositionSync.endDragSession()
     }
 
-    func test_adoptKeysForDrag_prefsLag_skipsWhenSeveralBundlesLag() {
+    func test_adoptKeysForDrag_prefsLag_adoptsTheDominantBundle() {
         let arrow = MenuBarPositionSync.arrowKey
         let corp = "status:com.volcengine.corplink::Item-0"
         let omlx = "status:app.omlx::Item-0"
         let store = [arrow: 380.0, corp: 231.0, omlx: 500.0]
         let agent = [arrow: 380.0, corp: 571.0, omlx: 414.0]
         MenuBarPositionSync.beginDragSession(agent: agent, store: store)
-        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent), [corp])
         MenuBarPositionSync.endDragSession()
     }
 
@@ -1329,6 +1331,56 @@ final class PinnedDragApplyTests: XCTestCase {
             [arrow: 405, "status:com.example.kept::Item-0": 408, fresh: 7.5])
         XCTAssertEqual(next[fresh], 418)
         XCTAssertEqual(next["status:com.example.kept::Item-0"], 408)
+    }
+
+    func test_keepingDragged_leavesTheArrowOnItsSavedSlot() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let icon = "status:com.example.app::Item-0"
+        let store = [arrow: 340.0, separator: 520.0, icon: 300.0]
+        let agent = [arrow: 308.0, separator: 500.0, icon: 360.0]
+        let next = MenuBarPositionSync.keepingDragged(store, agent: agent, keys: [icon])
+        XCTAssertEqual(next[arrow], 340)
+        XCTAssertEqual(next[separator], 520)
+        XCTAssertEqual(next[icon], 360)
+    }
+
+    func test_pointIsOverMenuBar_onlyTheTopStrip() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertTrue(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 100, y: 10), displayBounds: [display]))
+        XCTAssertFalse(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 100, y: 400), displayBounds: [display]))
+        XCTAssertFalse(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 2000, y: 10), displayBounds: [display]))
+    }
+
+    func test_rehomeIconsWithoutARealSlot_keepsADraggedZeroSlot() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let itsy = "status:com.mowglii.ItsycalApp::ItsycalStatusItem"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 340, "status:com.example.kept::Item-0": 308, itsy: 0],
+            sections: ["com.mowglii.ItsycalApp": .visible])
+        XCTAssertEqual(next[itsy], 0)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 308)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_firstAppearanceAtZeroGoesBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let fresh = "status:com.example.new::Item-0"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot([arrow: 340, fresh: 0])
+        XCTAssertEqual(next[fresh], 350)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_keepsAVisiblePinOnTheClockSide() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let itsy = "status:com.mowglii.ItsycalApp::ItsycalStatusItem"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 340, "status:com.example.kept::Item-0": 300, itsy: 7.5],
+            sections: ["com.mowglii.ItsycalApp": .visible])
+        XCTAssertEqual(next[itsy], 320)
+        XCTAssertLessThan(next[itsy] ?? 340, 340)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 300)
     }
 
     func test_fromPinsAndAgent_buildsSectionsWithoutAccessibility() {

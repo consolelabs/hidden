@@ -21,6 +21,11 @@
 - status-bar: at launch, keep saved arrow and separator slots when MenuBarAgent parked them on system-module numbers.
 - status-bar: a new icon parked on a system-module number is moved into the hidden band, in the gap immediately beside the arrow, and pinned hidden.
 - status-bar: collapsing from the hidden-section control no longer waits on a full Accessibility read when pinned sections already name the bar, and a click on that control is not treated as an icon drag.
+- status-bar: an app launch no longer forces the next hide or expand to walk every menu-bar icon through Accessibility when pinned sections already name the bar.
+- status-bar: with pinned sections on and the pause switch off, hiding and expanding use the pinned allow list immediately, including the first time in a launch. A position-file refresh does not send macOS the same allow list again. An app that refuses Accessibility is remembered for the rest of the process so later walks skip that round trip.
+- status-bar: an icon MenuBarAgent parked on a system-module number keeps the section it already has. Only an icon with no section yet is moved beside the hidden control and pinned hidden.
+- status-bar: dragging one icon no longer saves the arrow or separator slot MenuBarAgent nudged during the drag, and a click outside the menu bar no longer starts a drag session. A new icon on a bar that already has saved positions is slotted in the hidden band beside the arrow.
+- status-bar: slot 0 is the clock-edge position macOS writes after a drag. Launch leaves an icon that already has a section on that slot.
 - status-bar: after moving the arrow or separator, mirror MenuBarAgent into prefs without renumbering or writing MenuBarAgent back; detect separator store drift as a control drag; skip multi-bundle icon drift sync so one drag cannot stomp the whole bar.
 - status-bar: after moving the arrow or separator, sync icon slots from MenuBarAgent into prefs and avoid `placing()` realign when solo icon adopt fails, so multi-icon drift does not scramble the bar.
 - status-bar: after moving the arrow or separator, rewrite misplaced pinned icons in MenuBarAgent to match their saved section instead of leaving prefs and Agent on different bands.
