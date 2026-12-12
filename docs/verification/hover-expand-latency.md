@@ -16,5 +16,5 @@ With "Rest the pointer on the menu bar" on, resting the pointer on the menu bar 
 - The dwell timer is added to `RunLoop.main` in `.common` modes.
 - The dwell is read from `Preferences.hoverToExpandDelay`: 0.3 s by default, settable from 0 to 5 s with `defaults write com.dwarvesv.minimalbar hoverToExpandDelay -float <s>`, no Settings row. 0 expands on the first move into the bar, with no timer. A value out of range or of the wrong type reads as the default.
 - Unit tests: `HoverToExpandDelayTests` in `HiddenBarTests/SettingsModelTests.swift` (unset, 0, in range, out of range and wrong type), in an existing file so the Xcode project file is untouched.
-- The default still keeps a pointer passing through from expanding the bar. A pointer passing through the bar still does not expand it: the timer is cancelled on the first move out of the band, and the band is checked again when the timer fires.
+- With the default, a pointer passing through the bar still does not expand it: the timer is cancelled on the first move out of the band, and the band is checked again when the timer fires.
 
