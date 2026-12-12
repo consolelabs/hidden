@@ -121,6 +121,9 @@ class StatusBarController: MenuBarItemProvider {
     #endif
 
     private var hoverMonitor: Any?
+    // Global monitors get no events for this app's own windows, so a pointer
+    // resting on the arrow or a separator needs a local monitor as well.
+    private var hoverLocalMonitor: Any?
     private var pinnedSectionsObserver: NSObjectProtocol?
     private var pauseHidingObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
@@ -199,6 +202,7 @@ class StatusBarController: MenuBarItemProvider {
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
         pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
+        if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
         }
@@ -210,31 +214,47 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func syncHoverToExpand() {
         guard Preferences.hoverToExpand else {
             if let monitor = hoverMonitor { NSEvent.removeMonitor(monitor) }
+            if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
             hoverMonitor = nil
+            hoverLocalMonitor = nil
             hoverDwellTimer?.invalidate()
             hoverDwellTimer = nil
             return
         }
         guard hoverMonitor == nil else { return }
-        NSLog("HoverToExpand: enabled, installing global mouse monitor")
+        NSLog("HoverToExpand: enabled, installing global and local mouse monitors")
         hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+            self?.handleHoverMouseMoved()
+        }
+        hoverLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            self?.handleHoverMouseMoved()
+            return event
+        }
+    }
+
+    // Short dwell so a pointer merely passing through doesn't expand, but short
+    // enough that resting on the bar reveals the icons without a felt wait.
+    static let hoverDwell: TimeInterval = 0.3
+
+    private func handleHoverMouseMoved() {
+        guard isCollapsed && isMouseInMenuBar else {
+            hoverDwellTimer?.invalidate()
+            hoverDwellTimer = nil
+            return
+        }
+        guard hoverDwellTimer == nil else { return }
+        let timer = Timer(timeInterval: Self.hoverDwell, repeats: false) { [weak self] _ in
             guard let self = self else { return }
-            guard self.isCollapsed && self.isMouseInMenuBar else {
-                self.hoverDwellTimer?.invalidate()
-                self.hoverDwellTimer = nil
-                return
-            }
-            // Short dwell so a pointer merely passing through doesn't expand.
-            guard self.hoverDwellTimer == nil else { return }
-            self.hoverDwellTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
-                guard let self = self else { return }
-                self.hoverDwellTimer = nil
-                if self.isCollapsed && self.isMouseInMenuBar {
-                    self.menuBarEngine.userChangedBar()
-                    self.expandMenubar()
-                }
+            self.hoverDwellTimer = nil
+            if self.isCollapsed && self.isMouseInMenuBar {
+                self.menuBarEngine.userChangedBar()
+                self.expandMenubar()
             }
         }
+        // Common modes: a timer in the default mode alone stalls while the run
+        // loop tracks events (a highlighted status button, an open menu).
+        RunLoop.main.add(timer, forMode: .common)
+        hoverDwellTimer = timer
     }
     
     // Same rule as hover: monitors exist only while their pref is on.
