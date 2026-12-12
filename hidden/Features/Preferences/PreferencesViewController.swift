@@ -81,6 +81,17 @@ class PreferencesViewController: SettingsPaneController {
             SettingsForm.row("Keyboard shortcut".localized, control: shortcutRecorder),
         ]
         everydayRows.append(contentsOf: findHiddenIconRows())
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        if context.usesNativeEngine {
+            let doublePress = boundSwitch(
+                UserDefaults.Key.doublePressRevealsSystemOverflow,
+                read: { Preferences.doublePressRevealsSystemOverflow },
+                write: { Preferences.doublePressRevealsSystemOverflow = $0 })
+            everydayRows.append(SettingsForm.row("Also open « on a double click".localized,
+                                                 caption: "Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar.".localized,
+                                                 control: doublePress))
+        }
+        #endif
         addSection(nil, rows: everydayRows, spacingBefore: 16)
         addRevealSection(hover: hover)
         #if HIDDENBAR_NATIVE_VISIBILITY

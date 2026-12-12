@@ -114,6 +114,8 @@ Passos para ver os ícones sempre ocultos:
 "Keyboard shortcut" = "Atalho de teclado";
 "Type a Shortcut…" = "Digite um Atalho…";
 "Clear" = "Limpar";
+"Also open « on a double click" = "Abrir também o « com um clique duplo";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Clique duas vezes na seta ou pressione o atalho de teclado duas vezes: a barra se expande e o botão « do macOS também se abre, para os ícones que não cabem na barra de menus.";
 "Also show hidden icons when you" = "Também mostrar os ícones ocultos ao";
 "Rest the pointer on the menu bar" = "Parar o ponteiro sobre a barra de menus";
 "Scroll down on the menu bar" = "Rolar para baixo na barra de menus";

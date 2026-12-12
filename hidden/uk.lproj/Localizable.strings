@@ -87,6 +87,8 @@
 "Keyboard shortcut" = "Комбінація клавіш";
 "Type a Shortcut…" = "Введіть комбінацію…";
 "Clear" = "Очистити";
+"Also open « on a double click" = "Подвійним клацанням відкривати й «";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Двічі клацніть стрілку або двічі натисніть комбінацію клавіш: рядок розгорнеться, і відкриється також кнопка « macOS для піктограм, які не вміщуються в рядок меню.";
 "Also show hidden icons when you" = "Також показувати приховані піктограми, коли ви";
 "Rest the pointer on the menu bar" = "Затримуєте вказівник на рядку меню";
 "Scroll down on the menu bar" = "Прокручуєте вниз на рядку меню";

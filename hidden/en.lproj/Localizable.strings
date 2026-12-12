@@ -114,6 +114,8 @@ Steps to view always hidden icons:
 "Keyboard shortcut" = "Keyboard shortcut";
 "Type a Shortcut…" = "Type a Shortcut…";
 "Clear" = "Clear";
+"Also open « on a double click" = "Also open « on a double click";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar.";
 "Also show hidden icons when you" = "Also show hidden icons when you";
 "Rest the pointer on the menu bar" = "Rest the pointer on the menu bar";
 "Scroll down on the menu bar" = "Scroll down on the menu bar";

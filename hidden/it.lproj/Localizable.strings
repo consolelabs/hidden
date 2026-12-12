@@ -89,6 +89,8 @@ Passi per mostrare le icone sempre nascoste:
 "Keyboard shortcut" = "Scorciatoia da tastiera";
 "Type a Shortcut…" = "Digita una scorciatoia…";
 "Clear" = "Cancella";
+"Also open « on a double click" = "Apri anche « con un doppio clic";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Fai doppio clic sulla freccia o premi due volte la scorciatoia da tastiera: la barra si espande e si apre anche il pulsante « di macOS, per le icone che non entrano nella barra dei menu.";
 "Also show hidden icons when you" = "Mostra le icone nascoste anche quando";
 "Rest the pointer on the menu bar" = "Fermi il puntatore sulla barra dei menu";
 "Scroll down on the menu bar" = "Scorri verso il basso sulla barra dei menu";

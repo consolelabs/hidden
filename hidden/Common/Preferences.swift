@@ -302,6 +302,19 @@ enum Preferences {
         }
     }
 
+    // macOS 27, direct build: a double click on the arrow or a double press of
+    // the shortcut also opens macOS's « button. Off by default.
+    static var doublePressRevealsSystemOverflow: Bool {
+        get {
+            AppDefaults.store.bool(forKey: UserDefaults.Key.doublePressRevealsSystemOverflow)
+        }
+
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.doublePressRevealsSystemOverflow)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
+    }
+
     // macOS 27, direct build: the section table decides where each app goes
     // (beta). On by default; off is v1.11.2's position-based sections.
     static var pinnedSectionsEnabled: Bool {

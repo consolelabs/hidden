@@ -87,6 +87,8 @@ Các bước xem biểu tượng luôn ẩn:
 "Keyboard shortcut" = "Phím tắt bàn phím";
 "Type a Shortcut…" = "Nhập phím tắt…";
 "Clear" = "Xóa";
+"Also open « on a double click" = "Mở cả « khi nhấp đúp";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Nhấp đúp vào mũi tên hoặc nhấn phím tắt hai lần: thanh sẽ mở rộng và nút « của macOS cũng mở ra, dành cho các biểu tượng không vừa trên thanh menu.";
 "Also show hidden icons when you" = "Cũng hiện biểu tượng ẩn khi bạn";
 "Rest the pointer on the menu bar" = "Để con trỏ dừng trên thanh menu";
 "Scroll down on the menu bar" = "Cuộn xuống trên thanh menu";

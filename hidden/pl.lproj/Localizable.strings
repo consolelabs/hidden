@@ -87,6 +87,8 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Keyboard shortcut" = "Skrót klawiszowy";
 "Type a Shortcut…" = "Wpisz skrót…";
 "Clear" = "Wyczyść";
+"Also open « on a double click" = "Otwieraj też « dwukrotnym kliknięciem";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Kliknij dwukrotnie strzałkę lub naciśnij dwa razy skrót klawiszowy: pasek się rozwinie i otworzy się też przycisk « systemu macOS, dla ikon, które nie mieszczą się na pasku menu.";
 "Also show hidden icons when you" = "Pokaż ukryte ikony także, gdy";
 "Rest the pointer on the menu bar" = "Zatrzymasz wskaźnik na pasku menu";
 "Scroll down on the menu bar" = "Przewiniesz w dół na pasku menu";
