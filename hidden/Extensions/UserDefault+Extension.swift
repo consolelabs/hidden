@@ -22,6 +22,7 @@ extension UserDefaults {
         static let stealthExpandIconEnabled = "stealthExpandIconEnabled"
         static let arrowStyle = "arrowStyle"
         static let hoverToExpand = "hoverToExpand"
+        static let hoverToExpandDelay = "hoverToExpandDelay"
         static let revealOnScrollEnabled = "revealOnScrollEnabled"
         static let revealOnEmptyClickEnabled = "revealOnEmptyClickEnabled"
         static let revealOnShakeEnabled = "revealOnShakeEnabled"

@@ -232,10 +232,8 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    // Short dwell so a pointer merely passing through doesn't expand, but short
-    // enough that resting on the bar reveals the icons without a felt wait.
-    static let hoverDwell: TimeInterval = 0.3
-
+    // The dwell (Preferences.hoverToExpandDelay, 0.3 s unless set) keeps a
+    // pointer merely passing through from expanding the bar; 0 expands at once.
     private func handleHoverMouseMoved() {
         guard isCollapsed && isMouseInMenuBar else {
             hoverDwellTimer?.invalidate()
@@ -243,18 +241,27 @@ class StatusBarController: MenuBarItemProvider {
             return
         }
         guard hoverDwellTimer == nil else { return }
-        let timer = Timer(timeInterval: Self.hoverDwell, repeats: false) { [weak self] _ in
+        let dwell = Preferences.hoverToExpandDelay
+        guard dwell > 0 else {
+            expandFromHover()
+            return
+        }
+        let timer = Timer(timeInterval: dwell, repeats: false) { [weak self] _ in
             guard let self = self else { return }
             self.hoverDwellTimer = nil
             if self.isCollapsed && self.isMouseInMenuBar {
-                self.menuBarEngine.userChangedBar()
-                self.expandMenubar()
+                self.expandFromHover()
             }
         }
         // Common modes: a timer in the default mode alone stalls while the run
         // loop tracks events (a highlighted status button, an open menu).
         RunLoop.main.add(timer, forMode: .common)
         hoverDwellTimer = timer
+    }
+
+    private func expandFromHover() {
+        menuBarEngine.userChangedBar()
+        expandMenubar()
     }
     
     // Same rule as hover: monitors exist only while their pref is on.

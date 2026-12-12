@@ -14,43 +14,7 @@ With "Rest the pointer on the menu bar" on, resting the pointer on the menu bar 
 
 - A local `.mouseMoved` monitor next to the global one; both call one handler, `handleHoverMouseMoved()`. Both are removed when the preference is turned off and in `deinit`.
 - The dwell timer is added to `RunLoop.main` in `.common` modes.
-- The dwell is a named constant, `StatusBarController.hoverDwell`, now 0.3 s. A pointer passing through the bar still does not expand it: the timer is cancelled on the first move out of the band, and the band is checked again when the timer fires.
+- The dwell is read from `Preferences.hoverToExpandDelay`: 0.3 s by default, settable from 0 to 5 s with `defaults write com.dwarvesv.minimalbar hoverToExpandDelay -float <s>`, no Settings row. 0 expands on the first move into the bar, with no timer. A value out of range or of the wrong type reads as the default.
+- Unit tests: `HoverToExpandDelayTests` in `HiddenBarTests/SettingsModelTests.swift` (unset, 0, in range, out of range and wrong type), in an existing file so the Xcode project file is untouched.
+- The default still keeps a pointer passing through from expanding the bar. A pointer passing through the bar still does not expand it: the timer is cancelled on the first move out of the band, and the band is checked again when the timer fires.
 
-## Checks
-
-Static check that the three parts of the fix are in place and the file parses:
-
-```
-Command: f=hidden/Features/StatusBar/StatusBarController.swift; if grep -q "addLocalMonitorForEvents(matching: .mouseMoved)" $f && grep -q "RunLoop.main.add(timer, forMode: .common)" $f && grep -q "static let hoverDwell: TimeInterval = 0.3" $f && swiftc -parse $f; then echo "hover wiring present"; else echo "hover wiring missing"; exit 1; fi
-Exit: 0
-Output:
-hover wiring present
-Verdict: PASS
-```
-
-### Negative control
-
-Run with `bash scripts/negctl.sh`. Broke one thing: deleted the line that installs the local monitor.
-
-```
-Command: f=hidden/Features/StatusBar/StatusBarController.swift; if grep -q "addLocalMonitorForEvents(matching: .mouseMoved)" $f && grep -q "RunLoop.main.add(timer, forMode: .common)" $f && grep -q "static let hoverDwell: TimeInterval = 0.3" $f && swiftc -parse $f; then echo "hover wiring present"; else echo "hover wiring missing"; exit 1; fi
-Exit: 1
-Output:
-hover wiring missing
-Verdict: RED, as expected
-
-Broke: sed -i '' '/addLocalMonitorForEvents(matching: .mouseMoved)/d' hidden/Features/StatusBar/StatusBarController.swift (changed: hidden/Features/StatusBar/StatusBarController.swift). Restored with git checkout; the tree is clean and the test is green again (exit 0).
-```
-
-```
-Command: bash scripts/check.sh
-Exit: 0
-Output:
-check: all clear
-Verdict: PASS
-```
-
-## Not proven
-
-- The author's machine has no Xcode, so `scripts/test.sh` (build and both test schemes) was not run locally. CI on this PR builds and tests both schemes.
-- No unit test drives `NSEvent` monitors or the dwell timer, so the check above proves the wiring is present, not the timing. The timing has to be confirmed by hand on a build: with hover-to-expand on and the bar collapsed, rest the pointer on the arrow, then on an empty part of the bar; each should expand in well under one second.

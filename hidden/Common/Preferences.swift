@@ -126,6 +126,19 @@ enum Preferences {
         }
     }
 
+    // Seconds the pointer rests on the menu bar before hover-to-expand opens
+    // it. No Settings row: set it with `defaults write com.dwarvesv.minimalbar
+    // hoverToExpandDelay -float 0` (0 opens at once). Unset, negative or over
+    // 5 s reads as the default.
+    static let defaultHoverToExpandDelay: TimeInterval = 0.3
+    static var hoverToExpandDelay: TimeInterval {
+        guard let value = AppDefaults.store.object(forKey: UserDefaults.Key.hoverToExpandDelay) as? NSNumber else {
+            return defaultHoverToExpandDelay
+        }
+        let seconds = value.doubleValue
+        return (0...5).contains(seconds) ? seconds : defaultHoverToExpandDelay
+    }
+
     // Reveal without aiming at the arrow: each gesture is its own opt-in switch.
     // Scroll down on the menu bar shows the hidden icons, scroll up hides them.
     static var revealOnScrollEnabled: Bool {
