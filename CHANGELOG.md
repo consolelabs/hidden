@@ -5,6 +5,7 @@
 ### Added
 - Brazilian Portuguese (pt-BR) translation: every string, the app menu, and the Settings › General › "App language" list, where it shows as "português (Brasil)".
 - l10n: Korean (ko) translation of every string and the app menu, using the terms macOS uses in Korean (메뉴 막대, 시스템 설정, 손쉬운 사용, 휴지통, 응용 프로그램). Settings › General › "App language" lists it as "한국어".
+- status-bar: on macOS 27 (direct build), double-click the arrow or press the keyboard shortcut twice to expand the bar and open macOS's « button too, for the icons that do not fit in the menu bar. Turn it on in Settings › General › "Also open « on a double click"; it is off by default. A single click or press still acts at once and never waits for a second one. When every icon fits, or « is open already, the second press only leaves the bar expanded ([#589](https://github.com/consolelabs/hidden/issues/589)).
 
 ### Fixed
 - status-bar: keep auto-collapse pointer deferral, hover-to-expand, and reveal gestures (scroll, empty-click, shake) working when "Automatically hide and show the menu bar" is on by sharing the auto-hide-safe menu bar height floor across all band checks.

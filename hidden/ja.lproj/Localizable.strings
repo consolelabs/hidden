@@ -86,6 +86,8 @@
 "Keyboard shortcut" = "キーボードショートカット";
 "Type a Shortcut…" = "ショートカットを入力…";
 "Clear" = "消去";
+"Also open « on a double click" = "ダブルクリックで « も開く";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "矢印をダブルクリックするか、キーボードショートカットを 2 回押すと、バーが展開され、メニューバーに収まらないアイコンが入った macOS の « ボタンも開きます。";
 "Also show hidden icons when you" = "次の操作でも非表示のアイコンを表示";
 "Rest the pointer on the menu bar" = "ポインタをメニューバーに置く";
 "Scroll down on the menu bar" = "メニューバー上で下にスクロール";

@@ -114,6 +114,8 @@
 "Keyboard shortcut" = "키보드 단축키";
 "Type a Shortcut…" = "단축키 입력…";
 "Clear" = "지우기";
+"Also open « on a double click" = "더블 클릭하면 «도 열기";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "화살표를 더블 클릭하거나 키보드 단축키를 두 번 누르면 막대가 펼쳐지고 macOS의 « 버튼도 열립니다. 메뉴 막대에 다 들어가지 않는 아이콘을 위한 기능입니다.";
 "Also show hidden icons when you" = "다음과 같이 해도 숨긴 아이콘 보기";
 "Rest the pointer on the menu bar" = "포인터를 메뉴 막대에 올려 두기";
 "Scroll down on the menu bar" = "메뉴 막대에서 아래로 스크롤하기";

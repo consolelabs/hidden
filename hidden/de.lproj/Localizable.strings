@@ -87,6 +87,8 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Keyboard shortcut" = "Tastatur-Shortcut";
 "Type a Shortcut…" = "Shortcut eingeben…";
 "Clear" = "Löschen";
+"Also open « on a double click" = "Bei Doppelklick auch « öffnen";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Doppelklicke auf den Pfeil oder drücke den Tastatur-Shortcut zweimal: Die Leiste wird erweitert und auch die Taste « von macOS öffnet sich, in der sich die Symbole befinden, die nicht in die Menüleiste passen.";
 "Also show hidden icons when you" = "Ausgeblendete Symbole auch anzeigen durch";
 "Rest the pointer on the menu bar" = "Zeiger auf der Menüleiste ruhen lassen";
 "Scroll down on the menu bar" = "In der Menüleiste nach unten scrollen";

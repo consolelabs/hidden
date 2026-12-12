@@ -87,6 +87,8 @@
 "Keyboard shortcut" = "Tipkovnički prečac";
 "Type a Shortcut…" = "Upiši prečac …";
 "Clear" = "Očisti";
+"Also open « on a double click" = "Dvoklikom otvori i «";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Dvaput klikni strelicu ili dvaput pritisni tipkovnički prečac: traka se proširi i otvori se i gumb « sustava macOS s ikonama koje ne stanu u traku izbornika.";
 "Also show hidden icons when you" = "Skrivene ikone prikaži i kad";
 "Rest the pointer on the menu bar" = "Pokazivač miruje na traci izbornika";
 "Scroll down on the menu bar" = "Pomakneš se prema dolje na traci izbornika";

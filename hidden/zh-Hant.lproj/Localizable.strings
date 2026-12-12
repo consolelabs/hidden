@@ -102,6 +102,8 @@
 "Keyboard shortcut" = "鍵盤快速鍵";
 "Type a Shortcut…" = "輸入快速鍵⋯";
 "Clear" = "清除";
+"Also open « on a double click" = "按兩下時也打開「«」";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "按兩下箭頭或按兩次鍵盤快速鍵：圖示列會展開，macOS 的「«」按鈕也會打開，用於選單列中放不下的圖示。";
 "Also show hidden icons when you" = "也在您執行以下操作時顯示隱藏的圖示";
 "Rest the pointer on the menu bar" = "將指標停在選單列上";
 "Scroll down on the menu bar" = "在選單列上向下捲動";
