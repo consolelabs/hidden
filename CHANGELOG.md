@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Settings › General › "Also show hidden icons when you": "Wait before showing" sets how long the pointer rests on the menu bar before hover to expand opens it (Instantly, 0.1, 0.2, 0.3, 0.5 or 1 second; 0.3 by default), and "Hide when the pointer leaves the menu bar" collapses the bar as soon as the pointer leaves it. Hiding on leave acts only once the pointer has been on the bar since it expanded, and waits while a menu or popup from an icon, the Settings window or Hidden Bar's own menu is open. Both rows are translated in every language. `defaults write com.dwarvesv.minimalbar collapseWhenPointerLeavesDelay -float <seconds>` adds a grace before hiding (0 to 5).
+- settings: Settings › General › "Also show hidden icons when you": "Wait before showing" sets how long the pointer rests on the menu bar before hover to expand opens it (Instantly, 0.1, 0.2, 0.3, 0.5 or 1 second; 0.3 by default), and "Hide when the pointer leaves the menu bar" collapses the bar as soon as the pointer leaves it. Hiding on leave acts only once the pointer has been on the bar since it expanded, and waits while a menu or popup from an icon, the Settings window or Hidden Bar's own menu is open. Both rows are translated in every language. `defaults write com.dwarvesv.minimalbar collapseWhenPointerLeavesDelay -float <seconds>` adds a grace before hiding (0 to 5).
 - Brazilian Portuguese (pt-BR) translation: every string, the app menu, and the Settings › General › "App language" list, where it shows as "português (Brasil)".
 - l10n: Korean (ko) translation of every string and the app menu, using the terms macOS uses in Korean (메뉴 막대, 시스템 설정, 손쉬운 사용, 휴지통, 응용 프로그램). Settings › General › "App language" lists it as "한국어".
 
