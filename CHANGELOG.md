@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- status-bar: an option to collapse the bar as soon as the pointer leaves the menu bar: `defaults write com.dwarvesv.minimalbar collapseWhenPointerLeaves -bool true`, with an optional grace in `collapseWhenPointerLeavesDelay` (0 to 5 seconds, default 0). It acts only once the pointer has been on the bar since it expanded, and it waits while a menu or popup from an icon, the Settings window or Hidden Bar's own menu is open. Pairs with hover to expand.
 - Brazilian Portuguese (pt-BR) translation: every string, the app menu, and the Settings › General › "App language" list, where it shows as "português (Brasil)".
 - l10n: Korean (ko) translation of every string and the app menu, using the terms macOS uses in Korean (메뉴 막대, 시스템 설정, 손쉬운 사용, 휴지통, 응용 프로그램). Settings › General › "App language" lists it as "한국어".
 

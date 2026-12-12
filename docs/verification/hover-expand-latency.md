@@ -18,6 +18,14 @@ With "Rest the pointer on the menu bar" on, resting the pointer on the menu bar 
 - Unit tests: `HoverToExpandDelayTests` in `HiddenBarTests/SettingsModelTests.swift` (unset, 0, in range, out of range and wrong type), in an existing file so the Xcode project file is untouched.
 - With the default, a pointer passing through the bar still does not expand it: the timer is cancelled on the first move out of the band, and the band is checked again when the timer fires.
 
+## Collapse when the pointer leaves
+
+- New option, off by default, no Settings row: `collapseWhenPointerLeaves` (Bool) and `collapseWhenPointerLeavesDelay` (0 to 5 s, default 0).
+- On a move out of the menu bar band with the bar expanded, the bar collapses through the same path as `hideOffMenuBar` (`userChangedBar()` then `collapseMenuBar()`), only if the pointer has been on the bar since the expand (`pointerVisitedBarSinceExpand`, set in `expandMenubar()`), so a keyboard expand with the pointer elsewhere is not closed by the next move.
+- It waits while `isShowingOwnMenu` or `defersCollapseApartFromPointer` holds (Settings window, arrivals prompt, Notification Center, palette, a popup from an icon), retrying every 0.5 s rather than on every move, so the window list is not read per mouse event.
+- The mouse monitors are installed when either hover to expand or this option is on.
+- Unit tests: `CollapseWhenPointerLeavesPreferenceTests` in `HiddenBarTests/SettingsModelTests.swift`.
+
 ## Checks
 
 Static check that the parts of the fix are in place and both files parse:

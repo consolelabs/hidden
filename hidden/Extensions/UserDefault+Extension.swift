@@ -23,6 +23,8 @@ extension UserDefaults {
         static let arrowStyle = "arrowStyle"
         static let hoverToExpand = "hoverToExpand"
         static let hoverToExpandDelay = "hoverToExpandDelay"
+        static let collapseWhenPointerLeaves = "collapseWhenPointerLeaves"
+        static let collapseWhenPointerLeavesDelay = "collapseWhenPointerLeavesDelay"
         static let revealOnScrollEnabled = "revealOnScrollEnabled"
         static let revealOnEmptyClickEnabled = "revealOnEmptyClickEnabled"
         static let revealOnShakeEnabled = "revealOnShakeEnabled"

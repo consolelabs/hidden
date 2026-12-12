@@ -127,6 +127,11 @@ class StatusBarController: MenuBarItemProvider {
     private var pinnedSectionsObserver: NSObjectProtocol?
     private var pauseHidingObserver: NSObjectProtocol?
     private var hoverDwellTimer: Timer?
+    // Collapse-when-pointer-leaves: the grace (or retry) timer, and whether the
+    // pointer has been on the bar since it last expanded. A bar opened from the
+    // keyboard with the pointer elsewhere is not closed by the next move.
+    private var pointerLeftTimer: Timer?
+    private var pointerVisitedBarSinceExpand = false
 
     // True while the pointer sits in any screen's menu bar band, using the
     // shared auto-hide-safe height floor (including the status window's height
@@ -202,6 +207,7 @@ class StatusBarController: MenuBarItemProvider {
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
         pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
+        pointerLeftTimer?.invalidate()
         if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
         if let monitor = hoverMonitor {
             NSEvent.removeMonitor(monitor)
@@ -209,20 +215,21 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     // Opt-in via the Preferences checkbox (or `defaults write com.dwarvesv.minimalbar
-    // hoverToExpand -bool true` before launch). No monitor exists unless the pref is
-    // true; flipping it installs or removes the monitor at once.
+    // hoverToExpand -bool true` before launch), or collapseWhenPointerLeaves. No
+    // monitor exists unless one of them is true; flipping hover in Settings
+    // installs or removes the monitors at once.
     @objc private func syncHoverToExpand() {
-        guard Preferences.hoverToExpand else {
+        guard Preferences.hoverToExpand || Preferences.collapseWhenPointerLeaves else {
             if let monitor = hoverMonitor { NSEvent.removeMonitor(monitor) }
             if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
             hoverMonitor = nil
             hoverLocalMonitor = nil
-            hoverDwellTimer?.invalidate()
-            hoverDwellTimer = nil
+            cancelHoverDwell()
+            cancelPointerLeft()
             return
         }
         guard hoverMonitor == nil else { return }
-        NSLog("HoverToExpand: enabled, installing global and local mouse monitors")
+        NSLog("HoverToExpand: installing global and local mouse monitors")
         hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             self?.handleHoverMouseMoved()
         }
@@ -232,12 +239,22 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
+    private func handleHoverMouseMoved() {
+        let inBar = isMouseInMenuBar
+        if isCollapsed {
+            cancelPointerLeft()
+            handleHoverWhileCollapsed(inBar: inBar)
+        } else {
+            cancelHoverDwell()
+            handlePointerWhileExpanded(inBar: inBar)
+        }
+    }
+
     // The dwell (Preferences.hoverToExpandDelay, 0.3 s unless set) keeps a
     // pointer merely passing through from expanding the bar; 0 expands at once.
-    private func handleHoverMouseMoved() {
-        guard isCollapsed && isMouseInMenuBar else {
-            hoverDwellTimer?.invalidate()
-            hoverDwellTimer = nil
+    private func handleHoverWhileCollapsed(inBar: Bool) {
+        guard Preferences.hoverToExpand, inBar else {
+            cancelHoverDwell()
             return
         }
         guard hoverDwellTimer == nil else { return }
@@ -246,17 +263,74 @@ class StatusBarController: MenuBarItemProvider {
             expandFromHover()
             return
         }
-        let timer = Timer(timeInterval: dwell, repeats: false) { [weak self] _ in
+        hoverDwellTimer = Self.scheduleCommonModes(dwell) { [weak self] in
             guard let self = self else { return }
             self.hoverDwellTimer = nil
             if self.isCollapsed && self.isMouseInMenuBar {
                 self.expandFromHover()
             }
         }
-        // Common modes: a timer in the default mode alone stalls while the run
-        // loop tracks events (a highlighted status button, an open menu).
+    }
+
+    private func handlePointerWhileExpanded(inBar: Bool) {
+        guard Preferences.collapseWhenPointerLeaves else {
+            cancelPointerLeft()
+            return
+        }
+        if inBar {
+            pointerVisitedBarSinceExpand = true
+            cancelPointerLeft()
+            return
+        }
+        guard pointerVisitedBarSinceExpand, pointerLeftTimer == nil else { return }
+        let grace = Preferences.collapseWhenPointerLeavesDelay
+        guard grace > 0 else {
+            collapseAfterPointerLeft()
+            return
+        }
+        schedulePointerLeftCheck(after: grace)
+    }
+
+    // A menu or popup from an icon, the Settings window or this app's own menu
+    // holds the bar open; the check then runs again every half second (not on
+    // every move, which would read the window list each time).
+    private func collapseAfterPointerLeft() {
+        guard !isCollapsed, !isMouseInMenuBar else { return }
+        if isShowingOwnMenu || defersCollapseApartFromPointer {
+            schedulePointerLeftCheck(after: 0.5)
+            return
+        }
+        menuBarEngine.userChangedBar()
+        collapseMenuBar()
+    }
+
+    private func schedulePointerLeftCheck(after seconds: TimeInterval) {
+        pointerLeftTimer?.invalidate()
+        pointerLeftTimer = Self.scheduleCommonModes(seconds) { [weak self] in
+            guard let self = self else { return }
+            self.pointerLeftTimer = nil
+            if Preferences.collapseWhenPointerLeaves {
+                self.collapseAfterPointerLeft()
+            }
+        }
+    }
+
+    private func cancelHoverDwell() {
+        hoverDwellTimer?.invalidate()
+        hoverDwellTimer = nil
+    }
+
+    private func cancelPointerLeft() {
+        pointerLeftTimer?.invalidate()
+        pointerLeftTimer = nil
+    }
+
+    // Common modes: a timer in the default mode alone stalls while the run
+    // loop tracks events (a highlighted status button, an open menu).
+    private static func scheduleCommonModes(_ seconds: TimeInterval, _ fire: @escaping () -> Void) -> Timer {
+        let timer = Timer(timeInterval: seconds, repeats: false) { _ in fire() }
         RunLoop.main.add(timer, forMode: .common)
-        hoverDwellTimer = timer
+        return timer
     }
 
     private func expandFromHover() {
@@ -619,6 +693,8 @@ class StatusBarController: MenuBarItemProvider {
         #endif
         menuBarEngine.expand()
         autoCollapseAttempts = 0
+        pointerVisitedBarSinceExpand = isMouseInMenuBar
+        cancelPointerLeft()
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
         }

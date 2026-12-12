@@ -132,11 +132,26 @@ enum Preferences {
     // 5 s reads as the default.
     static let defaultHoverToExpandDelay: TimeInterval = 0.3
     static var hoverToExpandDelay: TimeInterval {
-        guard let value = AppDefaults.store.object(forKey: UserDefaults.Key.hoverToExpandDelay) as? NSNumber else {
-            return defaultHoverToExpandDelay
-        }
+        seconds(forKey: UserDefaults.Key.hoverToExpandDelay, default: defaultHoverToExpandDelay)
+    }
+
+    // Collapse the bar as soon as the pointer leaves the menu bar, after it has
+    // been on the bar since the bar expanded. No Settings row: `defaults write
+    // com.dwarvesv.minimalbar collapseWhenPointerLeaves -bool true`, with an
+    // optional grace in `collapseWhenPointerLeavesDelay` (0 to 5 s, default 0).
+    static var collapseWhenPointerLeaves: Bool {
+        AppDefaults.store.bool(forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+    }
+
+    static var collapseWhenPointerLeavesDelay: TimeInterval {
+        seconds(forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay, default: 0)
+    }
+
+    // A stored number of seconds from 0 to 5; anything else reads as the default.
+    private static func seconds(forKey key: String, default fallback: TimeInterval) -> TimeInterval {
+        guard let value = AppDefaults.store.object(forKey: key) as? NSNumber else { return fallback }
         let seconds = value.doubleValue
-        return (0...5).contains(seconds) ? seconds : defaultHoverToExpandDelay
+        return (0...5).contains(seconds) ? seconds : fallback
     }
 
     // Reveal without aiming at the arrow: each gesture is its own opt-in switch.

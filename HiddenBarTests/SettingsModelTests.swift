@@ -154,3 +154,29 @@ final class HoverToExpandDelayTests: XCTestCase {
         }
     }
 }
+
+// `defaults write com.dwarvesv.minimalbar collapseWhenPointerLeaves -bool true`.
+final class CollapseWhenPointerLeavesPreferenceTests: XCTestCase {
+    override func tearDown() {
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        super.tearDown()
+    }
+
+    func testOffAndImmediateByDefault() {
+        XCTAssertFalse(Preferences.collapseWhenPointerLeaves)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0)
+    }
+
+    func testOnWhenSet() {
+        AppDefaults.store.set(true, forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        XCTAssertTrue(Preferences.collapseWhenPointerLeaves)
+    }
+
+    func testGraceInRangeIsUsedAndOutOfRangeReadsZero() {
+        AppDefaults.store.set(0.4, forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0.4)
+        AppDefaults.store.set(9.0, forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0)
+    }
+}
