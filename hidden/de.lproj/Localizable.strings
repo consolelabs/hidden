@@ -89,6 +89,10 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Clear" = "Löschen";
 "Also show hidden icons when you" = "Ausgeblendete Symbole auch anzeigen durch";
 "Rest the pointer on the menu bar" = "Zeiger auf der Menüleiste ruhen lassen";
+"Wait before showing" = "Warten vor dem Einblenden";
+"Instantly" = "Sofort";
+"Hide when the pointer leaves the menu bar" = "Ausblenden, wenn der Zeiger die Menüleiste verlässt";
+"Waits while a menu from an icon is open." = "Wartet, solange ein Menü eines Symbols geöffnet ist.";
 "Scroll down on the menu bar" = "In der Menüleiste nach unten scrollen";
 "Scroll up to hide them again." = "Nach oben scrollen, um sie wieder auszublenden.";
 "Click empty space in the menu bar" = "Auf eine freie Stelle der Menüleiste klicken";

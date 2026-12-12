@@ -116,6 +116,10 @@
 "Clear" = "지우기";
 "Also show hidden icons when you" = "다음과 같이 해도 숨긴 아이콘 보기";
 "Rest the pointer on the menu bar" = "포인터를 메뉴 막대에 올려 두기";
+"Wait before showing" = "보이기 전 대기 시간";
+"Instantly" = "즉시";
+"Hide when the pointer leaves the menu bar" = "포인터가 메뉴 막대를 벗어나면 가리기";
+"Waits while a menu from an icon is open." = "아이콘의 메뉴가 열려 있는 동안에는 기다립니다.";
 "Scroll down on the menu bar" = "메뉴 막대에서 아래로 스크롤하기";
 "Scroll up to hide them again." = "위로 스크롤하면 다시 숨겨집니다.";
 "Click empty space in the menu bar" = "메뉴 막대 빈 곳 클릭하기";

@@ -116,6 +116,10 @@ Passos para ver os ícones sempre ocultos:
 "Clear" = "Limpar";
 "Also show hidden icons when you" = "Também mostrar os ícones ocultos ao";
 "Rest the pointer on the menu bar" = "Parar o ponteiro sobre a barra de menus";
+"Wait before showing" = "Esperar antes de mostrar";
+"Instantly" = "Imediatamente";
+"Hide when the pointer leaves the menu bar" = "Ocultar quando o ponteiro sair da barra de menus";
+"Waits while a menu from an icon is open." = "Espera enquanto um menu de um ícone estiver aberto.";
 "Scroll down on the menu bar" = "Rolar para baixo na barra de menus";
 "Scroll up to hide them again." = "Role para cima para ocultá-los de novo.";
 "Click empty space in the menu bar" = "Clicar em um espaço vazio da barra de menus";

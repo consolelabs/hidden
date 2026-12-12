@@ -121,3 +121,89 @@ final class SettingsModelTests: XCTestCase {
         }
     }
 }
+
+// `defaults write com.dwarvesv.minimalbar hoverToExpandDelay -float <s>`.
+final class HoverToExpandDelayTests: XCTestCase {
+    private let key = UserDefaults.Key.hoverToExpandDelay
+
+    override func tearDown() {
+        AppDefaults.store.removeObject(forKey: key)
+        super.tearDown()
+    }
+
+    func testUnsetReadsTheDefault() {
+        AppDefaults.store.removeObject(forKey: key)
+        XCTAssertEqual(Preferences.hoverToExpandDelay, Preferences.defaultHoverToExpandDelay)
+        XCTAssertLessThan(Preferences.defaultHoverToExpandDelay, 0.5)
+    }
+
+    func testZeroIsKeptSoTheBarOpensAtOnce() {
+        AppDefaults.store.set(0.0, forKey: key)
+        XCTAssertEqual(Preferences.hoverToExpandDelay, 0)
+    }
+
+    func testAnInRangeValueIsUsed() {
+        AppDefaults.store.set(1.5, forKey: key)
+        XCTAssertEqual(Preferences.hoverToExpandDelay, 1.5)
+    }
+
+    func testOutOfRangeOrWrongTypeReadsTheDefault() {
+        for bad: Any in [-1.0, 60.0, "fast"] {
+            AppDefaults.store.set(bad, forKey: key)
+            XCTAssertEqual(Preferences.hoverToExpandDelay, Preferences.defaultHoverToExpandDelay, "\(bad)")
+        }
+    }
+}
+
+// `defaults write com.dwarvesv.minimalbar collapseWhenPointerLeaves -bool true`.
+final class CollapseWhenPointerLeavesPreferenceTests: XCTestCase {
+    override func tearDown() {
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        super.tearDown()
+    }
+
+    func testOffAndImmediateByDefault() {
+        XCTAssertFalse(Preferences.collapseWhenPointerLeaves)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0)
+    }
+
+    func testOnWhenSet() {
+        AppDefaults.store.set(true, forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        XCTAssertTrue(Preferences.collapseWhenPointerLeaves)
+    }
+
+    func testGraceInRangeIsUsedAndOutOfRangeReadsZero() {
+        AppDefaults.store.set(0.4, forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0.4)
+        AppDefaults.store.set(9.0, forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay)
+        XCTAssertEqual(Preferences.collapseWhenPointerLeavesDelay, 0)
+    }
+}
+
+// Settings › General › "Wait before showing".
+final class HoverDelayChoiceTests: XCTestCase {
+    func testTheDefaultAndZeroAreOffered() {
+        XCTAssertTrue(HoverDelayChoice.delays.contains(0))
+        XCTAssertTrue(HoverDelayChoice.delays.contains(Preferences.defaultHoverToExpandDelay))
+    }
+
+    func testAStoredValueSelectsItsRow() {
+        for (index, seconds) in HoverDelayChoice.delays.enumerated() {
+            XCTAssertEqual(HoverDelayChoice.index(for: seconds), index)
+        }
+    }
+
+    func testAValueOffTheListSelectsTheNearest() {
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.04)], 0)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.27)], 0.3)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 4)], 1)
+    }
+
+    func testTitles() {
+        XCTAssertEqual(HoverDelayChoice.title(for: 0), "Instantly")
+        let english = Locale(identifier: "en_US")
+        XCTAssertTrue(HoverDelayChoice.title(for: 0.3, locale: english).hasPrefix("0.3"))
+        XCTAssertTrue(HoverDelayChoice.title(for: 1, locale: english).hasPrefix("1"))
+    }
+}

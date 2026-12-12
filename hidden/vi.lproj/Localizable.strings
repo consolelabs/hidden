@@ -89,6 +89,10 @@ Các bước xem biểu tượng luôn ẩn:
 "Clear" = "Xóa";
 "Also show hidden icons when you" = "Cũng hiện biểu tượng ẩn khi bạn";
 "Rest the pointer on the menu bar" = "Để con trỏ dừng trên thanh menu";
+"Wait before showing" = "Chờ trước khi hiện";
+"Instantly" = "Ngay lập tức";
+"Hide when the pointer leaves the menu bar" = "Ẩn khi con trỏ rời khỏi thanh menu";
+"Waits while a menu from an icon is open." = "Chờ trong khi menu của một biểu tượng đang mở.";
 "Scroll down on the menu bar" = "Cuộn xuống trên thanh menu";
 "Scroll up to hide them again." = "Cuộn lên để ẩn chúng lại.";
 "Click empty space in the menu bar" = "Nhấp vào khoảng trống trên thanh menu";

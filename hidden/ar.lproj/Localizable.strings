@@ -90,6 +90,10 @@
 "Clear" = "مسح";
 "Also show hidden icons when you" = "إظهار الأيقونات المخفية أيضًا عند";
 "Rest the pointer on the menu bar" = "ترك المؤشر على شريط القائمة";
+"Wait before showing" = "الانتظار قبل الإظهار";
+"Instantly" = "فورًا";
+"Hide when the pointer leaves the menu bar" = "الإخفاء عند مغادرة المؤشر شريط القائمة";
+"Waits while a menu from an icon is open." = "ينتظر ما دامت قائمة من أيقونة مفتوحة.";
 "Scroll down on the menu bar" = "التمرير لأسفل على شريط القائمة";
 "Scroll up to hide them again." = "مرّر لأعلى لإخفائها مجددًا.";
 "Click empty space in the menu bar" = "النقر على مساحة فارغة في شريط القائمة";

@@ -91,6 +91,10 @@
 "Clear" = "清除";
 "Also show hidden icons when you" = "在以下操作时也显示隐藏的图标";
 "Rest the pointer on the menu bar" = "将指针停在菜单栏上";
+"Wait before showing" = "显示前等待";
+"Instantly" = "立即";
+"Hide when the pointer leaves the menu bar" = "指针离开菜单栏时隐藏";
+"Waits while a menu from an icon is open." = "在图标的菜单打开期间会等待。";
 "Scroll down on the menu bar" = "在菜单栏上向下滚动";
 "Scroll up to hide them again." = "向上滚动可再次隐藏。";
 "Click empty space in the menu bar" = "点按菜单栏中的空白处";

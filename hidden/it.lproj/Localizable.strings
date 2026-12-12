@@ -91,6 +91,10 @@ Passi per mostrare le icone sempre nascoste:
 "Clear" = "Cancella";
 "Also show hidden icons when you" = "Mostra le icone nascoste anche quando";
 "Rest the pointer on the menu bar" = "Fermi il puntatore sulla barra dei menu";
+"Wait before showing" = "Attesa prima di mostrare";
+"Instantly" = "Subito";
+"Hide when the pointer leaves the menu bar" = "Nascondi quando il puntatore lascia la barra dei menu";
+"Waits while a menu from an icon is open." = "Attende finché è aperto il menu di un’icona.";
 "Scroll down on the menu bar" = "Scorri verso il basso sulla barra dei menu";
 "Scroll up to hide them again." = "Scorri verso l’alto per nasconderle di nuovo.";
 "Click empty space in the menu bar" = "Clicchi su uno spazio vuoto della barra dei menu";

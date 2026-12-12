@@ -91,6 +91,10 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Clear" = "Effacer";
 "Also show hidden icons when you" = "Afficher aussi les icônes masquées lorsque vous";
 "Rest the pointer on the menu bar" = "Maintenez le pointeur sur la barre des menus";
+"Wait before showing" = "Délai avant l’affichage";
+"Instantly" = "Immédiatement";
+"Hide when the pointer leaves the menu bar" = "Masquer lorsque le pointeur quitte la barre des menus";
+"Waits while a menu from an icon is open." = "Attend tant qu’un menu d’une icône est ouvert.";
 "Scroll down on the menu bar" = "Faites défiler vers le bas sur la barre des menus";
 "Scroll up to hide them again." = "Faites défiler vers le haut pour les masquer à nouveau.";
 "Click empty space in the menu bar" = "Cliquez sur un espace vide de la barre des menus";

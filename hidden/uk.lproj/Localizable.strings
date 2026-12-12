@@ -89,6 +89,10 @@
 "Clear" = "Очистити";
 "Also show hidden icons when you" = "Також показувати приховані піктограми, коли ви";
 "Rest the pointer on the menu bar" = "Затримуєте вказівник на рядку меню";
+"Wait before showing" = "Затримка перед показом";
+"Instantly" = "Одразу";
+"Hide when the pointer leaves the menu bar" = "Ховати, коли вказівник залишає рядок меню";
+"Waits while a menu from an icon is open." = "Чекає, поки відкрите меню значка.";
 "Scroll down on the menu bar" = "Прокручуєте вниз на рядку меню";
 "Scroll up to hide them again." = "Прокрутіть вгору, щоб знову їх приховати.";
 "Click empty space in the menu bar" = "Клацаєте порожнє місце в рядку меню";

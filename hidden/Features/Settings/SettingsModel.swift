@@ -141,3 +141,25 @@ enum AutoHideChoice: Equatable {
         }
     }
 }
+
+/// The hover-to-expand wait offered in Settings. A value set from the command
+/// line that is not in the list selects the nearest one, without rewriting it.
+enum HoverDelayChoice {
+    static let delays: [TimeInterval] = [0, 0.1, 0.2, 0.3, 0.5, 1]
+
+    static func index(for seconds: TimeInterval) -> Int {
+        let nearest = delays.enumerated().min { abs($0.element - seconds) < abs($1.element - seconds) }
+        return nearest?.offset ?? 0
+    }
+
+    /// "Instantly" for 0, else the duration as macOS writes it in this language.
+    static func title(for seconds: TimeInterval, locale: Locale = .current) -> String {
+        guard seconds > 0 else { return "Instantly".localized }
+        let formatter = MeasurementFormatter()
+        formatter.locale = locale
+        formatter.unitOptions = .providedUnit
+        formatter.unitStyle = .medium
+        formatter.numberFormatter.maximumFractionDigits = 1
+        return formatter.string(from: Measurement(value: seconds, unit: UnitDuration.seconds))
+    }
+}
