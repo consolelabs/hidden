@@ -88,6 +88,10 @@
 "Clear" = "消去";
 "Also show hidden icons when you" = "次の操作でも非表示のアイコンを表示";
 "Rest the pointer on the menu bar" = "ポインタをメニューバーに置く";
+"Wait before showing" = "表示までの待ち時間";
+"Instantly" = "すぐに";
+"Hide when the pointer leaves the menu bar" = "ポインタがメニューバーから離れたら隠す";
+"Waits while a menu from an icon is open." = "アイコンのメニューが開いている間は待機します。";
 "Scroll down on the menu bar" = "メニューバー上で下にスクロール";
 "Scroll up to hide them again." = "上にスクロールすると、再び非表示になります。";
 "Click empty space in the menu bar" = "メニューバーの空いている場所をクリック";

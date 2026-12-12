@@ -90,6 +90,10 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Clear" = "Temizle";
 "Also show hidden icons when you" = "Gizli simgeleri ayrıca şu durumlarda göster";
 "Rest the pointer on the menu bar" = "İşaretçiyi menü çubuğunda beklet";
+"Wait before showing" = "Göstermeden önce bekle";
+"Instantly" = "Hemen";
+"Hide when the pointer leaves the menu bar" = "İşaretçi menü çubuğundan ayrılınca gizle";
+"Waits while a menu from an icon is open." = "Bir simgenin menüsü açıkken bekler.";
 "Scroll down on the menu bar" = "Menü çubuğunda aşağı kaydır";
 "Scroll up to hide them again." = "Yeniden gizlemek için yukarı kaydırın.";
 "Click empty space in the menu bar" = "Menü çubuğundaki boş alana tıkla";

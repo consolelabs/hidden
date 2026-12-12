@@ -127,20 +127,32 @@ enum Preferences {
     }
 
     // Seconds the pointer rests on the menu bar before hover-to-expand opens
-    // it. No Settings row: set it with `defaults write com.dwarvesv.minimalbar
-    // hoverToExpandDelay -float 0` (0 opens at once). Unset, negative or over
+    // it. Settings › General offers HoverDelayChoice.delays; `defaults write
+    // com.dwarvesv.minimalbar hoverToExpandDelay -float <s>` sets any value (0 opens at once). Unset, negative or over
     // 5 s reads as the default.
     static let defaultHoverToExpandDelay: TimeInterval = 0.3
     static var hoverToExpandDelay: TimeInterval {
-        seconds(forKey: UserDefaults.Key.hoverToExpandDelay, default: defaultHoverToExpandDelay)
+        get {
+            seconds(forKey: UserDefaults.Key.hoverToExpandDelay, default: defaultHoverToExpandDelay)
+        }
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.hoverToExpandDelay)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
     }
 
     // Collapse the bar as soon as the pointer leaves the menu bar, after it has
-    // been on the bar since the bar expanded. No Settings row: `defaults write
-    // com.dwarvesv.minimalbar collapseWhenPointerLeaves -bool true`, with an
-    // optional grace in `collapseWhenPointerLeavesDelay` (0 to 5 s, default 0).
+    // been on the bar since the bar expanded. A switch in Settings › General,
+    // with an optional grace in `collapseWhenPointerLeavesDelay` (defaults only,
+    // 0 to 5 s, default 0).
     static var collapseWhenPointerLeaves: Bool {
-        AppDefaults.store.bool(forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        get {
+            AppDefaults.store.bool(forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+        }
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.collapseWhenPointerLeaves)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
     }
 
     static var collapseWhenPointerLeavesDelay: TimeInterval {

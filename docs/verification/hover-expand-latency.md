@@ -26,6 +26,14 @@ With "Rest the pointer on the menu bar" on, resting the pointer on the menu bar 
 - The mouse monitors are installed when either hover to expand or this option is on.
 - Unit tests: `CollapseWhenPointerLeavesPreferenceTests` in `HiddenBarTests/SettingsModelTests.swift`.
 
+## Settings rows
+
+- Settings › General, section "Also show hidden icons when you", under "Rest the pointer on the menu bar": a "Wait before showing" popup (`HoverDelayChoice.delays`: Instantly, 0.1, 0.2, 0.3, 0.5, 1 s; titles from `MeasurementFormatter`, so only "Instantly" is a new string), disabled while hover to expand is off, and a "Hide when the pointer leaves the menu bar" switch with the caption "Waits while a menu from an icon is open."
+- A value set from the command line that is not in the list selects the nearest row and is not rewritten until the user picks one.
+- Four new strings, in all 15 `Localizable.strings` tables (`LocaleCoverageTests`). The word for "icon" follows each table's existing term.
+- Unit tests: `HoverDelayChoiceTests` in `HiddenBarTests/SettingsModelTests.swift`.
+- Screenshots of the section (light, dark, German) are in the PR description.
+
 ## Checks
 
 Static check that the parts of the change are in place and both files parse:

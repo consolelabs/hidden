@@ -116,6 +116,10 @@ Steps to view always hidden icons:
 "Clear" = "Clear";
 "Also show hidden icons when you" = "Also show hidden icons when you";
 "Rest the pointer on the menu bar" = "Rest the pointer on the menu bar";
+"Wait before showing" = "Wait before showing";
+"Instantly" = "Instantly";
+"Hide when the pointer leaves the menu bar" = "Hide when the pointer leaves the menu bar";
+"Waits while a menu from an icon is open." = "Waits while a menu from an icon is open.";
 "Scroll down on the menu bar" = "Scroll down on the menu bar";
 "Scroll up to hide them again." = "Scroll up to hide them again.";
 "Click empty space in the menu bar" = "Click empty space in the menu bar";

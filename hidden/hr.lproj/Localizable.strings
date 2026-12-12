@@ -89,6 +89,10 @@
 "Clear" = "Očisti";
 "Also show hidden icons when you" = "Skrivene ikone prikaži i kad";
 "Rest the pointer on the menu bar" = "Pokazivač miruje na traci izbornika";
+"Wait before showing" = "Čekanje prije prikaza";
+"Instantly" = "Odmah";
+"Hide when the pointer leaves the menu bar" = "Sakrij kad pokazivač napusti traku izbornika";
+"Waits while a menu from an icon is open." = "Čeka dok je otvoren izbornik neke ikone.";
 "Scroll down on the menu bar" = "Pomakneš se prema dolje na traci izbornika";
 "Scroll up to hide them again." = "Pomakni se prema gore da ih ponovno sakriješ.";
 "Click empty space in the menu bar" = "Klikneš prazan prostor na traci izbornika";

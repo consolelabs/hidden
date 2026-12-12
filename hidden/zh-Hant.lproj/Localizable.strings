@@ -104,6 +104,10 @@
 "Clear" = "清除";
 "Also show hidden icons when you" = "也在您執行以下操作時顯示隱藏的圖示";
 "Rest the pointer on the menu bar" = "將指標停在選單列上";
+"Wait before showing" = "顯示前等待";
+"Instantly" = "立即";
+"Hide when the pointer leaves the menu bar" = "指標離開選單列時隱藏";
+"Waits while a menu from an icon is open." = "在圖示的選單打開期間會等待。";
 "Scroll down on the menu bar" = "在選單列上向下捲動";
 "Scroll up to hide them again." = "向上捲動即可再次隱藏。";
 "Click empty space in the menu bar" = "按一下選單列中的空白處";
