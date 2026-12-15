@@ -180,6 +180,18 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private var launchReads: [String: Int] = [:]
     private var launchReadCount = 0
 
+    // An overflowing read lists only the icons that fit the whole bar: macOS
+    // keeps the rest out of Accessibility until a collapse makes room. An app
+    // Hidden Bar never placed whose icon sat in that overflow was then left out
+    // of the table and the catalog for good: it did not start since, so no
+    // launch read follows, and every later collapse overflows the same way. So
+    // once the collapse holds its restriction the bar is read again, at these
+    // waits after the overflowing read (one read, the later waits only while
+    // the restriction is not in place yet), and each app no read placed yet
+    // that now shows an item goes through `launchRead`.
+    static let overflowReadWaits: [TimeInterval] = [1, 2, 7]
+    private var overflowReadToken = 0
+
     // Pinned sections (beta): with it on, the table decides each app's section
     // and a read only edits it (PinnedSectionResolver). Off, sections come from
     // positions as in v1.11.2.
@@ -597,7 +609,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 if let complete = self.lastCompleteLayout {
                     layout = layout.fillingIn(from: complete)
                 }
-                NSLog("NativeVisibility: the active menu bar overflows; apps it does not list keep their last known section")
+                NSLog("NativeVisibility: the active menu bar overflows or is full up to the notch; apps it does not list keep their last known section")
             } else if !menuBarHidden {
                 self.lastCompleteLayout = layout
             }
@@ -661,6 +673,51 @@ final class NativeVisibilityEngine: MenuBarEngine {
             }
             self.layout = layout
             body(layout)
+            if layout.isIncomplete {
+                self.scheduleOverflowReads()
+            }
+        }
+    }
+
+    // Reads the bar again once a restriction makes room for the icons an
+    // overflowing read could not see (`overflowReadWaits`). Superseded by the
+    // next overflowing read. A read that finds the restriction gone, or a swap
+    // in flight, waits for the next one: with nothing held the next collapse
+    // reads every app anyway.
+    private func scheduleOverflowReads() {
+        guard inventory.isAuthorized, !holdsPresentationList else { return }
+        overflowReadToken += 1
+        attemptOverflowRead(token: overflowReadToken, attempt: 0)
+    }
+
+    private func attemptOverflowRead(token: Int, attempt: Int) {
+        guard attempt < Self.overflowReadWaits.count else { return }
+        scheduleLaunchRead(Self.overflowReadWaits[attempt]) { [weak self] in
+            guard let self = self, token == self.overflowReadToken else { return }
+            guard self.assertion != nil, self.state != .calibrating, self.inFlightHold == nil,
+                  self.generation == self.assertionGeneration, !self.holdsPresentationList,
+                  self.inventory.isAuthorized,
+                  let arrow = self.items?.toggleItem, let boundary = self.itemFrame(arrow),
+                  Self.isPlaced(arrow: boundary, displays: self.displays()) else {
+                return self.attemptOverflowRead(token: token, attempt: attempt + 1)
+            }
+            self.inventory.snapshot { [weak self] inventory in
+                guard let self = self, token == self.overflowReadToken, self.assertion != nil,
+                      !self.inventory.menuBarWasHiddenAtLastSnapshot else { return }
+                var found: [String: [MenuBarInventoryItem]] = [:]
+                for item in inventory where !item.isUnreadable {
+                    guard let bundle = item.bundleIdentifier, bundle != self.ownBundleIdentifier,
+                          !MenuBarLayoutResolver.systemItemOwners.contains(bundle),
+                          !self.isRemembered(bundle), self.launchReads[bundle] == nil else { continue }
+                    found[bundle, default: []].append(item)
+                }
+                if !found.isEmpty {
+                    NSLog("NativeVisibility: apps an overflowing read missed showed their status items once the restriction made room: \(found.keys.sorted())")
+                }
+                for bundle in found.keys.sorted() {
+                    self.launchRead(bundle, items: found[bundle]!, boundary: boundary)
+                }
+            }
         }
     }
 
