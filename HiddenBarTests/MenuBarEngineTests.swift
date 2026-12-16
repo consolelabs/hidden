@@ -551,16 +551,15 @@ final class MultiDisplayLayoutTests: XCTestCase {
         guard !visibility.requests.isEmpty else { return }
         visibility.succeed(0)
         engine.expand()
-        // Listed this time, and right of the arrow: a pin the user never placed
-        // follows the icon, which is what stops an icon macOS parks on the hidden
-        // side from being displayed there for good.
+        // Listed this time, and right of the arrow. The saved section stays
+        // hidden, so the read does not move an app the user did not drag.
         inventory.items = [listed("com.saved", on: portrait, fromRight: 150)]
         engine.collapse { _ in }
         // `com.visible` was in the first read, so its remembered section keeps it
         // allowed; an app with no icon can be in the list without any effect.
         XCTAssertEqual(visibility.requests.last?.bundles,
-                       ["com.dwarvesv.minimalbar", "com.saved", "com.visible"])
-        XCTAssertEqual(pinned.sections["com.saved"], .visible)
+                       ["com.dwarvesv.minimalbar", "com.visible"])
+        XCTAssertEqual(pinned.sections["com.saved"], .hidden)
     }
 
     // Collapsed once on the wide display, then again while the narrow one is
@@ -1488,7 +1487,7 @@ final class PinnedSystemExtrasTests: XCTestCase {
             }
             return table[extras]
         }
-        XCTAssertEqual(resolve(ignoring: []), .hidden, "without Ignore drags the pin goes back to Hidden")
+        XCTAssertEqual(resolve(ignoring: []), .visible, "the saved extras section stays when the read moves")
         XCTAssertEqual(resolve(ignoring: [extras]), .visible, "with Ignore drags it holds")
     }
 
@@ -3411,24 +3410,19 @@ final class PinnedSectionsTests: XCTestCase {
 
     // Given an app the user keeps visible
     // When it relaunches while the bar is collapsed and macOS puts its icon left
-    // Then the pin follows the icon across the arrow and the collapse still lands
-    //
-    // The read is the truth for an unplaced pin (#366 drift): keeping the old
-    // section here left the icon sitting among the hidden ones. What the user
-    // placed by hand is exempt, see `testResolverKeepsTheSectionTheUserPlaced`.
+    // Then the saved section stays visible, because this app's icon was not dragged
     func testARelaunchedAppFollowsItsIconAcrossTheArrow() {
         let engine = makeEngine()
         XCTAssertEqual(collapse(engine), [own, "com.visible"])
         engine.applicationLaunched("com.visible")
         engine.expand()
         move("com.visible", to: 1150)
-        XCTAssertEqual(collapse(engine), [own], "the icon sits left of the arrow, so the app hides with it")
-        XCTAssertEqual(table.sections["com.visible"], .hidden, "the table keeps up with the icon")
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "the saved section stays visible")
+        XCTAssertEqual(table.sections["com.visible"], .visible, "the table keeps the saved section")
         XCTAssertEqual(engine.state, .collapsed, "hiding everything is still a collapse")
 
-        // Later collapses with the icon still there keep it hidden too.
         engine.expand()
-        XCTAssertEqual(collapse(engine), [own])
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
     }
 
     // Given an app whose icons Accessibility cannot place (Little Snitch, #502)
@@ -3447,10 +3441,8 @@ final class PinnedSectionsTests: XCTestCase {
     }
 
     // Given an app that recreates its status item without relaunching (BitBar, SwiftBar)
-    // When two icons swap sides of the arrow without a ⌘-drag
-    // Then both pins follow their icons, because the read is what the bar shows
-    // ("Ignore drags" stops ⌘-drag from editing the table, in PinnedDragMonitor;
-    // it does not make the sections disagree with where the icons are).
+    // When two icons swap sides of the arrow without a drag of those icons
+    // Then both apps keep the section they already have
     func testAReflowThatSwapsIconsSwapsTheirSections() {
         table.sections = ["com.visible": .visible, "com.hidden": .hidden]
         dragLocked = ["com.visible"]
@@ -3459,9 +3451,9 @@ final class PinnedSectionsTests: XCTestCase {
         engine.expand()
         move("com.visible", to: 1120)
         move("com.hidden", to: 1450)
-        XCTAssertEqual(collapse(engine), [own, "com.hidden"])
-        XCTAssertEqual(table.sections["com.visible"], .hidden, "its icon is left of the arrow now")
-        XCTAssertEqual(table.sections["com.hidden"], .visible, "and this one right of it")
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+        XCTAssertEqual(table.sections["com.visible"], .visible, "the saved section stays")
+        XCTAssertEqual(table.sections["com.hidden"], .hidden, "and this one stays hidden")
     }
 
     func testTheDragLocksPersistAsABundleList() throws {
@@ -3729,12 +3721,10 @@ final class PinnedSectionsTests: XCTestCase {
             read: ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden],
             launchedSinceRead: ["relaunched", "new"], observed: &observed, table: &table)
         // A first sighting takes the read, or `newAppSection` right after a launch.
-        // An existing pin follows the icon across the arrow, because macOS parks an
-        // icon that appears again on the hidden side of it; a relaunch is no
-        // exception. A pin in the always-hidden zone does not move, and one the
-        // user placed does not either (both covered on their own).
-        XCTAssertEqual(resolved, ["moved": .visible, "still": .hidden, "relaunched": .hidden,
-                                  "new": .visible, "running": .alwaysHidden])
+        // An app that already has a section keeps it when a later read shows the
+        // icon on the other side of the arrow.
+        XCTAssertEqual(resolved, ["moved": .hidden, "still": .visible, "relaunched": .visible,
+                                  "new": .hidden, "running": .alwaysHidden])
         XCTAssertEqual(table, resolved)
         XCTAssertEqual(observed, ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden])
     }
@@ -3745,24 +3735,23 @@ final class PinnedSectionsTests: XCTestCase {
         let resolved = PinnedSectionResolver.resolve(
             read: ["locked": .hidden, "free": .hidden, "lockedNew": .hidden],
             launchedSinceRead: [], ignoringDrags: ["locked", "lockedNew"], observed: &observed, table: &table)
-        XCTAssertEqual(resolved, ["locked": .hidden, "free": .hidden, "lockedNew": .hidden],
-                       "every unplaced pin follows its icon, and a new app takes its first read")
+        XCTAssertEqual(resolved, ["locked": .visible, "free": .visible, "lockedNew": .hidden],
+                       "an existing section stays, and a new app takes its first read")
         XCTAssertEqual(observed["locked"], .hidden, "the observed position still follows every read")
     }
 
-    // macOS re-inserts an icon that comes back at the left end of the bar, which
-    // is the hidden side of the arrow (measured: a status item created now lands
-    // at x=17 while the arrow sits at x=1895). A pin that kept calling that app
-    // visible left its icon showing among the hidden ones, so an unplaced pin
-    // follows the icon across the arrow instead.
+    // A later read can show an icon on the other side of the arrow after macOS
+    // reinserts it. The section already saved for that app stays, so the read
+    // does not move an app the user did not drag.
     func testResolverFollowsTheIconAcrossTheArrowForAPinTheUserNeverPlaced() {
         var observed: [String: MenuBarSection] = ["drifted": .visible]
         var table: [String: MenuBarSection] = ["drifted": .visible]
         let resolved = PinnedSectionResolver.resolve(
             read: ["drifted": .hidden], launchedSinceRead: [],
             observed: &observed, table: &table)
-        XCTAssertEqual(resolved["drifted"], .hidden, "the icon sits left of the arrow, so the app is hidden")
-        XCTAssertEqual(table["drifted"], .hidden, "and the table remembers it, so the next launch agrees with the bar")
+        XCTAssertEqual(resolved["drifted"], .visible, "the saved section stays when the read shows the other side")
+        XCTAssertEqual(table["drifted"], .visible, "and the table keeps that section")
+        XCTAssertEqual(observed["drifted"], .hidden, "the observed position still follows the read")
     }
 
     func testResolverKeepsTheSectionTheUserPlaced() {

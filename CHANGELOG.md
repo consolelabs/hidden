@@ -26,6 +26,17 @@
 - status-bar: an icon MenuBarAgent parked on a system-module number keeps the section it already has. Only an icon with no section yet is moved beside the hidden control and pinned hidden.
 - status-bar: dragging one icon no longer saves the arrow or separator slot MenuBarAgent nudged during the drag, and a click outside the menu bar no longer starts a drag session. A new icon on a bar that already has saved positions is slotted in the hidden band beside the arrow.
 - status-bar: slot 0 is the clock-edge position macOS writes after a drag. Launch leaves an icon that already has a section on that slot.
+- status-bar: an app with two icons keeps each slot in its own band. An icon already on the visible side no longer makes launch copy a sibling that sits in the hidden band.
+- status-bar: launch keeps every icon that already has a saved slot, including slot 0, and leaves the arrow where it is. Only an icon the store has never seen is placed beside the arrow. A new icon no longer writes the saved slots of the other icons back to MenuBarAgent. If MenuBarAgent moves those saved icons while the bar comes back, launch writes the saved slots again.
+- status-bar: a hidden icon that is sitting on the visible side of the arrow, such as Surge, moves back into the hidden band. The arrow and the other icons stay where they are.
+- status-bar: except the icon the user dragged and an icon that just appeared, every other icon keeps its saved position and its section. An icon whose slot is outside its section moves back into that section. Dragging the arrow or the separator saves that control and leaves the other apps' sections as they are.
+- status-bar: a click that does not move the pointer, including hiding or showing the bar, no longer saves the icon MenuBarAgent shifted while the bar reflowed. Monocle and the other icons keep the position they already had.
+- status-bar: dragging an icon keeps the place where it was dropped. A press that moved the pointer is saved as a drag, and the icon stays there.
+- status-bar: dragging one icon no longer saves the arrow or separator shift that comes with it, so the other icons keep their positions and their sections.
+- status-bar: after an icon is dropped, the other icons are written back once. A second write while MenuBarAgent is still applying the drop no longer moves them again.
+- status-bar: when several app icons move in one drop, Hidden Bar no longer treats that reflow as a drag of the arrow or separator, so one icon drag does not rewrite the whole bar.
+- status-bar: on launch, delayed slot restore no longer puts a pinned hidden icon back on the visible side of the arrow.
+- status-bar: on launch, icons that collapsed onto one shared slot are spread again inside their section.
 - status-bar: after moving the arrow or separator, mirror MenuBarAgent into prefs without renumbering or writing MenuBarAgent back; detect separator store drift as a control drag; skip multi-bundle icon drift sync so one drag cannot stomp the whole bar.
 - status-bar: after moving the arrow or separator, sync icon slots from MenuBarAgent into prefs and avoid `placing()` realign when solo icon adopt fails, so multi-icon drift does not scramble the bar.
 - status-bar: after moving the arrow or separator, rewrite misplaced pinned icons in MenuBarAgent to match their saved section instead of leaving prefs and Agent on different bands.

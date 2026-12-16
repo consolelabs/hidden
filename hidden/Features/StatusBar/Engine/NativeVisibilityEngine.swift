@@ -131,6 +131,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // Set once icons are hidden before the arrow is on the bar. A later read
     // sees the reflow, not the arrangement, so it must not rewrite sections.
     private var keepSavedSections = false
+    /// Set while the read that follows a finished menu-bar drag is in flight.
+    private var followMovedIconsOnNextRead = false
 
     private var assertion: NativeVisibilityAssertion?
     // What the held assertion allows besides Hidden Bar, and the generation it was
@@ -1099,32 +1101,17 @@ final class NativeVisibilityEngine: MenuBarEngine {
             if self.pinsSections() {
                 var observed = self.sectionMemory.sections
                 var table = self.pinnedSections.sections
-                if alwaysHiddenBoundaryKnown, self.alwaysHiddenEnabled, trustPinTable {
-                    for item in layoutInventory {
-                        guard let bundle = item.bundleIdentifier,
-                              bundle != self.ownBundleIdentifier,
-                              !item.isUnreadable,
-                              !self.placedSections.bundles.contains(bundle),
-                              !self.ignoredDrags().contains(bundle),
-                              let pinned = table[bundle] else { continue }
-                        let frameSection = PinnedDragApply.section(of: item.frame,
-                                                                   arrow: layoutBoundary,
-                                                                   alwaysHidden: layoutAlways,
-                                                                   isLTR: isLTR)
-                        if pinned == .alwaysHidden, frameSection == .hidden {
-                            table[bundle] = .hidden
-                        } else if pinned == .hidden, frameSection == .alwaysHidden {
-                            table[bundle] = .alwaysHidden
-                        }
-                    }
-                }
+                // A frame read must not move an app between hidden and always
+                // hidden. The user changes that section, or drags that app's icon.
                 let tableBefore = table
                 layout.sections = PinnedSectionResolver.resolve(read: layout.sections,
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 placedByUser: self.placedSections.bundles,
                                                                 acceptObservedMoves: self.didAcceptPlausibleLayout,
+                                                                followMovedIcons: self.followMovedIconsOnNextRead,
                                                                 observed: &observed, table: &table)
+                self.followMovedIconsOnNextRead = false
                 if layout.sections[MenuBarLayoutResolver.systemExtrasBundle] == .visible {
                     layout.countSystemExtrasAsVisible()
                 }
@@ -1918,6 +1905,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
               inFlightHold == nil, !holdsPresentationList else { return }
         guard assertion != nil else {
             guard state == .expanded else { return }
+            followMovedIconsOnNextRead = true
             return withLayout { _ in }
         }
         guard generation == assertionGeneration,
@@ -1947,6 +1935,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             _ = PinnedSectionResolver.resolve(read: positions,
                                               launchedSinceRead: self.launchedSinceRead,
                                               ignoringDrags: self.ignoredDrags(),
+                                              followMovedIcons: true,
                                               observed: &observed, table: &table)
             self.sectionMemory.sections = observed
             self.launchedSinceRead.subtract(positions.keys)

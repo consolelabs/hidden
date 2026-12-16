@@ -14,7 +14,7 @@ import AppKit
 ///
 /// - Dragging an app across the separators updates that app's section.
 /// - Dragging Hidden Bar's own control items (arrow / always-hidden separator)
-///   re-zones every readable inventory item against the new boundaries.
+///   saves the control. Other apps keep their sections.
 /// A drag saves the icons whose MenuBarAgent numbers changed. Icons it left
 /// alone are written back to their saved numbers.
 final class PinnedDragMonitor {
@@ -106,6 +106,7 @@ final class PinnedDragMonitor {
             MenuBarPositionSync.dragTouchedFile = false
             MenuBarPositionSync.userIsDragging = true
             MenuBarPositionSync.setPreferredDragBundle(nil)
+            MenuBarPositionSync.noteMenuBarPressBegan()
             MenuBarPositionSync.beginDragSession()
             captureDragBundle(at: mouse)
         case .leftMouseDragged:
@@ -118,6 +119,7 @@ final class PinnedDragMonitor {
                 return
             }
             dragDidMove = true
+            MenuBarPositionSync.noteMenuBarPressMoved()
         case .leftMouseUp:
             guard let start = dragStart else { return }
             defer {
@@ -129,9 +131,13 @@ final class PinnedDragMonitor {
             let command = commandDrag
             let moved = dragDidMove
                 || MenuBarPositionSync.pointerMoved(from: start, to: mouse)
-                || MenuBarPositionSync.dragTouchedFile
+            if moved { MenuBarPositionSync.noteMenuBarPressMoved() }
             MenuBarPositionSync.dragTouchedFile = false
-            if moved { MenuBarPositionSync.noteDragEnded() }
+            // A click still ends the press, so a hide or show cannot leave a
+            // session that later saves the icon MenuBarAgent shifted.
+            MenuBarPositionSync.noteMenuBarPressEnded()
+            MenuBarPositionSync.noteDragEnded()
+            if !moved { return }
             let bundleHint = moved ? MenuBarPositionSync.draggedBundleHint() : nil
             guard command, moved, isEnabled() else { return }
             finishDrag(start: start, end: mouse, bundleHint: bundleHint)
@@ -202,7 +208,8 @@ final class PinnedDragMonitor {
             ?? PinnedDragApply.hitBundle(at: axEnd, in: items, excluding: own)
             ?? PinnedDragApply.hitBundle(at: axStart, in: items, excluding: own)
         guard let bundle else { return }
-        if let position = places.byBundle[bundle], let arrowPosition = places.arrow {
+        if let position = draggedPosition(of: bundle, fallback: places.byBundle[bundle]),
+           let arrowPosition = places.arrow {
             let section = MenuBarPositionSync.section(of: position, arrow: arrowPosition,
                                                      separator: places.separator)
             let current = currentSection(bundle)
@@ -227,51 +234,31 @@ final class PinnedDragMonitor {
         apply(section, bundle)
     }
 
-    /// Separators moved: wait for frames to settle, then re-zone every readable app.
+    /// Separators moved: wait for the drop to settle, then save the control.
+    /// Other apps keep the section they already have.
     private func finishControlBoundaryDrag() {
         applying = true
-        let locks = ignoringDrags()
-        let own = ownBundleIdentifier
-        let ltr = isLTR()
         scheduleAfter(boundarySettleDelay) { [weak self] in
-            guard let self else { return }
-            guard let arrow = self.arrowFrame() else {
-                self.applying = false
-                return
-            }
-            let alwaysHidden = self.alwaysHiddenFrame()
-            let places = self.agentPlaces(separatorEnabled: alwaysHidden != nil)
-            let applyUpdates: ([MenuBarInventoryItem]) -> Void = { [weak self] items in
-                DispatchQueue.main.async {
-                    defer { self?.applying = false }
-                    guard let self else { return }
-                    let sample = items.first(where: { !$0.isUnreadable })?.frame
-                    let projected = self.projectedBoundaries(arrow: arrow, alwaysHidden: alwaysHidden,
-                                                             itemAccessibilityFrame: sample, isLTR: ltr)
-                    guard projected != nil || places.arrow != nil else { return }
-                    let updates = PinnedDragApply.updatesAfterBoundaryMove(
-                        items: items,
-                        arrow: projected?.arrow ?? arrow,
-                        alwaysHidden: projected?.alwaysHidden ?? alwaysHidden,
-                        isLTR: ltr,
-                        excluding: own,
-                        currentSection: self.currentSection,
-                        ignoringDrags: locks,
-                        positions: places.byBundle,
-                        arrowPosition: places.arrow,
-                        separatorPosition: places.separator)
-                    guard !updates.isEmpty else { return }
-                    NSLog("PinnedDrag: control boundary moved; updating \(updates.count) apps \(updates.map(\.bundle))")
-                    self.applyMany(updates.map { (section: $0.section, bundle: $0.bundle) })
-                    MenuBarPositionSync.relayoutAfterControlBoundaryMoveFromAgent()
-                }
-            }
-            if places.arrow != nil, !places.byBundle.isEmpty {
-                applyUpdates([])
-            } else {
-                self.inventory.snapshot(completion: applyUpdates)
+            DispatchQueue.main.async {
+                defer { self?.applying = false }
+                MenuBarPositionSync.sessionExpectsControlBoundaryAdopt = true
+                MenuBarPositionSync.relayoutAfterControlBoundaryMoveFromAgent()
+                MenuBarPositionSync.sessionExpectsControlBoundaryAdopt = false
             }
         }
+    }
+
+    /// The icon of this app whose MenuBarAgent number changed. A sibling that
+    /// stayed put must not decide the section.
+    private func draggedPosition(of bundle: String, fallback: Double?) -> Double? {
+        let store = UserDefaultsMenuBarPositions().values
+        guard let values = MenuBarTrailingPositions.loadAgent()?.values else { return fallback }
+        let moved = values.compactMap { key, value -> (Double, Double)? in
+            guard key.hasPrefix("status:\(bundle)::"), let saved = store[key], saved != value else { return nil }
+            return (abs(value - saved), value)
+        }
+        if let best = moved.max(by: { $0.0 < $1.0 }) { return best.1 }
+        return fallback
     }
 
     private func projectedBoundaries(arrow: CGRect, alwaysHidden: CGRect?,
