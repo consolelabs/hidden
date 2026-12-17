@@ -1,0 +1,173 @@
+version = "v0.10.0"
+
+[[file]]
+  path = ".claude/memory/MEMORY.md"
+  status = "kept"
+
+[[file]]
+  path = ".claude/settings.json"
+  status = "written"
+
+[[file]]
+  path = ".claude/skills/repokit-adopt/SKILL.md"
+  status = "written"
+
+[[file]]
+  path = ".claude/skills/repokit-check/SKILL.md"
+  status = "written"
+
+[[file]]
+  path = ".claude/skills/ship-pr/SKILL.md"
+  status = "written"
+
+[[file]]
+  path = ".claude/skills/ui-change/SKILL.md"
+  status = "written"
+
+[[file]]
+  path = ".claude/skills/write-proof/SKILL.md"
+  status = "written"
+
+[[file]]
+  path = ".codex/hooks.json"
+  status = "written"
+
+[[file]]
+  path = ".cursor/rules/repokit.mdc"
+  status = "written"
+
+[[file]]
+  path = ".gemini/settings.json"
+  status = "written"
+
+[[file]]
+  path = ".githooks/pre-commit"
+  status = "written"
+
+[[file]]
+  path = ".githooks/pre-push"
+  status = "written"
+
+[[file]]
+  path = ".github/ISSUE_TEMPLATE/task.yml"
+  status = "written"
+
+[[file]]
+  path = ".github/pull_request_template.md"
+  status = "kept"
+
+[[file]]
+  path = ".github/workflows/repokit-docs.yml"
+  status = "written"
+
+[[file]]
+  path = ".github/workflows/repokit.yml"
+  status = "written"
+
+[[file]]
+  path = "AGENTS.md"
+  status = "kept"
+
+[[file]]
+  path = "CHANGELOG.md"
+  status = "kept"
+
+[[file]]
+  path = "changelog.d/README.md"
+  status = "written"
+
+[[file]]
+  path = "docs/SYSTEM-DESIGN.md"
+  status = "kept"
+
+[[file]]
+  path = "docs/decisions/README.md"
+  status = "written"
+
+[[file]]
+  path = "docs/product/design/guideline.md"
+  status = "kept"
+
+[[file]]
+  path = "docs/team/OWNERS.md"
+  status = "kept"
+
+[[file]]
+  path = "docs/team/TEAM-WORKFLOW.md"
+  status = "kept"
+
+[[file]]
+  path = "docs/team/onboarding.md"
+  status = "written"
+
+[[file]]
+  path = "docs/team/release.md"
+  status = "kept"
+
+[[file]]
+  path = "docs/verification/README.md"
+  status = "written"
+
+[[file]]
+  path = "scripts/agent-guard.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/agent-lessons.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/check-features-sync.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/check-no-private-data.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/check-no-tenant-leak.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/check-owners.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/check.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/doc-gate.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/doctor.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/negative-control.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/negctl.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/pr-merge.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/pr-shape.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/proof-index.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/release-notes.sh"
+  status = "written"
+
+[[file]]
+  path = "scripts/secret-scan.sh"
+  status = "written"

@@ -1,0 +1,29 @@
+# Unified kit settings for consolelabs/hidden (repokit owns [repo]; other tables belong to other tools).
+
+[repo]
+profile = "public-app"
+
+# Protected paths where changes are hard to undo. Keep these in step with the protected-paths
+# table in AGENTS.md. Harness paths (scripts/, .github/, .githooks/, .claude/, .agents/,
+# .codex/, .gemini/, .repokit/, .cursor/rules/, .gitattributes, kit.toml) are guarded automatically.
+protected_paths = [
+  "Hidden Bar.xcodeproj/",
+  "hidden/Hidden.entitlements",
+  "hidden/Hidden-Direct.entitlements",
+  "hidden/Info.plist",
+  "hidden/Info-Direct.plist",
+  "docs/appstore/",
+]
+
+# Maintainers allowed to approve and merge pull requests. With a sole maintainer, their merge
+# counts as the approval for protected paths; harness changes still require naming the head sha
+# via --allow-harness-change=<head sha>.
+maintainers = ["tieubao"]
+
+# Product code paths that should carry a changelog fragment under changelog.d/ when user-facing
+# behavior changes; only release pull requests edit CHANGELOG.md directly.
+changelog_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
+
+# Warn when a pull request workflow runs without path filters or a change-classification job.
+[repo.ci]
+affected_only = "warn"

@@ -313,6 +313,118 @@ final class AutoStartTakeOverTests: XCTestCase {
     }
 }
 
+final class AutoStartLaunchSyncTests: XCTestCase {
+
+    private func makeDefaults() -> UserDefaults {
+        let suite = "AutoStartLaunchSyncTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        return defaults
+    }
+
+    // Regression for #613: user manually added Hidden Bar in System Settings > Login Items
+    // while stored isAutoStart is still false. Launch must adopt true and never unregister.
+    func testLaunchAdoptsEnabledSystemLoginItemWithoutUnregistering() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .enabled)
+
+        let result = AutoStart.syncAtLaunch(defaults: defaults, service: service)
+
+        XCTAssertTrue(result)
+        XCTAssertTrue(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testLaunchAdoptsRequiresApprovalSystemLoginItemWithoutUnregistering() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .requiresApproval)
+
+        let result = AutoStart.syncAtLaunch(defaults: defaults, service: service)
+
+        XCTAssertTrue(result)
+        XCTAssertTrue(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testLaunchLeavesFalseWhenNotRegisteredWithoutTouchingService() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .notRegistered)
+
+        let result = AutoStart.syncAtLaunch(defaults: defaults, service: service)
+
+        XCTAssertFalse(result)
+        XCTAssertFalse(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testLaunchLeavesFalseWhenNotFoundWithoutTouchingService() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .notFound)
+
+        let result = AutoStart.syncAtLaunch(defaults: defaults, service: service)
+
+        XCTAssertFalse(result)
+        XCTAssertFalse(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testLaunchDoesNotMutateServiceWhenStoredTrueAndNotRegistered() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: AutoStart.autoStartKey)
+        let service = FakeLoginItem(status: .notRegistered)
+
+        let result = AutoStart.syncAtLaunch(defaults: defaults, service: service)
+
+        XCTAssertTrue(result)
+        XCTAssertTrue(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testSyncAtLaunchUnlessTestingSkipsWhenGateIsClosed() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .enabled)
+
+        let result = AutoStart.syncAtLaunchUnlessTesting(defaults: defaults, service: service, touchLoginItems: false)
+
+        XCTAssertFalse(result)
+        XCTAssertFalse(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    func testSyncAtLaunchUnlessTestingAdoptsWhenGateIsOpen() {
+        let defaults = makeDefaults()
+        let service = FakeLoginItem(status: .enabled)
+
+        let result = AutoStart.syncAtLaunchUnlessTesting(defaults: defaults, service: service, touchLoginItems: true)
+
+        XCTAssertTrue(result)
+        XCTAssertTrue(defaults.bool(forKey: AutoStart.autoStartKey))
+        XCTAssertEqual(service.registerCalls, 0)
+        XCTAssertEqual(service.unregisterCalls, 0)
+    }
+
+    // After adopting an existing system login item at launch, an explicit user
+    // toggle from ON to OFF must still unregister it.
+    func testExplicitToggleOffAfterAdoptionCallsUnregister() {
+        let defaults = makeDefaults()
+        let service = RecordingLoginItem(status: .enabled)
+
+        XCTAssertTrue(AutoStart.syncAtLaunchUnlessTesting(defaults: defaults, service: service, touchLoginItems: true))
+        XCTAssertEqual(service.calls, [])
+        XCTAssertTrue(defaults.bool(forKey: AutoStart.autoStartKey))
+
+        XCTAssertTrue(AutoStart.applyUnlessTesting(enabled: false, service: service, touchLoginItems: true))
+        XCTAssertEqual(service.calls, ["unregister"])
+        XCTAssertEqual(service.status, .notRegistered)
+    }
+}
+
 // Records call order; register lands enabled and unregister notRegistered unless stubbed to throw.
 private final class RecordingLoginItem: LoginItemServing {
     struct StubbedError: Error {}

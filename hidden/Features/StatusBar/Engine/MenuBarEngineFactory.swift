@@ -43,10 +43,16 @@ enum MenuBarEngineFactory {
                                                 pinnedSections: UserDefaultsPinnedSections(),
                                                 pinsSections: { Preferences.pinnedSectionsEnabled },
                                                 ignoredDrags: { UserDefaultsDragLocks().bundles },
-                                                agentLaunches: agentLaunches)
+                                                agentLaunches: agentLaunches,
+                                                rearrange: CommandDragWatcher())
             let catalog = MenuBarItemCatalog.shared
             engine.onUnrestrictedRead = { layout, inventory in
                 ArrivalsController.shared.noteInventory(inventory)
+                catalog.record(layout: layout, inventory: inventory)
+            }
+            // An app that starts while a restriction is held is read on its own (#618).
+            // Not `noteInventory`: that one takes a whole read and would drop every other app's icon count.
+            engine.onLaunchRead = { layout, inventory in
                 catalog.record(layout: layout, inventory: inventory)
             }
             catalog.observeLaunches(on: [NSWorkspace.shared.notificationCenter, agentLaunches])

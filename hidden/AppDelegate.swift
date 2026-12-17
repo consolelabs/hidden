@@ -118,7 +118,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             return
         }
         #endif
-        Util.setUpAutoStart(isAutoStart: Preferences.isAutoStart)
+        AutoStart.syncAtLaunchUnlessTesting(key: UserDefaults.Key.isAutoStart)
     }
     
     // A plain value, separate from the side-effecting `register(defaults:)`
@@ -144,7 +144,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     
     func setupHotKey() {
         hotKeys.register(key: UserDefaults.Key.globalKey, title: "Show or hide icons".localized) { [weak self] in
-            self?.statusBarController.expandCollapseIfNeeded()
+            self?.statusBarController.handleShortcutPress()
         }
         #if HIDDENBAR_NATIVE_VISIBILITY
         Self.registerNativeEngineHotKeys(in: hotKeys, usesNativeEngine: MenuBarEngineFactory.usesNativeEngine(),

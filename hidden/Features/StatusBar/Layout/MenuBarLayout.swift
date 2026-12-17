@@ -48,22 +48,34 @@ struct MenuBarInventoryItem: Equatable {
 struct MenuBarDisplay: Equatable {
     let appKitFrame: CGRect
     let accessibilityFrame: CGRect
+    // The notch's left and right edges (x, the same in AppKit and Accessibility
+    // frames), nil on a display without one.
+    let notch: ClosedRange<CGFloat>?
 
-    init(appKitFrame: CGRect, primaryDisplayHeight: CGFloat) {
+    init(appKitFrame: CGRect, primaryDisplayHeight: CGFloat, notch: ClosedRange<CGFloat>? = nil) {
         self.appKitFrame = appKitFrame
         accessibilityFrame = CGRect(x: appKitFrame.minX, y: primaryDisplayHeight - appKitFrame.maxY,
                                     width: appKitFrame.width, height: appKitFrame.height)
+        self.notch = notch
     }
 
     static func current() -> [MenuBarDisplay] {
-        return displays(screenFrames: NSScreen.screens.map(\.frame))
+        let screens = NSScreen.screens
+        return displays(screenFrames: screens.map(\.frame), notches: screens.map { screen in
+            guard let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea,
+                  left.maxX <= right.minX else { return nil }
+            return left.maxX...right.minX
+        })
     }
 
     // The primary display is the first screen. It is not always the topmost
     // one: a display arranged above it has a negative Accessibility y.
-    static func displays(screenFrames: [CGRect]) -> [MenuBarDisplay] {
+    static func displays(screenFrames: [CGRect], notches: [ClosedRange<CGFloat>?] = []) -> [MenuBarDisplay] {
         guard let primary = screenFrames.first else { return [] }
-        return screenFrames.map { MenuBarDisplay(appKitFrame: $0, primaryDisplayHeight: primary.height) }
+        return screenFrames.enumerated().map { index, frame in
+            MenuBarDisplay(appKitFrame: frame, primaryDisplayHeight: primary.height,
+                           notch: index < notches.count ? notches[index] : nil)
+        }
     }
 
     static func containing(appKitFrame frame: CGRect, in displays: [MenuBarDisplay]) -> MenuBarDisplay? {
@@ -84,6 +96,36 @@ protocol MenuBarInventoryProviding: AnyObject {
     // while nothing is hidden: once a native visibility assertion is active,
     // hidden items report stale frames.
     func snapshot(completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    // True when the last snapshot was taken while the menu bar itself was hidden
+    // (System Settings › Menu Bar › "Automatically hide and show the menu bar").
+    // macOS then parks every app's status items, Hidden Bar's own included, and
+    // they leave Accessibility, so that read lists none of them (#584 follow-up,
+    // measured on 27.2.1).
+    var menuBarWasHiddenAtLastSnapshot: Bool { get }
+    // One process's status items, delivered on the main queue; empty when it
+    // lists none yet or did not answer. An app the restriction allows reports
+    // fresh frames even while other apps are hidden, which is what the read of
+    // an app that just started relies on (#618).
+    func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void)
+}
+
+extension MenuBarInventoryProviding {
+    var menuBarWasHiddenAtLastSnapshot: Bool { return false }
+    func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void) { completion([]) }
+}
+
+// A read lists no app's item although macOS's own extras are there: what a read
+// taken while the menu bar is auto-hidden returns (27.2.1). `ownItemsListed` is
+// whether Hidden Bar's own status items were in Accessibility at the same time;
+// nil when that could not be read, which never counts as hidden.
+enum MenuBarHiddenRead {
+    static func isHidden(items: [MenuBarInventoryItem], ownItemsListed: Bool?) -> Bool {
+        guard ownItemsListed == false else { return false }
+        return !items.contains { item in
+            guard !item.isUnreadable, let bundle = item.bundleIdentifier else { return false }
+            return !MenuBarLayoutResolver.systemItemOwners.contains(bundle)
+        }
+    }
 }
 
 // The section each app was last read in, per bundle.
@@ -168,24 +210,45 @@ enum PinnedSectionResolver {
     // or relaunched icon far left, wherever the user had it. `observed` is the
     // section each app was last read in; it follows every read. An app in
     // `ignoringDrags` never takes a moved position.
+    //
+    // `knowsAlwaysHidden` is false for a read taken without the always-hidden
+    // boundary (a launch or drag read while a restriction holds the separator
+    // out of the bar, or a separator frame not trusted): its `.hidden` only
+    // says "left of the arrow", hidden or always hidden. Recorded as hidden, an
+    // icon that sits in the always-hidden section was later read there and
+    // taken for a drag, which moved the user's pinned choice (ziniao: pinned
+    // Hidden, flipped to Always Hidden by the next full read). Such a read
+    // keeps an observed section left of the arrow, forgets one right of it
+    // (the side is known, the section is not), and a move it shows only
+    // crosses the arrow: an app pinned left of it keeps its section.
     static func resolve(read: [String: MenuBarSection],
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
+                        knowsAlwaysHidden: Bool = true,
                         observed: inout [String: MenuBarSection],
                         table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
         var resolved: [String: MenuBarSection] = [:]
         for (bundle, position) in read {
             let launched = launchedSinceRead.contains(bundle)
-            let moved = observed[bundle].map { $0 != position } ?? false
+            let leftOfArrowOnly = !knowsAlwaysHidden && position == .hidden
+            let seen = observed[bundle]
+            let moved = leftOfArrowOnly ? seen == .visible : (seen.map { $0 != position } ?? false)
+            // A section first taken from this very read is a guess the next full
+            // read may correct, so it is recorded as observed, as before.
+            let seededFromRead = table[bundle] == nil && !launched
             switch table[bundle] {
             case nil:
                 table[bundle] = launched ? newAppSection : position
-            case .some(_) where moved && !launched && !ignoringDrags.contains(bundle):
-                table[bundle] = position
+            case .some(let pinned) where moved && !launched && !ignoringDrags.contains(bundle):
+                table[bundle] = leftOfArrowOnly && pinned != .visible ? pinned : position
             case .some:
                 break
             }
-            observed[bundle] = position
+            if !leftOfArrowOnly || seededFromRead {
+                observed[bundle] = position
+            } else if seen == nil || seen == .visible {
+                observed.removeValue(forKey: bundle)
+            }
             resolved[bundle] = table[bundle]
         }
         return resolved
@@ -258,12 +321,18 @@ struct MenuBarLayout: Equatable {
     // Visible-section system extras that no system item identifier covers. Only
     // their bundle can try to keep them, so the engine checks they stay shown.
     var unprovenVisibleSystemItems: [String] = []
+    // Every such system extra, wherever it sits. A new one (a Live Activity) lands
+    // left of the arrow, and the reporter of #610 could not ⌘-drag it out (not
+    // measured here: ⌘-drag does not register over VNC on 27.3), so where it sits
+    // does not say whether the user wants it shown.
+    var unprovenSystemItems: [String] = []
     // Apps macOS will not keep although their bundle id is allowed, by bundle,
     // with the name Preferences shows. Kept whatever section they are in, as
     // pinned sections may move them after the read.
     var appsMacOSHides: [String: String] = [:]
-    // The active display's menu bar overflowed (a narrow display), and macOS
-    // lists only the items that fit, so apps are missing from `sections`.
+    // The active display's menu bar overflowed (a narrow display, or a bar
+    // crowded up to the notch), and macOS lists only the items that fit, so
+    // apps are missing from `sections`.
     var isIncomplete = false
 
     // An incomplete read with the apps it missed taken from an earlier read.
@@ -272,6 +341,14 @@ struct MenuBarLayout: Equatable {
         layout.sections.merge(earlier.sections) { current, _ in current }
         layout.appsMacOSHides.merge(earlier.appsMacOSHides) { current, _ in current }
         return layout
+    }
+
+    // The macOS extras row is pinned to Visible: every system extra counts as one
+    // the user wants shown, whichever side of the arrow macOS put it on.
+    mutating func countSystemExtrasAsVisible() {
+        for identifier in unprovenSystemItems where !unprovenVisibleSystemItems.contains(identifier) {
+            unprovenVisibleSystemItems.append(identifier)
+        }
     }
 
     func bundles(in wanted: Set<MenuBarSection>) -> [String] {
@@ -339,6 +416,19 @@ enum MenuBarLayoutResolver {
     // The chevron macOS 27 puts in a menu bar too narrow for every item.
     static let overflowIndicator = "menu-bar-overflow-indicator"
 
+    // On a display with a notch, macOS 27 drops the items that no longer fit
+    // right of it from Accessibility and shows no chevron: the read looks
+    // complete although apps are missing. A full bar is told by its leftmost
+    // item, which sits this close to the notch at most. Measured on a MacBook
+    // Air (Mac17,3, 1710 x 1112 points), macOS 27.2.1, notch's right edge at
+    // x = 959: with the bar full, the leftmost item started at x = 1003, 44
+    // points from the notch, and adding Hidden Bar's arrow dropped the leftmost
+    // app 0.2 s after launch, before the first read. The margin adds one more
+    // slot (an item and its spacing), so a bar with no room for another item
+    // counts as full. Counting a bar full that is not costs one more read
+    // after the collapse.
+    static let notchCrowdingMargin: CGFloat = 80
+
     static func resolve(inventory: [MenuBarInventoryItem],
                         separatorFrame: CGRect,
                         alwaysHiddenSeparatorFrame: CGRect?,
@@ -389,6 +479,7 @@ enum MenuBarLayoutResolver {
                 // Unidentified ones are assumed covered by system item identifiers.
                 guard let identifier = item.systemIdentifier,
                       !extrasKeptBySystemItem.contains(identifier) else { continue }
+                layout.unprovenSystemItems.append(identifier)
                 if section == .visible {
                     layout.unprovenVisibleSystemItems.append(identifier)
                 }
@@ -401,7 +492,28 @@ enum MenuBarLayoutResolver {
             // is never hidden because a sibling sits in the hidden section.
             layout.sections[key] = min(layout.sections[key] ?? section, section)
         }
+        if let arrowDisplay = arrowDisplay,
+           isCrowdedUpToNotch(inventory: inventory, display: arrowDisplay, isLTR: isLTR) {
+            layout.isIncomplete = true
+        }
         return layout
+    }
+
+    // Whether the items on `display` reach as close to its notch as a full bar
+    // puts them (`notchCrowdingMargin`). Items extend away from the notch on the
+    // side where the menu bar's extras are: right of it, or left of it in a
+    // right-to-left layout. Unreadable items have no frame and say nothing.
+    static func isCrowdedUpToNotch(inventory: [MenuBarInventoryItem], display: MenuBarDisplay, isLTR: Bool) -> Bool {
+        guard let notch = display.notch else { return false }
+        let frames = inventory.filter { !$0.isUnreadable && $0.frame.width > 0 }
+            .map(\.frame)
+            .filter { display.accessibilityFrame.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        if isLTR {
+            guard let leftmost = frames.filter({ $0.minX >= notch.upperBound }).map(\.minX).min() else { return false }
+            return leftmost - notch.upperBound <= notchCrowdingMargin
+        }
+        guard let rightmost = frames.filter({ $0.maxX <= notch.lowerBound }).map(\.maxX).max() else { return false }
+        return notch.lowerBound - rightmost <= notchCrowdingMargin
     }
 
     // Status items line up from the arrow's edge of each display (the right
@@ -413,6 +525,18 @@ enum MenuBarLayoutResolver {
         let dx = isLTR ? target.appKitFrame.maxX - source.appKitFrame.maxX
                        : target.appKitFrame.minX - source.appKitFrame.minX
         return frame.offsetBy(dx: dx, dy: 0)
+    }
+
+    // Read with no always-hidden boundary, every app left of the arrow is hidden.
+    // An app last read always hidden keeps that section: only a read with a
+    // boundary can move an app between hidden and always hidden.
+    static func keepingAlwaysHidden(_ read: [String: MenuBarSection],
+                                    remembered: [String: MenuBarSection]) -> [String: MenuBarSection] {
+        var kept = read
+        for (bundle, section) in read where section == .hidden && remembered[bundle] == .alwaysHidden {
+            kept[bundle] = .alwaysHidden
+        }
+        return kept
     }
 
     // Hidden system extras drop out of Accessibility, unlike apps' items. With

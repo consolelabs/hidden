@@ -3,7 +3,7 @@
 When contributing to this repository, please first discuss the change you wish to make via issue,
 email, or any other method with the owners of this repository before making a change. 
 
-Please note we have a code of conduct, please follow it in all your interactions with the project.
+Please note we have a [Code of Conduct](CODE_OF_CONDUCT.md); please follow it in all your interactions with the project. Repo rules, verification commands, and PR conventions for both human contributors and coding agents live in [AGENTS.md](AGENTS.md).
 
 ## Pull Request Process
 
@@ -11,7 +11,7 @@ Please note we have a code of conduct, please follow it in all your interactions
    build.
 2. Please fully test whether the existing features are affected by your modifications.
 3. Follow the git-flow workflow. You can see more about git-flow [here](https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow)
-4. Pull requests must pass CI (both schemes build and test); run `scripts/test.sh` locally first.
+4. Pull requests must pass CI (both schemes build and test); run `scripts/test.sh --unit-only` locally first (CI runs the app-hosted tests; never run them on your own desktop outside a VM).
 
 ### UI proof
 
@@ -19,7 +19,7 @@ A change that users can see (Settings, the arrow, a notice, a menu, any new or c
 
 Put the images in the pull request description, or commit them as PNG files under `docs/verification/<short-name>/`. If users see no change, tick "This PR changes nothing users see" in the description instead.
 
-A maintainer checks this before a review starts. A new string goes into every locale in the same commit; `LocaleCoverageTests` enforces that.
+The `PR proof` check enforces this: it fails when a change touches UI files and the description has no image and no ticked box, and the diff adds no proof. A maintainer also checks this before a review starts. A new string goes into every locale in the same commit; `LocaleCoverageTests` enforces that.
 
 ### Branch name convention
 
@@ -68,7 +68,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ### Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [INSERT CONTACT METHOD]. All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at `support@console.so`. All complaints will be reviewed and investigated promptly and fairly. <!-- tenant-leak: allow public support address -->
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 

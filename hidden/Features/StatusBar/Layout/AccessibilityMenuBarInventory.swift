@@ -47,9 +47,59 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         DispatchQueue.global(qos: .userInitiated).async {
             let start = Date()
             let items = Self.statusItems(of: apps)
-            NSLog("NativeVisibility: inventory of \(apps.count) apps took \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+            let ownItemsListed = Self.listsStatusItems(pid: ownPID)
+            let menuBarHidden = MenuBarHiddenRead.isHidden(items: items, ownItemsListed: ownItemsListed)
+            NSLog("NativeVisibility: inventory of \(apps.count) apps took \(Int(Date().timeIntervalSince(start) * 1000)) ms; own items listed \(ownItemsListed.map(String.init) ?? "unknown"), menu bar hidden \(menuBarHidden)")
+            DispatchQueue.main.async { [weak self] in
+                self?.menuBarWasHiddenAtLastSnapshot = menuBarHidden
+                completion(items)
+            }
+        }
+    }
+
+    private(set) var menuBarWasHiddenAtLastSnapshot = false
+
+    // The same read for one app that just started, with the longer timeout. A
+    // timeout answers empty so the caller reads again; an app that shows
+    // Accessibility nothing answers one unreadable item, as the full read does.
+    func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        guard let running = NSRunningApplication(processIdentifier: pid), !running.isTerminated,
+              Self.mayOwnStatusItems(bundleURL: running.bundleURL, bundleIdentifier: running.bundleIdentifier) else {
+            return completion([])
+        }
+        let app: App = (pid: pid, bundleIdentifier: running.bundleIdentifier, name: running.localizedName,
+                        runsOutsideApplicationsFolder: Self.runsOutsideApplicationsFolder(running.bundleURL))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let items: [MenuBarInventoryItem]
+            switch Self.read(app, timeout: Self.retryTimeout) {
+            case .items(let read):
+                items = read
+            case .timedOut:
+                items = []
+            case .refused:
+                items = app.bundleIdentifier.map {
+                    [MenuBarInventoryItem(bundleIdentifier: $0, frame: .zero, isUnreadable: true, ownerName: app.name,
+                                          runsOutsideApplicationsFolder: app.runsOutsideApplicationsFolder)]
+                } ?? []
+            }
             DispatchQueue.main.async { completion(items) }
         }
+    }
+
+    // Whether a process's status items are in Accessibility right now. Read off
+    // the main thread, so asking about Hidden Bar itself cannot wait on itself.
+    // nil when the process did not answer.
+    private static func listsStatusItems(pid: pid_t) -> Bool? {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, retryTimeout)
+        var barValue: CFTypeRef?
+        let barError = AXUIElementCopyAttributeValue(element, "AXExtrasMenuBar" as CFString, &barValue)
+        if barError == .cannotComplete || barError == .apiDisabled { return nil }
+        guard barError == .success, let bar = barValue else { return false }
+        var childrenValue: CFTypeRef?
+        let childrenError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &childrenValue)
+        if childrenError == .cannotComplete { return nil }
+        return !((childrenValue as? [AXUIElement])?.isEmpty ?? true)
     }
 
     // macOS 27 hides an app run from outside an Applications folder although its

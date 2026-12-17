@@ -1,7 +1,12 @@
 #!/bin/bash
 # scripts/test.sh : run both Hidden Bar test schemes fast.
 #
-#   scripts/test.sh                      full suite, both schemes in parallel
+#   scripts/test.sh --unit-only          HiddenBarTests only (no app host, never launches Hidden Bar.app);
+#                                        the only mode a live desktop host may run
+#   scripts/test.sh --allow-app-host     full suite incl. app-hosted HiddenTests; ONLY inside a Lume VM
+#                                        (hb-macos2721 / hb-macos274); same as HIDDEN_ALLOW_APP_HOST_TESTS=1
+#   scripts/test.sh                      full suite, both schemes in parallel; CI=true only (GitHub Actions),
+#                                        anywhere else it fails closed before xcodebuild
 #   scripts/test.sh --changed [BASE]     only the test classes mapped from files changed vs BASE
 #                                        (default origin/develop); full suite when the mapping is unsure
 #   scripts/test.sh --no-parallel-testing   turn off -parallel-testing-enabled
@@ -10,8 +15,16 @@
 #   scripts/test.sh --scheme KEY         run one scheme only: direct ("Hidden Bar", Debug-Direct)
 #                                        or appstore ("Hidden Bar App Store", Debug); default both
 #
-# Env: HIDDEN_TEST_EXTRA_SETTINGS  extra xcodebuild build settings, space separated
+# Safety: HiddenTests has TEST_HOST set, so running it launches a second Hidden Bar.app on the
+# desktop (permission dialogs, menu bar changes). Without CI=true, --unit-only or an explicit
+# app-host opt-in, this script exits 2 before it calls xcodebuild.
+#
+# Env: HIDDEN_ALLOW_APP_HOST_TESTS=1  same as --allow-app-host
+#      HIDDEN_TEST_EXTRA_SETTINGS  extra xcodebuild build settings, space separated
 #                                  (CI sets COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf).
+#
+# Locale: tests assert English UI text, so the run pins -testLanguage en -testRegion US
+# (the schemes pin the same), whatever the host's language is.
 #
 # How it is fast:
 #   - build-for-testing once per scheme, then test-without-building, into a
@@ -36,20 +49,43 @@ PARALLEL_TESTING=YES
 PARALLEL_ARGS=()
 SERIAL=0
 ONLY_SCHEME=""
+UNIT_ONLY=0
+ALLOW_APP_HOST=0
+[ "${HIDDEN_ALLOW_APP_HOST_TESTS:-}" = 1 ] && ALLOW_APP_HOST=1
 read -r -a EXTRA_SETTINGS <<< "${HIDDEN_TEST_EXTRA_SETTINGS:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --changed) CHANGED=1; case "${2:-}" in ""|--*) ;; *) BASE_REF="$2"; shift ;; esac ;;
     --no-parallel-testing) PARALLEL_TESTING=NO ;;
     --serial) SERIAL=1 ;;
+    --unit-only) UNIT_ONLY=1 ;;
+    --allow-app-host) ALLOW_APP_HOST=1 ;;
     --dd) shift; DD_ROOT="${1:?--dd needs a directory}" ;;
     --scheme) shift; ONLY_SCHEME="${1:?--scheme needs direct or appstore}"
               case "$ONLY_SCHEME" in direct|appstore) ;; *) echo "--scheme: expected direct or appstore" >&2; exit 2 ;; esac ;;
-    -h|--help) sed -n 2,28p "$0"; exit 0 ;;
-    *) echo "usage: scripts/test.sh [--changed [BASE]] [--no-parallel-testing] [--serial] [--dd DIR] [--scheme direct|appstore]" >&2; exit 2 ;;
+    -h|--help) sed -n 2,40p "$0"; exit 0 ;;
+    *) echo "usage: scripts/test.sh [--unit-only | --allow-app-host] [--changed [BASE]] [--no-parallel-testing] [--serial] [--dd DIR] [--scheme direct|appstore]" >&2; exit 2 ;;
   esac
   shift
 done
+
+# ---- host safety: app-hosted HiddenTests never run on a live desktop ---------
+
+if [ "$UNIT_ONLY" = 1 ] && [ "$ALLOW_APP_HOST" = 1 ]; then
+  echo "scripts/test.sh: --unit-only and --allow-app-host (or HIDDEN_ALLOW_APP_HOST_TESTS=1) conflict; pick one" >&2
+  exit 2
+fi
+if [ "${CI:-}" != true ] && [ "$UNIT_ONLY" = 0 ] && [ "$ALLOW_APP_HOST" = 0 ]; then
+  cat >&2 <<'MSG'
+scripts/test.sh: refusing to run. This would run the app-hosted HiddenTests, which launch
+"Hidden Bar.app" on this desktop (second menu bar app, permission dialogs).
+  - On a live Mac host run only the non-app-hosted unit tests:  scripts/test.sh --unit-only
+  - For app-hosted HiddenTests, run inside a Lume VM (hb-macos2721 or hb-macos274):
+      scripts/test.sh --allow-app-host
+  - Or push and let GitHub CI run them (CI=true).
+MSG
+  exit 2
+fi
 
 # The shared schemes mark HiddenBarTests parallelizable and HiddenTests not (its
 # classes write the real UserDefaults domain, so clones would race). A
@@ -77,7 +113,7 @@ select_file() { # select_file TESTFILE : print "Target/Class" selectors for it
 # Source stem -> test files. Convention first (Foo.swift -> FooTests.swift in either
 # test dir); the engine and notch files are named differently from their tests.
 tests_for_source() { # tests_for_source STEM : print test file paths, nothing when unknown
-  local stem=$1 d f found=0
+  local stem=$1 d f
   case "$stem" in
     MenuBarEngine|MenuBarEngineFactory|NativeVisibilityEngine|NativeVisibilityBridge|LegacyLengthEngine|AccessibilityMenuBarInventory|MenuBarLayout)
       echo HiddenBarTests/MenuBarEngineTests.swift
@@ -86,19 +122,22 @@ tests_for_source() { # tests_for_source STEM : print test file paths, nothing wh
       return ;;
     NotchOverflowController)
       echo HiddenTests/NotchOverflowPreferencesTests.swift
+      echo HiddenTests/NotchOverflowEnumerationTests.swift
+      echo HiddenTests/MenuBarExtraStateTests.swift
       echo HiddenTests/NotchOverflowMenuBuilderTests.swift
       echo HiddenTests/NotchGeometryTests.swift
       return ;;
   esac
   for d in $TEST_DIRS; do
     f="$d/${stem}Tests.swift"
-    [ -f "$f" ] && { echo "$f"; found=1; }
+    [ -f "$f" ] && echo "$f"
   done
   return 0
 }
 
 ONLY_ARGS=()
 CHANGED_NOTE="full suite"
+[ "$UNIT_ONLY" = 1 ] && CHANGED_NOTE="--unit-only: HiddenBarTests (no app host)"
 if [ "$CHANGED" = 1 ]; then
   unsure=""
   if ! git rev-parse --verify -q "$BASE_REF^{commit}" >/dev/null; then
@@ -115,7 +154,7 @@ if [ "$CHANGED" = 1 ]; then
           t=$(tests_for_source "$stem")
           if [ -z "$t" ]; then unsure="no test mapped for $f"; break; fi
           for tf in $t; do selectors="$selectors"$'\n'"$(select_file "$tf")"; done ;;
-        *.md|docs/*|img/*|LICENSE|PRIVACY_POLICY.md|.gitignore) ;; # no code, no test impact
+        *.md|docs/*|img/*|LICENSE|.gitignore) ;; # no code, no test impact
         *) unsure="$f can change any test (project, plist, script or unmapped source)"; break ;;
       esac
     done
@@ -130,6 +169,17 @@ if [ "$CHANGED" = 1 ]; then
     fi
   fi
   [ -n "$unsure" ] && { echo "--changed: $unsure; falling back to the full suite"; CHANGED_NOTE="full suite (fallback: $unsure)"; }
+fi
+
+# --unit-only: keep only HiddenBarTests selectors; none left (or no --changed) means all of HiddenBarTests.
+if [ "$UNIT_ONLY" = 1 ]; then
+  UNIT_ARGS=()
+  for a in ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"}; do
+    case "$a" in -only-testing:HiddenBarTests/*) UNIT_ARGS+=("$a") ;; esac
+  done
+  [ "${#UNIT_ARGS[@]}" = 0 ] && UNIT_ARGS=(-only-testing:HiddenBarTests)
+  ONLY_ARGS=("${UNIT_ARGS[@]}")
+  [ "$CHANGED" = 1 ] && CHANGED_NOTE="--unit-only --changed: ${#ONLY_ARGS[@]} HiddenBarTests selector(s)"
 fi
 
 # ---- one scheme: build-for-testing, then test-without-building -------------
@@ -147,7 +197,7 @@ run_scheme() { # run_scheme KEY SCHEME CONFIG
   t1=$(now)
   if [ "$rc_b" = 0 ]; then
     xcodebuild test-without-building -project "Hidden Bar.xcodeproj" -scheme "$scheme" -configuration "$config" \
-      -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
+      -derivedDataPath "$dd" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
       ${PARALLEL_ARGS[@]+"${PARALLEL_ARGS[@]}"} \
       -resultBundlePath "$RUN/$key.xcresult" ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"} > "$RUN/$key-test.log" 2>&1 || rc_t=$?
   fi
