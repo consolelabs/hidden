@@ -68,4 +68,102 @@ final class PalettePlacementTests: XCTestCase {
     func test_pointerOffScreen_usesTheFirstDisplay() {
         XCTAssertEqual(PalettePlacement.screen(for: CGPoint(x: -500, y: -500), in: [main, side]), main)
     }
+
+    func test_autoHideMenuBar_staysBelowMenuBarUsingArrowHeight() throws {
+        let autoHide = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 960, height: 600),
+                                     visibleFrame: CGRect(x: 0, y: 0, width: 960, height: 600))
+        let arrow = CGRect(x: 660, y: 570, width: 32, height: 30)
+        let frame = try XCTUnwrap(PalettePlacement.frame(size: CGSize(width: 380, height: 178),
+                                                         arrow: arrow,
+                                                         pointer: CGPoint(x: 400, y: 300),
+                                                         screens: [autoHide],
+                                                         defaultThickness: 22))
+        XCTAssertEqual(frame.maxY, 570 - PalettePlacement.gapBelowMenuBar)
+        XCTAssertEqual(frame.midX, 676)
+    }
+
+    func test_autoHideMenuBarWithParkedArrow_staysBelowMenuBarAndCenteredUnderArrow() throws {
+        let autoHide = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 960, height: 600),
+                                     visibleFrame: CGRect(x: 0, y: 0, width: 960, height: 600))
+        let parkedArrow = CGRect(x: 660, y: 605, width: 32, height: 30)
+        let frame = try XCTUnwrap(PalettePlacement.frame(size: CGSize(width: 380, height: 178),
+                                                         arrow: parkedArrow,
+                                                         pointer: CGPoint(x: 400, y: 300),
+                                                         screens: [autoHide],
+                                                         defaultThickness: 22))
+        XCTAssertEqual(frame.maxY, 570 - PalettePlacement.gapBelowMenuBar)
+        XCTAssertEqual(frame.midX, 676)
+    }
+
+    func test_notchDisplayAutoHide_clearsNotchSafeArea() throws {
+        let notchAutoHide = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                          visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                          safeAreaTop: 37)
+        let arrow = CGRect(x: 1100, y: 985, width: 24, height: 37)
+        let frame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                         arrow: arrow,
+                                                         pointer: CGPoint(x: 500, y: 500),
+                                                         screens: [notchAutoHide],
+                                                         defaultThickness: 22))
+        XCTAssertEqual(frame.maxY, 982 - 37 - PalettePlacement.gapBelowMenuBar)
+        XCTAssertEqual(frame.midX, 1112)
+    }
+
+    func test_autoHideWithNoArrow_floorsByDefaultThicknessAndSafeArea() throws {
+        let plainAutoHide = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 1600, height: 1000),
+                                          visibleFrame: CGRect(x: 0, y: 0, width: 1600, height: 1000))
+        let plainFrame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                              arrow: nil,
+                                                              pointer: CGPoint(x: 5, y: 5),
+                                                              screens: [plainAutoHide],
+                                                              defaultThickness: 24))
+        XCTAssertEqual(plainFrame.maxY, 1000 - 24 - PalettePlacement.gapBelowMenuBar)
+
+        let notchAutoHide = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 1600, height: 1000),
+                                          visibleFrame: CGRect(x: 0, y: 0, width: 1600, height: 1000),
+                                          safeAreaTop: 37)
+        let notchFrame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                              arrow: nil,
+                                                              pointer: CGPoint(x: 5, y: 5),
+                                                              screens: [notchAutoHide],
+                                                              defaultThickness: 24))
+        XCTAssertEqual(notchFrame.maxY, 1000 - 37 - PalettePlacement.gapBelowMenuBar)
+    }
+
+    func test_stackedDisplays_parkedArrowStaysOnItsOwnDisplay() throws {
+        let lower = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                  visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        let upper = PaletteScreen(frame: CGRect(x: 0, y: 982, width: 1920, height: 1080),
+                                  visibleFrame: CGRect(x: 0, y: 982, width: 1920, height: 1056))
+        let upperArrow = CGRect(x: 1200, y: 2038, width: 24, height: 24)
+        let lowerPointerFrame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                                     arrow: upperArrow,
+                                                                     pointer: CGPoint(x: 500, y: 500),
+                                                                     screens: [lower, upper],
+                                                                     defaultThickness: 24))
+        XCTAssertEqual(lowerPointerFrame.maxX, lower.visibleFrame.maxX - PalettePlacement.edgeMargin,
+                       "arrow on the upper screen must not steer placement on the lower screen")
+        XCTAssertEqual(lowerPointerFrame.maxY, 982 - 24 - PalettePlacement.gapBelowMenuBar)
+
+        let parkedLowerArrow = CGRect(x: 1200, y: 985, width: 24, height: 30)
+        let parkedLowerFrame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                                    arrow: parkedLowerArrow,
+                                                                    pointer: CGPoint(x: 500, y: 500),
+                                                                    screens: [lower, upper],
+                                                                    defaultThickness: 22))
+        XCTAssertEqual(parkedLowerFrame.midX, 1212)
+        XCTAssertEqual(parkedLowerFrame.maxY, 982 - 30 - PalettePlacement.gapBelowMenuBar)
+    }
+
+    func test_arrowLowerThanBarFloor_clampsBelowArrowMinY() throws {
+        let screen = PaletteScreen(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                   visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 958))
+        let lowArrow = CGRect(x: 1200, y: 950, width: 24, height: 24)
+        let frame = try XCTUnwrap(PalettePlacement.frame(size: size,
+                                                         arrow: lowArrow,
+                                                         pointer: CGPoint(x: 500, y: 500),
+                                                         screens: [screen],
+                                                         defaultThickness: 24))
+        XCTAssertEqual(frame.maxY, 950 - PalettePlacement.gapBelowMenuBar)
+    }
 }
