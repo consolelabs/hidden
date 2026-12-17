@@ -79,7 +79,8 @@ Verdict: PASS
 
 - A live drag on a running macOS 27 menu bar: the proof runs the adoption math
   over position tables, not a scripted drag through the real menu bar.
-- The full suite stays red on 16 pre-existing failures that do not touch the
-  adoption path: 12 engine tests that still encode pre-drag-stack behavior,
-  3 band-placement tests red since `bd56879`, and 1 Korean locale coverage
-  gap. They are tracked separately from this proof.
+- The 16 failures outside the adoption path (12 engine tests encoding
+  pre-drag-stack behavior, 3 band-placement tests red since `bd56879`, and
+  1 Korean locale coverage gap) are repaired by the follow-up commits on this
+  branch, not by the adoption fix proven above. The full direct suite is green
+  with those repairs; this proof's blocks predate them.
