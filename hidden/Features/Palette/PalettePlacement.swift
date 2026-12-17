@@ -28,13 +28,13 @@ enum PalettePlacement {
         return screens.first { $0.frame.contains(pointer) } ?? screens.first
     }
 
-    /// True when `arrow` sits on `screen`, or is parked directly above its top
-    /// edge while macOS auto-hides the menu bar.
+    /// True when `arrow` sits in `screen`'s top menu-bar band, or is parked
+    /// directly above its top edge while macOS auto-hides the menu bar.
     static func isArrow(_ arrow: CGRect, on screen: PaletteScreen, menuBarHeight: CGFloat) -> Bool {
-        if screen.frame.intersects(arrow) { return true }
         let inColumn = arrow.midX >= screen.frame.minX && arrow.midX < screen.frame.maxX
-        let parkedBand = max(arrow.height, menuBarHeight, 44)
-        return inColumn && arrow.minY >= screen.frame.maxY && arrow.minY <= screen.frame.maxY + parkedBand
+        guard inColumn else { return false }
+        let band = max(arrow.height, menuBarHeight, 44)
+        return arrow.midY >= screen.frame.maxY - band && arrow.minY <= screen.frame.maxY + band
     }
 
     /// Lower edge of `screen`'s menu bar in AppKit coordinates, floored by the
@@ -60,15 +60,23 @@ enum PalettePlacement {
         let maxX = max(area.maxX - edgeMargin - size.width, minX)
         let baseBarHeight = ScreenGeometry(frame: screen.frame, visibleFrame: screen.visibleFrame, safeAreaTop: screen.safeAreaTop)
             .menuBarHeightFloor(defaultThickness: defaultThickness)
-        let arrowOnScreen = arrow.map { isArrow($0, on: screen, menuBarHeight: baseBarHeight) } ?? false
-        var x = maxX
-        if let arrow, arrowOnScreen {
-            x = min(max(arrow.midX - size.width / 2, minX), maxX)
-        }
-        let barBottom = menuBarBottomY(on: screen,
-                                       arrowHeight: arrowOnScreen ? (arrow?.height ?? 0) : 0,
+        let localArrow = arrow.flatMap { isArrow($0, on: screen, menuBarHeight: baseBarHeight) ? $0 : nil }
+        let x: CGFloat
+        let barBottom: CGFloat
+        let ceilingY: CGFloat
+        if let localArrow {
+            x = min(max(localArrow.midX - size.width / 2, minX), maxX)
+            barBottom = menuBarBottomY(on: screen,
+                                       arrowHeight: localArrow.height,
                                        defaultThickness: defaultThickness)
-        let ceilingY = arrowOnScreen ? min(barBottom, arrow!.minY) : barBottom
+            ceilingY = min(barBottom, localArrow.minY)
+        } else {
+            x = maxX
+            barBottom = menuBarBottomY(on: screen,
+                                       arrowHeight: 0,
+                                       defaultThickness: defaultThickness)
+            ceilingY = barBottom
+        }
         let y = ceilingY - gapBelowMenuBar - size.height
         return CGRect(x: x, y: max(y, area.minY + edgeMargin), width: size.width, height: size.height)
     }

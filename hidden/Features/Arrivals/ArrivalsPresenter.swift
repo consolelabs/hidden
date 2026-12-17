@@ -82,8 +82,6 @@ final class ArrivalsPresenter: NSObject, NSPopoverDelegate {
         guard !controller.pending.isEmpty else { return }
         let view = makeView()
         let size = view.fittingContentSize
-        view.translatesAutoresizingMaskIntoConstraints = true
-        view.frame = NSRect(origin: .zero, size: size)
         let content = NSViewController()
         content.view = view
         content.preferredContentSize = size
@@ -140,7 +138,6 @@ final class ArrivalsPresenter: NSObject, NSPopoverDelegate {
         guard !controller.pending.isEmpty else { return popover.close() }
         promptView.update(ArrivalsPromptModel.make(infos: controller.waiting(), now: Date()))
         let size = promptView.fittingContentSize
-        promptView.frame.size = size
         popover.contentViewController?.preferredContentSize = size
         popover.contentSize = size
     }
