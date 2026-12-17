@@ -385,10 +385,10 @@ final class MultiDisplayLayoutTests: XCTestCase {
         XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
     }
 
-    // A new icon's position is written into the cache MenuBarAgent already
-    // read. The same allow-list has to be activated again or the icon stays
-    // where it first appeared.
-    func testRefreshHeldLayoutReactivatesTheSameCollapsedList() {
+    // A plist tick or a position watch rebuilds the same allow-list while the
+    // restriction is held. Sending it again makes macOS reflow the bar for no
+    // change in who is hidden, so nothing new is asked of macOS.
+    func testRefreshHeldLayoutAsksNothingWhenTheHeldListIsUnchanged() {
         let items = FakeItems()
         let inventory = FakeInventory()
         inventory.items = [listed("com.visible", on: primary, fromRight: 150),
@@ -405,7 +405,7 @@ final class MultiDisplayLayoutTests: XCTestCase {
         let debounce = expectation(description: "held layout refresh debounce")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { debounce.fulfill() }
         wait(for: [debounce], timeout: 1)
-        XCTAssertEqual(visibility.requests.map(\.bundles), held + held)
+        XCTAssertEqual(visibility.requests.map(\.bundles), held, "the same list is not sent again")
     }
 
     func testRefreshHeldLayoutDoesNothingWhileTheBarIsUnrestricted() {
@@ -430,8 +430,7 @@ final class MultiDisplayLayoutTests: XCTestCase {
         engine.refreshHeldLayout()
         XCTAssertEqual(visibility.requests.count, 1)
         visibility.succeed(0)
-        XCTAssertEqual(visibility.requests.count, 2)
-        XCTAssertEqual(visibility.requests[1].bundles, visibility.requests[0].bundles)
+        XCTAssertEqual(visibility.requests.count, 1, "the refresh finds the list it would send already held")
     }
 
     // An app already running when Hidden Bar starts is not a launch event, and
@@ -542,7 +541,7 @@ final class MultiDisplayLayoutTests: XCTestCase {
                                           running: ["com.saved", "com.unknown"],
                                           memory: memory, pinned: pinned, pins: true)
         engine.collapse { _ in }
-        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.unknown", "com.visible"])
+        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
         // The overflowing read never listed the icon, so nothing was observed and
         // the pin is all there is to go on.
         XCTAssertEqual(pinned.sections["com.saved"], .hidden)
@@ -1105,9 +1104,11 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
     private var table: InMemorySectionMemory!
     private var pins = true
     private var settled = 0
+    private var rearrange: FakeRearrange!
 
     override func setUp() {
         super.setUp()
+        rearrange = FakeRearrange()
         alwaysHiddenFrame = alwaysHiddenSeparator
         items = FakeItems()
         inventory = FakeInventory()
@@ -1130,7 +1131,8 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
                                             isLTR: { true },
                                             sectionMemory: observed,
                                             pinnedSections: table,
-                                            pinsSections: { [unowned self] in pins })
+                                            pinsSections: { [unowned self] in pins },
+                                            rearrange: rearrange)
         if revealed {
             engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
         }
@@ -1201,16 +1203,17 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
         XCTAssertEqual(expandedBundles(engine), [own, "com.hidden", "com.visible"])
     }
 
-    // Given a separator the bar reports where the user put it
-    // When an app is dragged from always hidden to hidden, and across the arrow
-    // Then both moves are recorded: only a boundary that cannot be read is skipped
+    // Given a separator the bar reports where the user put it, and no restriction held yet
+    // When the user drags an app from always hidden to hidden, and another across the arrow
+    // Then the drag's read records both moves: only a boundary that cannot be read is skipped
     func testAReadableSeparatorStillRecordsDrags() {
         let pinned: [String: MenuBarSection] = ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible]
         observed.sections = pinned
         table.sections = pinned
-        let engine = makeEngine()
+        let engine = makeEngine(revealed: false)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false, refreshExpanded: false)
         inventory.items = [item("com.always", x: 1100), item("com.hidden", x: 1450), item("com.visible", x: 1400)]
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.always"], .hidden)
         XCTAssertEqual(table.sections["com.hidden"], .visible)
     }
@@ -1246,40 +1249,38 @@ final class AlwaysHiddenBoundaryTests: XCTestCase {
         XCTAssertEqual(table.sections["com.always"], .alwaysHidden)
     }
 
-    // Given a read that finds the separator at the left edge, with two real moves meanwhile
-    // When the user dragged an app across the arrow and another from always hidden to hidden
+    // Given two real moves and a separator a read finds at the left edge
+    // When the drags end: one app crossed the arrow, another moved toward always hidden
     // Then the first counts at once, the second when a read has a boundary, and it does not flip back
     func testADragDuringAMisreadIsRecordedWhenTheBoundaryReturns() {
         let pinned: [String: MenuBarSection] = ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible]
         observed.sections = pinned
         table.sections = pinned
-        let engine = makeEngine()
+        let engine = makeEngine(revealed: false)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false, refreshExpanded: false)
         inventory.items = [item("com.always", x: 1100), item("com.hidden", x: 1450), item("com.visible", x: 1400)]
         alwaysHiddenFrame = atLeftEdge
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.hidden"], .visible, "a move across the arrow counts")
         XCTAssertEqual(table.sections["com.always"], .alwaysHidden, "hidden or always hidden is not known yet")
-        engine.expand()
         alwaysHiddenFrame = alwaysHiddenSeparator
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.always"], .hidden)
-        engine.expand()
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.always"], .hidden, "no flip back on the next read")
     }
 
     // Given a first launch with nothing remembered, so there is no section to keep
-    // When the first read has no boundary and the next one has
+    // When the first drag read has no boundary and the next one has
     // Then the first reads as before (hidden) and the next puts the app back in always hidden
     func testAFirstLaunchMisreadHealsAtTheNextGoodRead() {
         let engine = makeEngine(revealed: false)
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false, refreshExpanded: false)
         alwaysHiddenFrame = atLeftEdge
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.always"], .hidden)
-        engine.expand()
         alwaysHiddenFrame = alwaysHiddenSeparator
-        collapse(engine)
+        rearrange.endDrag()
         XCTAssertEqual(table.sections["com.always"], .alwaysHidden)
     }
 
@@ -3500,23 +3501,21 @@ final class PinnedSectionsTests: XCTestCase {
 
     // Given an app Hidden Bar has never seen
     // When it starts
-    // Then it is shown at once, and a read that finds its icon right of the arrow
-    // keeps it visible on the collapses after that
-    func testANeverSeenAppStartsVisibleAndStaysVisible() {
+    // Then it starts in the new-app section, and the reads that find its icon
+    // keep it there on the collapses after that
+    func testANeverSeenAppStartsHiddenAndStaysHidden() {
         let engine = makeEngine()
         collapse(engine)
         engine.applicationLaunched("com.new")
-        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.new", "com.visible"], "shown at once")
-        visibility.succeed(visibility.requests.count - 1)
         XCTAssertNil(table.sections["com.new"], "an app without an icon in a read is not added")
 
         engine.expand()
         inventory.items.append(item("com.new", x: 1350))
-        XCTAssertEqual(collapse(engine), [own, "com.new", "com.visible"])
-        XCTAssertEqual(table.sections["com.new"], .visible)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+        XCTAssertEqual(table.sections["com.new"], .hidden, "a launch takes the new-app section, not the icon's spot")
 
         engine.expand()
-        XCTAssertEqual(collapse(engine), [own, "com.new", "com.visible"], "an unchanged position keeps it visible")
+        XCTAssertEqual(collapse(engine), [own, "com.visible"], "an unchanged position keeps it hidden")
     }
 
     func testAppsAlreadyRunningWithNoTableEntryTakeTheirPosition() {
@@ -3710,8 +3709,9 @@ final class PinnedSectionsTests: XCTestCase {
         let expectation = expectation(description: "delivered on the main queue")
         DispatchQueue.main.async { expectation.fulfill() }
         wait(for: [expectation], timeout: 2)
-        XCTAssertEqual(visibility.requests.count, 2)
-        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.apple.dock", "com.visible"])
+        XCTAssertEqual(engine.layout?.sections["com.apple.dock"], .hidden,
+                       "a start the engine has not read takes the new-app section")
+        XCTAssertEqual(visibility.requests.count, 1, "the collapsed hold already names what it can show")
     }
 
     func testResolverRules() {
@@ -5556,10 +5556,22 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         engine.collapse { _ in }
-        visibility.succeed(visibility.requests.count - 1)
+        settleAll(visibility)
         engine.expand()
-        visibility.succeed(visibility.requests.count - 1)
+        settleAll(visibility)
         return engine
+    }
+
+    // Superseding activations answer one at a time: each landing drains the
+    // next queued one, so settle until nothing is left in flight. The assertion
+    // only exists once the last of those lands.
+    private func settleAll(_ visibility: FakeVisibility) {
+        var rounds = 0
+        while visibility.requests.count > visibility.settled.count {
+            visibility.succeed(visibility.requests.count - 1)
+            rounds += 1
+            precondition(rounds < 20, "settleAll did not converge")
+        }
     }
 
     // Given an expanded bar that holds a restriction (pinned sections, an always-hidden app)
@@ -5583,9 +5595,9 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
         time.advance(to: 3)
         XCTAssertEqual(inventory.pidReads, [4242, 4242], "retried three seconds after the start")
-        XCTAssertEqual(table.sections["com.new"], .visible)
+        XCTAssertEqual(table.sections["com.new"], .hidden, "far left of the arrow, not the user's choice")
         XCTAssertEqual(launchReads.count, 1)
-        XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .visible])
+        XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .hidden])
         XCTAssertEqual(launchReads.first?.inventory.map(\.bundleIdentifier), ["com.new"])
         wait(for: [posted], timeout: 0)
 
@@ -5619,7 +5631,7 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         XCTAssertNil(table.sections["com.new"], "no icon yet")
         inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
         time.advance(to: 90)
-        XCTAssertEqual(table.sections["com.new"], .visible)
+        XCTAssertEqual(table.sections["com.new"], .hidden)
         XCTAssertEqual(launchReads.count, 1)
         let reads = inventory.pidReads.count
         time.advance(to: 900)
@@ -6069,7 +6081,8 @@ final class PauseHidingAlwaysHiddenTests: XCTestCase {
 
         XCTAssertEqual(results, [.collapsed])
         XCTAssertEqual(engine.state, .collapsed)
-        XCTAssertEqual(visibility.requests[1].bundles, [own, "com.visible"])
+        XCTAssertEqual(visibility.requests[1].bundles, [own, blocker, "com.visible"],
+                       "only the remembered blocker rides along; the refusal latched nothing")
     }
 
     // Given the always-hidden restriction held and a blocker right of the arrow
