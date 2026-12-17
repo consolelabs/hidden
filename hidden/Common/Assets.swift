@@ -87,7 +87,7 @@ enum ArrowStyle: String, CaseIterable {
         case .dot:
             return Self.symbol(isCollapsed ? "circle.fill" : "circle", pointSize: 10, weight: .regular)
         case .line:
-            // Same size in both states so it stays the always-hidden capsule rotated —
+            // Same size in both states so it stays the always-hidden capsule rotated,
             // not a shorter dash while expanded (when both icons are on screen).
             return Self.lineImage(length: Self.barLength)
         }
@@ -107,7 +107,7 @@ enum ArrowStyle: String, CaseIterable {
         return image
     }
 
-    /// Horizontal capsule: width `barLength`, height `barStroke` — the always-hidden
+    /// Horizontal capsule: width `barLength`, height `barStroke`. The always-hidden
     /// icon rotated onto its side.
     private static func lineImage(length: CGFloat) -> NSImage {
         let side = menuBarGlyphSide
@@ -124,7 +124,7 @@ enum ArrowStyle: String, CaseIterable {
 }
 
 struct Assets {
-    /// Vertical capsule for the always-hidden / separator status items — same
+    /// Vertical capsule for the always-hidden / separator status items: same
     /// proportions as the Settings "Translucent bar" preview (rounded pill).
     static var separatorLineImage: NSImage {
         let side = ArrowStyle.menuBarGlyphSide

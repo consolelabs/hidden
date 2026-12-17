@@ -20,13 +20,13 @@ Subsystem: `com.dwarvesv.minimalbar`, category: `MenuBar`.
 
 - **Second collapse** with trusted pins / section memory + unchanged MenuBarAgent status keys → no full inventory.
 - **Partial inventory** when only new status bundles or system-item proof is needed.
-- **Coalesced snapshots** — concurrent `snapshot` calls share one walk; partial waiters on a full walk get filtered results.
-- **Same-turn batching** — snapshot requests on the main queue in one turn merge partial scopes into one walk.
-- **Display change** — invalidates frame cache and system visibility TTL; section tables stay.
-- **Expand overflow check** — apps missing from MenuBarAgent skip AX; only on-bar candidates are scanned.
+- **Coalesced snapshots**: concurrent `snapshot` calls share one walk; partial waiters on a full walk get filtered results.
+- **Same-turn batching**: snapshot requests on the main queue in one turn merge partial scopes into one walk.
+- **Display change**: invalidates frame cache and system visibility TTL; section tables stay.
+- **Expand overflow check**: apps missing from MenuBarAgent skip AX; only on-bar candidates are scanned.
 
 ## Remaining hard costs
 
 - First unrestricted inventory walk per session (~1s with many apps).
-- Inventory while icons are hidden (stale positions) — avoided by design; hold uses cache.
+- Inventory while icons are hidden (stale positions): avoided by design; hold uses cache.
 - `CFPreferencesAppSynchronize` when writing MenuBarAgent still follows system semantics; updates use `writeAgentUpdates` diffs.

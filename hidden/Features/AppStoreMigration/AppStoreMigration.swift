@@ -560,7 +560,7 @@ final class AppStoreMigration {
     }
 
     private func quit(inFavorOf app: NSRunningApplication?) {
-        // Ask the copy that stays running to open Settings — same as clicking
+        // Ask the copy that stays running to open Settings, same as clicking
         // the app icon again for a menu-bar agent with no Dock icon.
         AppOpenPreferences.request()
         app?.activate(options: [.activateAllWindows])

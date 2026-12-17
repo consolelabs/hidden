@@ -87,7 +87,7 @@ final class StatusBarGlassMenuController {
         self.panel = panel
         onOpenChange(true)
         // Opening click is outside the panel (status item). Arm dismiss only
-        // after every button is up, plus one quiet beat — otherwise the same
+        // after every button is up, plus one quiet beat, otherwise the same
         // press flashes the menu open and closed.
         armDismissMonitors()
     }

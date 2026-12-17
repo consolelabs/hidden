@@ -217,7 +217,7 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
     // Given a pane built on 40 entries
     // When the tab appears twice more with nothing changed, then once after one entry changed
     // Then the first build loads 40 icons, and every later visit keeps the same rows
-    // without loading an icon again — a changed section only pushes the new value
+    // without loading an icon again. A changed section only pushes the new value
     // into the popup it belongs to (`syncControls`), so the list does not flicker.
     func test_secondAppearance_reloadsNothingAndKeepsTheRows() throws {
         let store = CountingStore(count: 40)

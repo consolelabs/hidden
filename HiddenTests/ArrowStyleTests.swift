@@ -153,7 +153,7 @@ final class ArrowStyleTests: XCTestCase {
 
     // Given any style
     // When stealth is on
-    // Then only the collapsed image is faded — all the way out, at
+    // Then only the collapsed image is faded, all the way out, at
     // `stealthExpandIconAlpha`, which is 0 since b6f3295: the arrow is invisible
     // while the bar is collapsed, and the status item stays clickable. It stays a
     // template; the expanded image and every stealth-off image stay opaque.

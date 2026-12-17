@@ -10,7 +10,7 @@ import AppKit
 #if HIDDENBAR_NATIVE_VISIBILITY
 
 /// Watches ⌘-drags in the menu bar and writes pinned sections as soon as the
-/// mouse goes up — no need to wait for the next collapse.
+/// mouse goes up. No need to wait for the next collapse.
 ///
 /// - Dragging an app across the separators updates that app's section.
 /// - Dragging Hidden Bar's own control items (arrow / always-hidden separator)

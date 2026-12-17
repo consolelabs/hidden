@@ -129,7 +129,7 @@ class PreferencesWindowController: NSWindowController {
         }
         tabControl.trackingMode = .selectOne
         tabControl.segmentStyle = .rounded
-        // Drop NSSegmentedControl's own gray bezel — the glass pill is the only fill.
+        // Drop NSSegmentedControl's own gray bezel. The glass pill is the only fill.
         let tabLabels = tabs.map(\.titleKey.localized)
         let tabCell = SettingsTabSegmentedCell(segmentCount: tabs.count, labels: tabLabels)
         tabControl.cell = tabCell
@@ -137,7 +137,7 @@ class PreferencesWindowController: NSWindowController {
         tabCell.applyWidths(to: tabControl)
         // Full Keyboard Access draws a default focus ring from label-sized
         // segments; that ring sits beside our selection pill. The pill already
-        // marks the selection (⌘1–⌘5 still switch tabs).
+        // marks the selection (⌘1 to ⌘5 still switch tabs).
         tabControl.focusRingType = .none
         tabControl.identifier = NSUserInterfaceItemIdentifier("settingsTabs")
         tabControl.target = self
@@ -217,7 +217,7 @@ class PreferencesWindowController: NSWindowController {
         let generation = paneInstallGeneration
 
         // Clear the previous pane now so the tab pill can paint before Icons
-        // builds its rows (icon loads are 10–20 ms each on first visit).
+        // builds its rows (icon loads are 10 to 20 ms each on first visit).
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0
             context.allowsImplicitAnimation = false
@@ -455,7 +455,7 @@ final class SettingsPaneLoadingView: NSView {
 }
 
 /// Switches the selected tab on mouse-down instead of mouse-up, so the pane
-/// starts loading as soon as the finger lands — waiting for release felt laggy.
+/// starts loading as soon as the finger lands. Waiting for release felt laggy.
 final class SettingsTabSegmentedControl: NSSegmentedControl {
     override func mouseDown(with event: NSEvent) {
         guard isEnabled else { return }
@@ -474,7 +474,7 @@ final class SettingsTabSegmentedControl: NSSegmentedControl {
     }
 }
 
-/// Segmented tabs without AppKit's gray rounded fill — selection + labels only,
+/// Segmented tabs without AppKit's gray rounded fill: selection + labels only,
 /// so the surrounding `SettingsGlassPillView` reads as a single glass surface.
 final class SettingsTabSegmentedCell: NSSegmentedCell {
     private let tabLabels: [String]

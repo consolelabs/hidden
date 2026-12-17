@@ -408,7 +408,7 @@ class StatusBarController: MenuBarItemProvider {
         // the items are placed, so the first collapse already holds the strict list.
         presentationController?.syncMirror()
         #endif
-        // Not `automatic:` — launch must hide even when auto-collapse guards fail.
+        // Not `automatic:`. Launch must hide even when auto-collapse guards fail.
         collapseMenuBar()
         adjustAfterArrowAppears(retriesLeft: 52)
     }

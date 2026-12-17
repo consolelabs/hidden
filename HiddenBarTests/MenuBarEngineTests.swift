@@ -2079,7 +2079,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
     }
 
     // Force-hide must keep a hold on expand, but app bundles come from the section
-    // universe — never an empty list that would hide every third-party icon.
+    // universe, never an empty list that would hide every third-party icon.
     func testExpandWithForceHiddenKeepsPinnedAppsFromUniverse() {
         let system = InMemorySystemSections()
         system.sections[MenuBarSystemModule.clock.token] = .forcedHidden

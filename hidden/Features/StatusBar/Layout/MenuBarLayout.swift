@@ -441,7 +441,7 @@ enum PinnedSectionResolver {
             switch table[bundle] {
             case nil:
                 // First sighting (or after Remove): take the read, unless this
-                // launch just started — then prefer the default new-app section.
+                // launch just started, then prefer the default new-app section.
                 // `ignoringDrags` is enforced by PinnedDragMonitor on ⌘-drag.
                 table[bundle] = launched ? newAppSection : position
             case .some(let pinned):

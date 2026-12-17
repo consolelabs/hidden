@@ -744,7 +744,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     ///
     /// Do **not** dump every `NSWorkspace` process into the allow-list: ~100
     /// unrelated ids (Dock, Finder, WebKit, …) makes MenuBarClientCore blank the
-    /// bar (probed kids 1–2). Only running apps already in that candidate set.
+    /// bar (probed kids 1 and 2). Only running apps already in that candidate set.
     private func bundleUniverse(layout: MenuBarLayout?) -> Set<String> {
         var universe = Set(pinnedSections.sections.keys)
             .union(sectionMemory.sections.keys)
@@ -827,7 +827,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     // Expanded shows the hidden section. Always-hidden icons stay out unless
     // Option-click cleared `alwaysHiddenSeparatorHidden` (#224). Force-hide and
-    // presentation always keep a hold — never `revealAll` while those apply.
+    // presentation always keep a hold: never `revealAll` while those apply.
     //
     // While presenting, the expanded bar keeps a restriction too: the hidden
     // section shows except the sensitive apps. A missing layout never falls back
@@ -900,7 +900,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     /// After an expanded hold: keep the always-hidden control visible when
     /// Option-click asked to show separators (`!hidesAlwaysHiddenSection`).
-    /// Force-hide must not glue that control shut — only a failed hold reveals
+    /// Force-hide must not glue that control shut: only a failed hold reveals
     /// everything including the separator.
     private func applyExpandedSeparatorVisibility(holdSucceeded: Bool) {
         setSeparatorsVisible(holdSucceeded ? !hidesAlwaysHiddenSection : true)
@@ -1293,7 +1293,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // old list may show an app the presentation must hide, so that fails open.
     //
     // Overlapping wishes queue like FancyTool: one in-flight activation, later
-    // targets replace each other and run when the current one lands — generation
+    // targets replace each other and run when the current one lands, generation
     // cancel alone would drop a force-hide update that arrived mid-collapse.
     private func activate(_ hold: NativeHold, keepingHeldOnFailure: Bool = false,
                           completion: @escaping (Bool) -> Void) {
@@ -1316,7 +1316,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         // list being activated was decided from the phase as it is now.
         let presentingHold = holdsPresentationList
         // A stuck empty allow-list (legacy force-hide bug) intersects any new
-        // assertion down to nothing while both are held — drop it first. The
+        // assertion down to nothing while both are held. Drop it first. The
         // presentation list hides every app on purpose and must be kept: dropping
         // it while the mode is on would show every app for a moment.
         if assertion != nil, assertionBundles.isEmpty, !assertionHoldsPresentation,
@@ -1482,7 +1482,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         let edgeSlack: CGFloat = 64
         // Always reject the primary leading-edge autosave ghost (midX≈16), even
         // when layout direction is still wrong (Constant defaulted to RTL and
-        // accepted x≈17 as a "placed" arrow — first launch then hid every icon).
+        // accepted x≈17 as a "placed" arrow; first launch then hid every icon).
         if mid <= bar.minX + edgeSlack { return false }
         if isLTR {
             return mid > bar.midX
