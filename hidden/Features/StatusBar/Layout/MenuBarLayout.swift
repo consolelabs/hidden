@@ -1230,7 +1230,8 @@ enum MenuBarPositionSync {
                                    sections: [String: MenuBarSection]) -> Result {
         guard result.agent[arrowKey] != nil else { return result }
         _ = promotePinnedSectionsFromAgent(agent: result.agent, store: result.store)
-        let sections = UserDefaultsPinnedSections().sections
+        // The caller's pins win; the stored table fills the gaps.
+        let sections = UserDefaultsPinnedSections().sections.merging(sections) { caller, _ in caller }
         var working = result
         working.store = storePinnedSlotsFromAgent(working.store, agent: working.agent, sections: sections)
         var next = alignPinnedIconsToSections(working, sections: sections)
@@ -2194,14 +2195,15 @@ enum MenuBarPositionSync {
     }
   #endif
 
-    /// Evenly space icons in `(first, lastExclusive)` using step 10 when it fits.
+    /// Space icons from `first`, the band's own start, using step 10 when it
+    /// fits: the first icon sits at the band start, like `reslotClockSide`.
     private static func spreadBandSlots(keys: [String], first: Double, lastExclusive: Double,
                                         in result: inout Result) {
         guard !keys.isEmpty else { return }
         guard lastExclusive > first else { return }
         let span = lastExclusive - first
         let step = min(clockSideSlotStep, span / Double(keys.count + 1))
-        var slot = first + step
+        var slot = first
         for key in keys {
             let placed = min(slot, lastExclusive - 0.001)
             result.agent[key] = placed
@@ -2632,6 +2634,13 @@ enum MenuBarPositionSync {
             result.store[separatorKey] = value
         }
         if movedControls.contains(arrowKey) {
+            // A hidden pin the arrow move left on the clock side goes back
+            // past the arrow first; then the icons still on the clock side
+            // get fresh 10, 20, … slots in their order.
+            for (key, slot) in hiddenPinSlotsOnTheVisibleSide(positions: result.agent, sections: sections) {
+                result.agent[key] = slot
+                result.store[key] = slot
+            }
             reslotClockSide(of: arrowKey, in: &result)
         }
         if movedControls.contains(separatorKey) {
@@ -3262,10 +3271,10 @@ enum MenuBarPositionSync {
             guard key != control, value < rightmost - 0.001 else { return nil }
             return value
         }
-        if let nearest = towardClock.max() {
-            return nearest + (rightmost - nearest) / 2
-        }
-        return rightmost - 1
+        // Nothing sits between the control and the section's edge member, so
+        // the edge is already where it belongs: moving it would teleport it.
+        guard let nearest = towardClock.max() else { return nil }
+        return nearest + (rightmost - nearest) / 2
     }
 
     static func statusBundles(in positions: [String: Double]) -> Set<String> {

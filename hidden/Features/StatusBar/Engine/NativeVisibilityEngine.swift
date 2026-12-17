@@ -746,9 +746,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
     /// unrelated ids (Dock, Finder, WebKit, …) makes MenuBarClientCore blank the
     /// bar (probed kids 1 and 2). Only running apps already in that candidate set.
     private func bundleUniverse(layout: MenuBarLayout?) -> Set<String> {
-        var universe = Set(pinnedSections.sections.keys)
-            .union(sectionMemory.sections.keys)
-            .union(launchedSinceRead)
+        // The stored table names the allow-list only while pins are on; with
+        // them off the reads own the sections, as `fillRunningAppsTheReadMissed`.
+        var universe = Set(sectionMemory.sections.keys)
+        if pinsSections() {
+            universe.formUnion(pinnedSections.sections.keys)
+        }
+        universe.formUnion(launchedSinceRead)
         if let layout {
             universe.formUnion(layout.sections.keys)
         }

@@ -1269,8 +1269,8 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.renumberLaunchResult(launched, sections: [:])
         XCTAssertEqual(result.agent[arrow], 395)
         XCTAssertEqual(result.agent[separator], 580)
-        XCTAssertEqual(result.agent[wechat], 20)
-        XCTAssertEqual(result.agent[surge], 415)
+        XCTAssertEqual(result.agent[wechat], 10)
+        XCTAssertEqual(result.agent[surge], 405)
         XCTAssertEqual(result.agent[jetty], 590)
         XCTAssertEqual(result.store, result.agent)
     }
