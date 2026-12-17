@@ -129,4 +129,12 @@ Level: M2 enforced
 Verdict: PASS
 ```
 
-`shellcheck` on the four scripts: the new lines add info-level notes (`A && B || C`, subshell assignments), the idioms the suites already use, and one SC2034 warning in `scripts/test-release.sh` (`CHANGELOG appears unused`), a false positive: the sourced `stage_preflight` reads it. No error-level finding. `repokit check` printed 0 warnings.
+```
+Command: shellcheck --norc -S warning -- scripts/test-release.sh scripts/test-publish-release.sh scripts/release.sh scripts/publish-release.sh
+Exit: 0
+Output:
+(no output)
+Verdict: PASS
+```
+
+pr-shape requires a changed shell script to be clean at severity warning as a whole file. Both suites already carried SC2034 warnings (globals such as `VER`, `OUT`, `RELEASE_SH_SOURCE_ONLY` set for the sourced release scripts) and one SC2010 (`ls | grep` on fixed marker names). Each suite now has a file-wide `# shellcheck disable=SC2034` with that reason, and the SC2010 line a scoped disable. `repokit check` printed 0 warnings.

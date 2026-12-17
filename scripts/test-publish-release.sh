@@ -14,6 +14,7 @@
 # the verify step, and no write in the script bypasses its mut wrapper.
 # One PASS/FAIL line per case; exit 0 only when no case failed.
 
+# shellcheck disable=SC2034 # globals set here are read by the sourced release scripts (test seam)
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/hb-publish-test.XXXXXX")"
 WORK="$(cd "$WORK" && pwd -P)"

@@ -13,6 +13,7 @@
 # (prior-1.xml) and the 1.12.0 hand-run appcast (prior-2.xml), both with fixture signatures, and
 # the 1.12.0 notes and item as the golden output of `release-helper item`.
 
+# shellcheck disable=SC2034 # globals set here are read by the sourced release scripts (test seam)
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 F="$ROOT/scripts/fixtures/release"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/hb-release-test.XXXXXX")"
@@ -533,6 +534,7 @@ main_run check-app-fails fail
 main_check_app_fails() {
   local d="$WORK/main-check-app-fails" c
   c="$d/out/checks.md"
+  # shellcheck disable=SC2010 # the marker names are fixed, plain words
   [ "$(cat "$d/rc")" = 1 ] && [ -f "$d/marks/build" ] && grep -q '^| [0-9]* | Signature: identity, timestamp, runtime | .* | FAIL: ' "$c" &&
   grep -q '^Result: FAILED (exit 1)' "$c" && ! grep -q 'Result: every check passed' "$c" &&
   [ -z "$(ls "$d/marks" | grep -v '^build$')" ]
