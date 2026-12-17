@@ -88,3 +88,38 @@ Verdict: PASS
 ```
 
 In this run WireGuard was still listed by the first read (the race above), and the read after the collapse found Fantastical's helper. Four earlier launches of a build with change 2 but not change 1, with the same settings, never listed the helper: their reads did not count as incomplete.
+
+## Follow-up reads stop when macOS blocks hiding
+
+After the merge with `develop`, which added `isHidingBlockedByOS` for macOS 27.4 Beta 1 (#646), the follow-up reads above still ran on a Mac where macOS refuses the restriction for good: no restriction will ever make room there. `scheduleOverflowReads()` now schedules nothing once `isHidingBlockedByOS` is set, and a read already scheduled stops instead of retrying at 3 s and 10 s. Two tests in `OverflowMissedAppsTests` count the scheduled reads: a refusal that lands before the read ends (`testARefusalForGoodSchedulesNoFollowUpRead`), and one that lands after the first read was scheduled (`testARefusalForGoodStopsPendingFollowUpReads`).
+
+### Negative control 3: the tests without the guard
+
+```
+Command: bash scripts/test.sh --unit-only --scheme direct   (the two tests in, the guard out)
+Exit: 1
+Output:
+Hidden Bar   656 passed, 2 failed   TESTS FAILED
+testARefusalForGoodSchedulesNoFollowUpRead() | XCTAssertEqual failed: ("1") is not equal to ("0") - nothing scheduled once hiding is blocked
+testARefusalForGoodStopsPendingFollowUpReads() | XCTAssertEqual failed: ("3") is not equal to ("1") - no retry after the refusal
+Verdict: RED, as expected
+```
+
+### Green run with Xcode
+
+```
+Command: bash scripts/test.sh --unit-only
+Exit: 0
+Output:
+Hidden Bar             658 passed, 0 failed  ok
+Hidden Bar App Store   666 passed, 0 failed  ok
+Verdict: PASS
+```
+
+```
+Command: xcodebuild build-for-testing -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -destination "platform=macOS"
+Exit: 0
+Output:
+** TEST BUILD SUCCEEDED **
+Verdict: PASS (app-hosted HiddenTests compile; they run only in a Lume VM or CI)
+```

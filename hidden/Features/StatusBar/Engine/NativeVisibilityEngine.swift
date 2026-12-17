@@ -699,9 +699,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // overflowing read could not see (`overflowReadWaits`). Superseded by the
     // next overflowing read. A read that finds the restriction gone, or a swap
     // in flight, waits for the next one: with nothing held the next collapse
-    // reads every app anyway.
+    // reads every app anyway. Once macOS refuses the restriction for good no
+    // restriction will make room, so none is scheduled and pending ones stop.
     private func scheduleOverflowReads() {
-        guard inventory.isAuthorized, !holdsPresentationList else { return }
+        guard inventory.isAuthorized, !holdsPresentationList, !isHidingBlockedByOS else { return }
         overflowReadToken += 1
         attemptOverflowRead(token: overflowReadToken, attempt: 0)
     }
@@ -709,7 +710,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func attemptOverflowRead(token: Int, attempt: Int) {
         guard attempt < Self.overflowReadWaits.count else { return }
         scheduleLaunchRead(Self.overflowReadWaits[attempt]) { [weak self] in
-            guard let self = self, token == self.overflowReadToken else { return }
+            guard let self = self, token == self.overflowReadToken, !self.isHidingBlockedByOS else { return }
             guard self.assertion != nil, self.state != .calibrating, self.inFlightHold == nil,
                   self.generation == self.assertionGeneration, !self.holdsPresentationList,
                   self.inventory.isAuthorized,

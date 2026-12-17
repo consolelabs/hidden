@@ -81,11 +81,14 @@ private final class FakeVisibility: NativeVisibilityProviding {
 
     var isAvailable = true
     var requests: [Request] = []
+    // Set: every activation fails with it before `activate` returns.
+    var failsAtOnce: Error?
 
     func activate(allowedSystemItems: [Int],
                   allowedBundleIdentifiers: [String],
                   completion: @escaping (Result<NativeVisibilityAssertion, Error>) -> Void) {
         requests.append(Request(systemItems: allowedSystemItems, bundles: allowedBundleIdentifiers, completion: completion))
+        if let error = failsAtOnce { completion(.failure(error)) }
     }
 
     @discardableResult
@@ -5493,9 +5496,12 @@ final class OverflowMissedAppsTests: XCTestCase {
     private var running: Set<String> = []
     private var launchReads: [(layout: MenuBarLayout, inventory: [MenuBarInventoryItem])] = []
     private var unrestrictedReads: [MenuBarLayout] = []
+    private var scheduledReads = 0
 
     override func setUp() {
         super.setUp()
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        scheduledReads = 0
         items = FakeItems()
         inventory = FakeInventory()
         visibility = FakeVisibility()
@@ -5507,6 +5513,11 @@ final class OverflowMissedAppsTests: XCTestCase {
         unrestrictedReads = []
     }
 
+    override func tearDown() {
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        super.tearDown()
+    }
+
     private func makeEngine(pins: Bool = true) -> NativeVisibilityEngine {
         let items = self.items!
         let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
@@ -5516,7 +5527,7 @@ final class OverflowMissedAppsTests: XCTestCase {
                                             runningBundleIdentifiers: { [unowned self] in running },
                                             isLTR: { true },
                                             sectionMemory: observed, pinnedSections: table, pinsSections: { pins })
-        engine.scheduleLaunchRead = { [unowned self] in time.after($0, $1) }
+        engine.scheduleLaunchRead = { [unowned self] in scheduledReads += 1; time.after($0, $1) }
         engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
         engine.onUnrestrictedRead = { [unowned self] layout, _ in unrestrictedReads.append(layout) }
         return engine
@@ -5617,6 +5628,41 @@ final class OverflowMissedAppsTests: XCTestCase {
         XCTAssertEqual(launchReads.count, 2)
         XCTAssertEqual(engine.layout?.sections["com.wireguard"], .visible)
         XCTAssertTrue(table.sections.isEmpty)
+    }
+
+    // Given macOS 27.4 refusing the restriction for good, before the overflowing read ends
+    // When the read would schedule its follow-up reads
+    // Then none is scheduled: no restriction will ever make room
+    func testARefusalForGoodSchedulesNoFollowUpRead() {
+        let engine = makeEngine()
+        visibility.failsAtOnce = clientCoreRefusal
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+        XCTAssertEqual(scheduledReads, 0, "nothing scheduled once hiding is blocked")
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 60)
+        XCTAssertEqual(inventory.snapshots, reads)
+        XCTAssertTrue(launchReads.isEmpty)
+    }
+
+    // Given follow-up reads already scheduled by an overflowing read
+    // When macOS then refuses the restriction for good
+    // Then the pending reads stop instead of retrying until they run out
+    func testARefusalForGoodStopsPendingFollowUpReads() {
+        let engine = makeEngine()
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertEqual(scheduledReads, 1, "the first follow-up read is due")
+        visibility.fail(visibility.requests.count - 1, with: clientCoreRefusal)
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 60)
+        XCTAssertEqual(scheduledReads, 1, "no retry after the refusal")
+        XCTAssertEqual(inventory.snapshots, reads)
+        XCTAssertTrue(launchReads.isEmpty)
     }
 }
 
