@@ -127,3 +127,31 @@ final class SettingsModelTests: XCTestCase {
         }
     }
 }
+
+// Settings › General › "Wait before showing".
+final class HoverDelayChoiceTests: XCTestCase {
+    func testTheDefaultAndZeroAreOffered() {
+        XCTAssertTrue(HoverDelayChoice.delays.contains(0))
+        XCTAssertTrue(HoverDelayChoice.delays.contains(HoverDelayChoice.defaultDelay))
+        XCTAssertLessThan(HoverDelayChoice.defaultDelay, 0.5, "the old dwell was 0.5 s")
+    }
+
+    func testAStoredValueSelectsItsRow() {
+        for (index, seconds) in HoverDelayChoice.delays.enumerated() {
+            XCTAssertEqual(HoverDelayChoice.index(for: seconds), index)
+        }
+    }
+
+    func testAValueOffTheListSelectsTheNearest() {
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.04)], 0)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.27)], 0.3)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 4)], 1)
+    }
+
+    func testTitles() {
+        XCTAssertEqual(HoverDelayChoice.title(for: 0), "Instantly")
+        let english = Locale(identifier: "en_US")
+        XCTAssertTrue(HoverDelayChoice.title(for: 0.3, locale: english).hasPrefix("0.3"))
+        XCTAssertTrue(HoverDelayChoice.title(for: 1, locale: english).hasPrefix("1"))
+    }
+}
