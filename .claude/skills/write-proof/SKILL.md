@@ -1,6 +1,6 @@
 ---
 name: write-proof
-description: Write the verification proof file a behavior change owes (VER-02, VER-03). Covers Command, Exit, Output, Verdict blocks and the negative control via scripts/negctl.sh.
+description: Write the verification proof file a behavior change owes (VER-02, VER-03). Covers Command, Exit, Output, Verdict blocks and the negative control via scripts/negative-control.sh.
 ---
 
 # Write a proof
@@ -9,7 +9,7 @@ Run from repo root. Full guide: `docs/verification/README.md`.
 
 ## 1. Check scope and commit first
 
-Non-doc file changes owe `docs/verification/<slug>.md` (one file per PR). No-behavior edits (comments, renames, formatting) use PR body line `no-proof: <reason, 10+ chars>` instead (VER-05). Commit your code and tests first so `negctl.sh` can restore cleanly with git.
+Non-doc file changes owe `docs/verification/<slug>.md` (one file per PR). No-behavior edits (comments, renames, formatting) use PR body line `no-proof: <reason, 10+ chars>` instead (VER-05). Commit your code and tests first so `negative-control.sh` can restore cleanly with git.
 
 ## 2. Record green run and negative control
 
@@ -26,7 +26,7 @@ Verdict: PASS
 
 Generate the negative control block with:
 ```sh
-bash scripts/negctl.sh "<test command>" "<command that breaks one thing>"
+bash scripts/negative-control.sh "<test command>" "<command that breaks one thing>"
 ```
 Paste its output under a `## Negative control` heading (must contain `Exit:`, `Output:` followed by a non-empty line, `Verdict: RED`, and `"negative control"`). If the test stays green under mutation, strengthen the test first.
 
