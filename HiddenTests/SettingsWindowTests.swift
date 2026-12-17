@@ -32,6 +32,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.notchOverflowEnabled,             // Enable Notch Overflow (notch Macs)
         UserDefaults.Key.pauseHidingForUnkeepableItems,    // macOS 27 direct only
         UserDefaults.Key.showWholeBarWhenCaptureStarts,    // macOS 27 direct only
+        UserDefaults.Key.doublePressRevealsSystemOverflow, // Also open « on a double click, macOS 27 direct only
         UserDefaults.Key.pinnedSectionsEnabled,            // Pinned sections (beta), macOS 27 direct only
         UserDefaults.Key.presentationAutoMirrorEnabled,    // Presentation mode: turn on while a display is mirrored, macOS 27 direct only
         "SUEnableAutomaticChecks",                         // Sparkle, direct only
@@ -263,10 +264,11 @@ final class SettingsWindowTests: XCTestCase {
         context.build = .appStore
         let views = allViews(PreferencesWindowController(context: context))
         for key in [UserDefaults.Key.pauseHidingForUnkeepableItems, UserDefaults.Key.showWholeBarWhenCaptureStarts,
-                    UserDefaults.Key.pinnedSectionsEnabled, UserDefaults.Key.revealOnEmptyClickEnabled,
-                    UserDefaults.Key.newAppDefaultSection, UserDefaults.Key.findHiddenIconShortcut,
-                    UserDefaults.Key.presentationAutoMirrorEnabled, UserDefaults.Key.presentationShortcut,
-                    UserDefaults.Key.presentationSensitiveApps, "SUEnableAutomaticChecks"] {
+                    UserDefaults.Key.doublePressRevealsSystemOverflow, UserDefaults.Key.pinnedSectionsEnabled,
+                    UserDefaults.Key.revealOnEmptyClickEnabled, UserDefaults.Key.newAppDefaultSection,
+                    UserDefaults.Key.findHiddenIconShortcut, UserDefaults.Key.presentationAutoMirrorEnabled,
+                    UserDefaults.Key.presentationShortcut, UserDefaults.Key.presentationSensitiveApps,
+                    "SUEnableAutomaticChecks"] {
             XCTAssertNil(control(key, in: views), "\(key) shows in the App Store build")
         }
         // Scroll and shake need no Accessibility, so the App Store build keeps them.
@@ -277,6 +279,13 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(texts.contains { $0.localizedCaseInsensitiveContains("Direct Version") }, "App Store build links the direct version")
         XCTAssertNotNil(control(AboutViewController.checkForUpdatesIdentifier.rawValue,
                                 in: allViews(PreferencesWindowController(context: fullContext()))))
+    }
+
+    // Given a fresh install
+    // Then a double press or double click only toggles, as before: opening « is opt-in
+    func test_doublePressRevealsSystemOverflow_isOffUnlessSet() {
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.doublePressRevealsSystemOverflow)
+        XCTAssertFalse(Preferences.doublePressRevealsSystemOverflow)
     }
 
     // MARK: tabs
