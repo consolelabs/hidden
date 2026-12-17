@@ -79,6 +79,7 @@
 /* Settings window (1.12) */
 "General" = "일반";
 "Icons" = "아이콘";
+"Loading…" = "로딩 중…";
 "Appearance" = "모양";
 "Advanced" = "고급";
 "About" = "정보";
@@ -129,7 +130,7 @@
 "Show all icons when the microphone or camera turns on" = "마이크나 카메라가 켜지면 모든 아이콘 보기";
 "So you see which app is using it. Click the arrow to hide again." = "어떤 앱이 쓰는지 볼 수 있게 했습니다. 화살표를 클릭하면 다시 숨깁니다.";
 "Fade the arrow when icons are hidden" = "아이콘을 숨기면 화살표 흐리게";
-"The arrow turns almost invisible until you need it. It is still there to click." = "필요할 때까지 화살표가 거의 안 보이게 됩니다. 클릭은 그대로 됩니다.";
+"The arrow becomes invisible until you need it. It is still there to click." = "필요할 때까지 화살표가 거의 안 보이게 됩니다. 클릭은 그대로 됩니다.";
 "Each preview shows the arrow with icons hidden, then shown." = "미리보기마다 아이콘을 숨겼을 때와 보일 때의 화살표를 보여 줍니다.";
 "Show this window when Hidden Bar opens" = "Hidden Bar를 열 때 이 창 보기";
 "Make room for icons while they are shown" = "아이콘이 보이는 동안 자리 만들기";
