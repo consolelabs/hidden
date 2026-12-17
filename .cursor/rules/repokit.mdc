@@ -3,7 +3,7 @@ description: Team rules for this repo, rendered from AGENTS.md
 alwaysApply: true
 ---
 
-<!-- Rendered by Repokit from AGENTS.md (sha256 0722bb26694d). Edit AGENTS.md, then run repokit init: it renders this file again. -->
+<!-- Rendered by Repokit from AGENTS.md (sha256 42e1447f96bb). Edit AGENTS.md, then run repokit init: it renders this file again. -->
 
 # AGENTS.md
 
@@ -28,7 +28,7 @@ Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit
 - Issues use `.github/ISSUE_TEMPLATE/task.yml` (PLAN-01). Link work (PLAN-04): `Closes #<n>` or `no-board-row: <reason, 10+ chars>`.
 - Behavior edits need `docs/verification/<slug>.md` (VER-02, VER-03) with `Exit:`, non-empty `Output:`, `Verdict: RED`, `"negative control"` (`bash scripts/negative-control.sh`), or `no-proof: <reason, 10+ chars>` (VER-05). Keep evidence in PR (VER-04).
 - UI edits must pass `scripts/pr-proof-check.sh` (light/dark shots, non-English locale if text changed) or tick "This PR changes nothing users see". Add new strings to all locales (`LocaleCoverageTests`).
-- Never edit `CHANGELOG.md` in feature/fix PRs; edits under `changelog_paths` add `changelog.d/<issue-or-slug>.md` (`- tag: summary`). Release PRs edit `CHANGELOG.md` (REL-01, REL-02).
+- Feature PRs never edit `CHANGELOG.md`; add a `changelog.d/<slug>.md` fragment (`- tag: summary`) when a `changelog_paths` change is user-facing (advisory; REL-01, REL-02). Only release PRs edit `CHANGELOG.md`.
 - `scripts/secret-scan.sh` and `scripts/check-no-private-data.sh` run per PR (BLD-06); allow false positives via `secret-scan: allow <reason>` or `private-data: allow <reason>`.
 
 ## Merge and protected paths
