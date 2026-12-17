@@ -95,8 +95,8 @@ private final class FakeVisibility: NativeVisibilityProviding {
         return assertion
     }
 
-    func fail(_ index: Int) {
-        requests[index].completion(.failure(NSError(domain: "test", code: 1)))
+    func fail(_ index: Int, with error: Error = NSError(domain: "test", code: 1)) {
+        requests[index].completion(.failure(error))
     }
 }
 
@@ -2941,6 +2941,39 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertEqual(observed, ["moved": .visible, "still": .hidden, "relaunched": .hidden, "new": .hidden, "running": .alwaysHidden])
     }
 
+    // Given an app that starts while collapsed, whose icon macOS puts in the always-hidden section
+    // When it is read without the always-hidden boundary, pinned Hidden in Settings, then read in full
+    // Then the full read is not taken for a drag: it stays pinned Hidden (ziniao, 27.2)
+    func testALaunchReadWithoutTheAlwaysHiddenBoundaryDoesNotTurnIntoADrag() {
+        var observed: [String: MenuBarSection] = [:]
+        var table: [String: MenuBarSection] = [:]
+        _ = PinnedSectionResolver.resolve(read: ["app": .hidden], launchedSinceRead: ["app"],
+                                          knowsAlwaysHidden: false, observed: &observed, table: &table)
+        XCTAssertNil(observed["app"], "left of the arrow, but hidden or always hidden is unknown")
+        table["app"] = .hidden // Settings › Icons
+        let resolved = PinnedSectionResolver.resolve(read: ["app": .alwaysHidden], launchedSinceRead: [],
+                                                     observed: &observed, table: &table)
+        XCTAssertEqual(resolved["app"], .hidden)
+        XCTAssertEqual(table["app"], .hidden)
+        XCTAssertEqual(observed["app"], .alwaysHidden, "the full read records where the icon really is")
+    }
+
+    // A read without the always-hidden boundary keeps an observed section left
+    // of the arrow, and a move across the arrow keeps a choice left of it.
+    func testAReadWithoutTheAlwaysHiddenBoundaryOnlySeesTheArrowSide() {
+        var observed: [String: MenuBarSection] = ["always": .alwaysHidden, "hidden": .hidden,
+                                                  "dragged": .visible, "draggedPinnedAlways": .visible, "right": .visible]
+        var table: [String: MenuBarSection] = ["always": .hidden, "hidden": .alwaysHidden,
+                                               "dragged": .visible, "draggedPinnedAlways": .alwaysHidden, "right": .hidden]
+        let resolved = PinnedSectionResolver.resolve(
+            read: ["always": .hidden, "hidden": .hidden, "dragged": .hidden, "draggedPinnedAlways": .hidden, "right": .visible],
+            launchedSinceRead: [], knowsAlwaysHidden: false, observed: &observed, table: &table)
+        XCTAssertEqual(resolved, ["always": .hidden, "hidden": .alwaysHidden, "dragged": .hidden,
+                                  "draggedPinnedAlways": .alwaysHidden, "right": .hidden])
+        XCTAssertEqual(observed, ["always": .alwaysHidden, "hidden": .hidden, "right": .visible],
+                       "a move left of the arrow leaves the section unknown until a full read")
+    }
+
     func testResolverKeepsTheSectionOfAnAppIgnoringDrags() {
         var observed: [String: MenuBarSection] = ["locked": .visible, "free": .visible]
         var table: [String: MenuBarSection] = ["locked": .visible, "free": .visible]
@@ -5439,5 +5472,209 @@ final class PauseHidingAlwaysHiddenTests: XCTestCase {
         XCTAssertTrue(held.isInvalidated)
         XCTAssertNil(engine.currentHold)
         XCTAssertEqual(visibility.requests.count, 1)
+    }
+}
+
+// MARK: - macOS refuses the restriction for good (#646)
+
+// What macOS 27.4 Beta 1 hands back when the process lacks the private
+// entitlement: measured live, not guessed.
+private let clientCoreRefusal = NSError(domain: "MenuBarClientCore.VisibilityRestrictionError", code: 1)
+private let xpcServerRefusal = NSError(domain: "MenuBarCore.VisibilityRestrictionXPCServerError", code: 2)
+
+/// Contract: only the two errors macOS 27.4 uses for a permanent refusal match,
+/// directly or nested under an underlying error; anything else may pass.
+/// Mock boundary: none. Pure values.
+final class VisibilityRefusalClassifierTests: XCTestCase {
+    private func wrap(_ inner: NSError, key: String = NSUnderlyingErrorKey) -> NSError {
+        NSError(domain: "Outer", code: 7, userInfo: [key: key == NSMultipleUnderlyingErrorsKey ? [inner] : inner])
+    }
+
+    func testClientCoreRefusalMatches() {
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(clientCoreRefusal))
+    }
+
+    func testXPCServerRefusalMatches() {
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(xpcServerRefusal))
+    }
+
+    func testRefusalUnderAnUnderlyingErrorMatches() {
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(wrap(xpcServerRefusal)))
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(wrap(clientCoreRefusal)))
+    }
+
+    func testRefusalUnderMultipleUnderlyingErrorsMatches() {
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(wrap(xpcServerRefusal, key: NSMultipleUnderlyingErrorsKey)))
+    }
+
+    func testRefusalNestedTwoLevelsDeepMatches() {
+        XCTAssertTrue(VisibilityRestrictionRefusal.matches(wrap(wrap(clientCoreRefusal))))
+    }
+
+    // Negative controls: each of these must stay a recoverable failure.
+    func testOtherErrorsDoNotMatch() {
+        let others: [NSError] = [
+            NSError(domain: "HBNativeVisibility", code: 1),
+            NSError(domain: "HBNativeVisibility", code: 2),
+            NSError(domain: "MenuBarClientCore.VisibilityRestrictionError", code: 99),
+            NSError(domain: "MenuBarCore.VisibilityRestrictionXPCServerError", code: 1),
+            NSError(domain: "MenuBarCore.VisibilityRestrictionXPCServerError", code: 99),
+            NSError(domain: "Elsewhere.VisibilityRestrictionError", code: 1),
+            NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError),
+            wrap(NSError(domain: "HBNativeVisibility", code: 1)),
+        ]
+        for error in others {
+            XCTAssertFalse(VisibilityRestrictionRefusal.matches(error), "\(error)")
+        }
+    }
+
+    func testAnEndlessChainStopsAtTheDepthLimit() {
+        var error = clientCoreRefusal
+        for _ in 0..<10 { error = wrap(error) }
+        XCTAssertFalse(VisibilityRestrictionRefusal.matches(error), "bounded walk: a refusal ten levels down is not followed")
+    }
+}
+
+/// Contract: once macOS refuses the restriction for good the engine fails open,
+/// latches, tells Settings, and never asks macOS again; a recoverable failure
+/// does none of that.
+/// Mock boundary: FakeVisibility stands in for the private macOS service.
+final class OSBlockedVisibilityTests: XCTestCase {
+    private var items: FakeItems!
+    private var inventory: FakeInventory!
+    private var visibility: FakeVisibility!
+
+    override func setUp() {
+        super.setUp()
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        items = FakeItems()
+        inventory = FakeInventory()
+        inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        visibility = FakeVisibility()
+    }
+
+    override func tearDown() {
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        super.tearDown()
+    }
+
+    private func makeEngine() -> NativeVisibilityEngine {
+        let items = self.items!
+        return NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                      ownBundleIdentifier: "com.dwarvesv.minimalbar",
+                                      itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                      displays: { [mainDisplay] },
+                                      isLTR: { true })
+    }
+
+    private func refuse(_ engine: NativeVisibilityEngine, with error: Error = clientCoreRefusal) -> [CollapseResult] {
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        visibility.fail(0, with: error)
+        return results
+    }
+
+    func testClientCoreRefusalLatchesAndAnswersWithTheDedicatedReason() {
+        let engine = makeEngine()
+        let results = refuse(engine)
+        XCTAssertEqual(results, [.refused(.macOSBlocksHiding)])
+        XCTAssertEqual(engine.state, .unavailable)
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+        XCTAssertTrue(NativeVisibilityEngine.hidingBlockedByOS)
+        XCTAssertEqual(visibility.requests.count, 1)
+    }
+
+    func testRefusalReleasesAnythingHeld() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        let held = visibility.succeed(0)
+        engine.applicationLaunched("com.new")
+        XCTAssertEqual(visibility.requests.count, 2)
+        guard visibility.requests.count == 2 else { return }
+        visibility.fail(1, with: clientCoreRefusal)
+        XCTAssertTrue(held.isInvalidated, "fails open: nothing stays hidden")
+        XCTAssertEqual(engine.state, .unavailable)
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+    }
+
+    func testXPCServerRefusalLatchesToo() {
+        let engine = makeEngine()
+        XCTAssertEqual(refuse(engine, with: xpcServerRefusal), [.refused(.macOSBlocksHiding)])
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+    }
+
+    func testWrappedXPCServerRefusalLatchesToo() {
+        let engine = makeEngine()
+        let wrapped = NSError(domain: "wrapper", code: 3, userInfo: [NSUnderlyingErrorKey: xpcServerRefusal])
+        XCTAssertEqual(refuse(engine, with: wrapped), [.refused(.macOSBlocksHiding)])
+        XCTAssertEqual(engine.state, .unavailable)
+    }
+
+    func testLaterCollapseAndExpandNeverTouchTheServiceOrTheBar() {
+        let engine = makeEngine()
+        _ = refuse(engine)
+        let reads = inventory.snapshots
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        engine.collapse { results.append($0) }
+        XCTAssertEqual(results, [.refused(.macOSBlocksHiding), .refused(.macOSBlocksHiding)])
+        XCTAssertEqual(visibility.requests.count, 1, "no second request to macOS")
+        XCTAssertEqual(inventory.snapshots, reads, "no section read either")
+        engine.expand()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(visibility.requests.count, 1, "the always-hidden hold does not ask again")
+        XCTAssertEqual(engine.state, .unavailable)
+    }
+
+    func testSettingsHearsTheLatchLive() {
+        var heard = 0
+        let observer = NotificationCenter.default.addObserver(forName: .visibilityBlockedByOSChanged, object: nil, queue: nil) { _ in
+            heard += 1
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let engine = makeEngine()
+        XCTAssertFalse(NativeVisibilityEngine.hidingBlockedByOS)
+        _ = refuse(engine)
+        XCTAssertEqual(heard, 1)
+        engine.collapse { _ in }
+        XCTAssertEqual(heard, 1, "told once, not per click")
+    }
+
+    // Negative controls: the engine stays recoverable.
+    func testUnrelatedFailureDoesNotLatch() {
+        for error in [NSError(domain: "HBNativeVisibility", code: 1),
+                      NSError(domain: "MenuBarClientCore.VisibilityRestrictionError", code: 99)] {
+            let engine = makeEngine()
+            visibility.requests = []
+            let results = refuse(engine, with: error)
+            XCTAssertEqual(results, [.unavailable])
+            XCTAssertEqual(engine.state, .expanded)
+            XCTAssertFalse(engine.isHidingBlockedByOS)
+            XCTAssertFalse(NativeVisibilityEngine.hidingBlockedByOS)
+            engine.collapse { _ in }
+            XCTAssertEqual(visibility.requests.count, 2, "a recoverable failure may ask again")
+        }
+    }
+
+    func testTimeoutDoesNotLatch() {
+        let engine = makeEngine()
+        var fire: (() -> Void)?
+        engine.scheduleCollapseTimeout = { _, step in fire = step }
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        fire?()
+        XCTAssertEqual(results, [.unavailable])
+        XCTAssertFalse(engine.isHidingBlockedByOS)
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testSuccessfulActivationStillCollapses() {
+        let engine = makeEngine()
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        visibility.succeed(0)
+        XCTAssertEqual(results, [.collapsed])
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(engine.isHidingBlockedByOS)
     }
 }
