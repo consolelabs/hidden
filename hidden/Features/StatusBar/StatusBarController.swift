@@ -737,6 +737,11 @@ class StatusBarController: MenuBarItemProvider {
         case .ignore:
             break
         case .toggle:
+            // The first click of a double click already toggled; the second
+            // does what a double press of the shortcut does.
+            if opensSystemOverflowOnDoublePress, arrowClicks.isDoublePress(at: Date()) {
+                return expandAndOpenSystemOverflow()
+            }
             let wasCollapsed = isCollapsed
             self.expandCollapseIfNeeded()
             if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
@@ -829,6 +834,50 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
     
+    private var shortcutPresses = DoublePressDetector(interval: NSEvent.doubleClickInterval)
+    private var arrowClicks = DoublePressDetector(interval: NSEvent.doubleClickInterval)
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    private lazy var systemOverflow = SystemOverflowIndicator()
+    #endif
+
+    private var opensSystemOverflowOnDoublePress: Bool {
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        return menuBarEngine is NativeVisibilityEngine && Preferences.doublePressRevealsSystemOverflow
+        #else
+        return false
+        #endif
+    }
+
+    // A single press toggles as before. A double press, when enabled, ends with
+    // the bar expanded and macOS's « open.
+    func handleShortcutPress() {
+        guard opensSystemOverflowOnDoublePress, shortcutPresses.isDoublePress(at: Date()) else {
+            return expandCollapseIfNeeded()
+        }
+        expandAndOpenSystemOverflow()
+    }
+
+    // Ends expanded with macOS's « open, whichever way the first press or click
+    // of the pair went. The toggle guard is bypassed: it would drop this press.
+    private func expandAndOpenSystemOverflow() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        menuBarEngine.userChangedBar()
+        if isCollapsed {
+            expandMenubar(userInitiated: true)
+        } else if menuBarEngine.state == .calibrating {
+            // The first press started a collapse that has not landed yet;
+            // expanding supersedes it, and its completion never runs.
+            menuBarEngine.expand()
+            btnExpandCollapse.button?.image = Assets.collapseImage
+            autoCollapseIfNeeded()
+        }
+        guard menuBarEngine.state == .expanded else { return }
+        systemOverflow.openWhenShown { [weak self] in
+            self?.menuBarEngine.state == .expanded
+        }
+        #endif
+    }
+
     private func collapseMenuBar(userInitiated: Bool = false, automatic: Bool = false) {
         NSLog("Bar: collapse asked (userInitiated \(userInitiated), automatic \(automatic), state \(menuBarEngine.state), pointerInBar \(isMouseInMenuBar))")
         guard !isCollapsed else { return }
@@ -1110,7 +1159,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func autoCollapseIfNeeded() {
-        guard syncAutoHideState(), !isCollapsed,
+        guard syncAutoHideState(), !isCollapsed, !menuBarEngine.isHidingBlockedByOS,
               autoCollapseAttempts < Self.autoCollapseAttemptLimit else {
             timer?.invalidate()
             timer = nil

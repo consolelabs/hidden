@@ -425,12 +425,24 @@ enum PinnedSectionResolver {
     // `observed` still follows every read so relaunches can be told apart from
     // moves. `ignoringDrags` is kept for call-site compatibility; locks are
     // enforced by the drag monitor.
+    //
+    // `knowsAlwaysHidden` is false for a read taken without the always-hidden
+    // boundary (a launch or drag read while a restriction holds the separator
+    // out of the bar, or a separator frame not trusted): its `.hidden` only
+    // says "left of the arrow", hidden or always hidden. Recorded as hidden, an
+    // icon that sits in the always-hidden section was later read there and
+    // taken for a drag, which moved the user's pinned choice (ziniao: pinned
+    // Hidden, flipped to Always Hidden by the next full read). Such a read
+    // keeps an observed section left of the arrow, forgets one right of it
+    // (the side is known, the section is not), and a move it shows only
+    // crosses the arrow: an app pinned left of it keeps its section.
     static func resolve(read: [String: MenuBarSection],
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
                         placedByUser: Set<String> = [],
                         acceptObservedMoves: Bool = true,
                         followMovedIcons: Bool = false,
+                        knowsAlwaysHidden: Bool = true,
                         observed: inout [String: MenuBarSection],
                         table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
         _ = placedByUser
@@ -438,6 +450,12 @@ enum PinnedSectionResolver {
         var resolved: [String: MenuBarSection] = [:]
         for (bundle, position) in read {
             let launched = launchedSinceRead.contains(bundle)
+            let leftOfArrowOnly = !knowsAlwaysHidden && position == .hidden
+            let seen = observed[bundle]
+            let moved = leftOfArrowOnly ? seen == .visible : (seen.map { $0 != position } ?? false)
+            // A section first taken from this very read is a guess the next full
+            // read may correct, so it is recorded as observed, as before.
+            let seededFromRead = table[bundle] == nil && !launched
             switch table[bundle] {
             case nil:
                 // First sighting (or after Remove): take the read, unless this
@@ -447,13 +465,24 @@ enum PinnedSectionResolver {
             case .some(let pinned):
                 // An existing section stays on an ordinary read. After the user
                 // drags, the icon whose observed section changed takes the
-                // section it was dropped in. A drag lock leaves that app alone.
-                if followMovedIcons, !ignoringDrags.contains(bundle),
-                   let previous = observed[bundle], previous != position, pinned != position {
-                    table[bundle] = position
+                // section it was dropped in. A drag lock leaves that app alone,
+                // and a read that only says "left of the arrow" keeps a
+                // section the app already knows there.
+                // The flip is a drag of this app's own icon, or a read taken
+                // without the always-hidden boundary that finds an app observed
+                // right of the arrow: that read knows the side but not the
+                // section, so the stale section goes. An ignored drag leaves
+                // that app alone either way, and a launch keeps its first read.
+                if !ignoringDrags.contains(bundle), !launched, pinned != position,
+                   (followMovedIcons && moved) || (leftOfArrowOnly && seen == .visible) {
+                    table[bundle] = leftOfArrowOnly && pinned != .visible ? pinned : position
                 }
             }
-            observed[bundle] = position
+            if !leftOfArrowOnly || seededFromRead {
+                observed[bundle] = position
+            } else if seen == nil || seen == .visible {
+                observed.removeValue(forKey: bundle)
+            }
             resolved[bundle] = table[bundle]
         }
         return resolved

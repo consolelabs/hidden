@@ -28,6 +28,7 @@ extension UserDefaults {
         static let notchOverflowEnabled = "notchOverflowEnabled"
         static let pauseHidingForUnkeepableItems = "pauseHidingForUnkeepableItems"
         static let showWholeBarWhenCaptureStarts = "showWholeBarWhenCaptureStarts"
+        static let doublePressRevealsSystemOverflow = "doublePressRevealsSystemOverflow"
         static let pinnedSectionsEnabled = "pinnedSectionsEnabled"
         static let newAppDefaultSection = "newAppDefaultSection"
         static let presentationAutoMirrorEnabled = "presentationAutoMirrorEnabled"

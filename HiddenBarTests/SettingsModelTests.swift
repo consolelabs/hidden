@@ -43,14 +43,22 @@ final class SettingsModelTests: XCTestCase {
 
     // MARK: status card
 
-    // Given build, install location and permission
+    // Given build, install location, permission and a refusal macOS already gave
     // When picking the status card
-    // Then the App Store build warns, and the direct build asks for the move
-    // before the permission
+    // Then the App Store build warns, a refusal outranks the green card, and the
+    //      direct build asks for the move before the permission
     func test_statusCard_picksTheMostBlockingState() {
-        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false) -> SettingsStatus {
-            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications, accessibilityMissing: axMissing)
+        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false,
+                    blocked: Bool = false) -> SettingsStatus {
+            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications,
+                                   accessibilityMissing: axMissing, hidingBlockedByOS: blocked)
         }
+        XCTAssertEqual(status(.direct, 27, blocked: true), .macOSBlocksHiding, "a refusal macOS already gave beats the green card")
+        XCTAssertEqual(status(.direct, 27, axMissing: true, blocked: true), .macOSBlocksHiding)
+        XCTAssertEqual(status(.direct, 26, blocked: true), .macOSBlocksHiding, "the OS gate is gone; the deployment target is 27+")
+        XCTAssertEqual(status(.appStore, 27, blocked: true), .appStoreOnMacOS27)
+        XCTAssertEqual(status(.direct, 26, inApplications: false, axMissing: true), .outsideApplications)
+        XCTAssertEqual(status(.appStore, 26), .appStoreOnMacOS27)
         XCTAssertEqual(status(.appStore, 27), .appStoreOnMacOS27)
         XCTAssertEqual(status(.appStore, 27, inApplications: false, axMissing: true), .appStoreOnMacOS27)
         XCTAssertEqual(status(.direct, 27), .working)
@@ -58,7 +66,7 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(status(.direct, 27, inApplications: false), .outsideApplications)
         XCTAssertEqual(status(.direct, 27, inApplications: false, axMissing: true), .outsideApplications)
         XCTAssertFalse(SettingsStatus.working.isWarning)
-        XCTAssertTrue([SettingsStatus.needsAccessibility, .outsideApplications, .appStoreOnMacOS27].allSatisfy(\.isWarning))
+        XCTAssertTrue([SettingsStatus.needsAccessibility, .outsideApplications, .appStoreOnMacOS27, .macOSBlocksHiding].allSatisfy(\.isWarning))
     }
 
     // Given Hidden Bar opened from a translocated or temporary path
