@@ -1354,6 +1354,10 @@ enum MenuBarPositionSync {
     /// Accessibility: which app's icon was under the pointer at mouse-down.
     static var preferredDragBundle: String?
 
+    /// Until this instant, do not save a neighbor as the drop. Accessibility may
+    /// still be naming the grabbed icon, or MenuBarAgent may still be writing its slot.
+    static var deferNeighborAdoptUntil: TimeInterval = 0
+
     /// One solo icon adopt per drop window; retries must not pick a second bundle.
     private static var soloDragAdoptCommitted = false
 
@@ -1389,6 +1393,7 @@ enum MenuBarPositionSync {
         dragSessionDidMovePointer = false
         menuBarPressDidMove = false
         sessionExpectsControlBoundaryAdopt = false
+        deferNeighborAdoptUntil = 0
         let count = dragSessionAgentSnapshot?.count ?? 0
         AppLog.publicDiagnostic("MenuBarOrder: drag began count=\(count)")
     }
@@ -1400,6 +1405,7 @@ enum MenuBarPositionSync {
         preferredDragBundle = nil
         soloDragAdoptCommitted = false
         sessionExpectsControlBoundaryAdopt = false
+        deferNeighborAdoptUntil = 0
     }
 
     static func noteMenuBarPressBegan() {
@@ -1677,6 +1683,10 @@ enum MenuBarPositionSync {
     /// Arrow or separator motion at or under this is a nudge, not a control drag.
     private static let controlNudgeLimit = 64.0
 
+    /// One icon shifting by at most this, beside a control move, is MenuBarAgent's
+    /// nudge. A farther move is the icon the user dropped.
+    private static let iconNudgeBesideControlDrag = 2.0
+
     /// Write only keys that need adjustment: the dropped icon, saved controls,
     /// and pinned placement for that bundle.
     static func agentWritesAfterKeepDrag(store: [String: Double], agent: [String: Double],
@@ -1709,6 +1719,14 @@ enum MenuBarPositionSync {
         return updates
     }
 
+    /// True while a pointer-moved drop should not guess a neighbor.
+    private static func shouldWaitToNameTheDraggedIcon(sessionIcons: Set<String>) -> Bool {
+        guard Date().timeIntervalSinceReferenceDate < deferNeighborAdoptUntil else { return false }
+        guard menuBarPressDidMove || dragSessionDidMovePointer else { return false }
+        if preferredDragBundle != nil { return true }
+        return Set(sessionIcons.compactMap { appBundle(of: $0) }).count > 1
+    }
+
     /// The icon keys Hidden Bar should take from MenuBarAgent for this drop.
     static func adoptKeysForDrag(store: [String: Double], agent: [String: Double]) -> Set<String> {
         guard let snapshot = dragSessionAgentSnapshot else {
@@ -1725,6 +1743,10 @@ enum MenuBarPositionSync {
         let preferred = adoptKeysForPreferredDragBundle(store: store, agent: agent, snapshot: snapshot,
                                                         storeDrift: storeDrift, sessionIcons: sessionIcons)
         if !preferred.isEmpty { return preferred }
+        // The grabbed icon is named but its slot has not landed, or several apps
+        // shifted before Accessibility named the icon. Saving a neighbor now
+        // writes the real drop back to its old slot.
+        if shouldWaitToNameTheDraggedIcon(sessionIcons: sessionIcons) { return [] }
         // A click must not adopt a neighbor. A press that moved the pointer
         // still adopts the icon that actually moved when the hit name stayed put.
         if preferredDragBundle != nil, !menuBarPressDidMove, !dragSessionDidMovePointer { return [] }
@@ -1961,6 +1983,9 @@ enum MenuBarPositionSync {
             return
         }
         dragSessionDidMovePointer = true
+        // Accessibility names the grabbed icon after mouse-up. Until then, do not
+        // save whichever neighbor MenuBarAgent shifted farthest.
+        deferNeighborAdoptUntil = now + 4
         let tryAdoptFromDrop = {
             guard !isMenuBarDragInProgress() else { return }
             if attemptDragRenumberFromMenuBar() {
@@ -1969,20 +1994,20 @@ enum MenuBarPositionSync {
         }
         let armAcceptWindow = {
             let opened = Date().timeIntervalSinceReferenceDate
-            acceptDragUntil = opened + 5
+            acceptDragUntil = opened + 6
             userIsDragging = false
             postDragRenumberGeneration &+= 1
             NotificationCenter.default.post(name: .menuBarDragEnded, object: nil)
             let generation = postDragRenumberGeneration
             DispatchQueue.main.async(execute: tryAdoptFromDrop)
-            for delay in [0.06, 0.15, 0.35, 0.75, 1.5] {
+            for delay in [0.06, 0.15, 0.35, 0.75, 1.5, 4.2] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     guard generation == postDragRenumberGeneration else { return }
                     guard stillAcceptingDrag(until: acceptDragUntil) else { return }
                     tryAdoptFromDrop()
                 }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5.2) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) {
                 guard generation == postDragRenumberGeneration else { return }
                 guard stillAcceptingDrag(until: acceptDragUntil) else { return }
                 acceptDragUntil = 0
@@ -2103,7 +2128,7 @@ enum MenuBarPositionSync {
                 return false
             }
             changed = applyDragAdoptFromAgent(agent: agent)
-            if !changed {
+            if !changed, Date().timeIntervalSinceReferenceDate >= deferNeighborAdoptUntil {
                 changed = syncIconDriftFromAgent(agent: agent)
             }
         } else {
@@ -2251,6 +2276,7 @@ enum MenuBarPositionSync {
         let pinnedBundles = Set(pins.keys)
         let adopted = adoptKeysForDrag(store: storeBefore, agent: agent)
         guard !adopted.isEmpty else {
+            if Date().timeIntervalSinceReferenceDate < deferNeighborAdoptUntil { return false }
             let session = keysKeptFromDrag(keysMovedSinceDragSession(in: agent)).filter {
                 isDragCandidateIconKey($0)
             }
@@ -2650,8 +2676,9 @@ enum MenuBarPositionSync {
         let iconDelta = sessionIcons.map { key -> Double in
             abs((agent[key] ?? 0) - (snapshot[key] ?? agent[key] ?? 0))
         }.max() ?? 0
-        // Icons only nudged, so the control is what the user moved.
-        if iconDelta <= 15 { return controlMoves }
+        // A couple of points is the control's nudge. Anything larger is the
+        // icon the user dropped, even when the separator moved farther.
+        if iconDelta <= iconNudgeBesideControlDrag { return controlMoves }
         return []
     }
 
@@ -3399,39 +3426,20 @@ enum MenuBarAgentOrder {
         let pins = UserDefaultsPinnedSections().sections
         var result = MenuBarPositionSync.launchKeepingSavedOrder(
             store: saved, agent: agent, sections: pins)
-        let pileFixes = MenuBarPositionSync.repairIconsSharingOneCollapsedSlot(
-            positions: result.store, sections: pins)
-        for (key, slot) in pileFixes {
-            result.store[key] = slot
-            result.agent[key] = slot
-        }
-        let corrections = MenuBarPositionSync.slotsOutsideTheirSection(
-            positions: result.store, sections: pins)
-        for (key, slot) in corrections {
-            result.store[key] = slot
-            result.agent[key] = slot
-        }
+        // A shared slot is a collapsed stack. Spreading it here invents an order
+        // the user never chose, and moving icons back into their pin band on
+        // launch packs them against the arrow. Keep the saved numbers.
         let pinnedBundles = Set(pins.keys)
         result.store = MenuBarPositionSync.pruneStore(result.store, agent: result.agent,
                                                       pinnedBundles: pinnedBundles,
                                                       catalogFirstSeen: MenuBarPositionSync.catalogFirstSeen())
         defaults.values = result.store
-        var updates = MenuBarPositionSync.agentUpdatesForUnsavedKeys(
+        let updates = MenuBarPositionSync.agentUpdatesForUnsavedKeys(
             desired: result.agent, current: agent, saved: saved)
-        for (key, slot) in pileFixes.merging(corrections, uniquingKeysWith: { _, new in new }) where agent[key] != slot {
-            updates[key] = slot
-        }
         if !updates.isEmpty {
             try? MenuBarTrailingPositions.writeAgentUpdates(updates, to: url)
-            let newBundles = MenuBarPositionSync.statusBundles(in: updates)
-            if !newBundles.isEmpty {
-                _ = adoptRoster(from: result.agent, onlyBundles: newBundles)
-            }
         }
         MenuBarPositionSync.suppressSteadyPullUntil = Date().timeIntervalSinceReferenceDate + 45
-        if !pileFixes.isEmpty {
-            AppLog.publicLine("MenuBarOrder: launch spread icons that shared one collapsed slot")
-        }
         AppLog.publicLine("MenuBarOrder: launch kept the saved order")
         restoreSavedSlotsAfterLaunch(url: url)
     }
@@ -3443,20 +3451,9 @@ enum MenuBarAgentOrder {
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + delay) {
                 if MenuBarPositionSync.isMenuBarDragInProgress() { return }
                 if MenuBarPositionSync.stillAcceptingDrag(until: MenuBarPositionSync.acceptDragUntil) { return }
-                let defaults = UserDefaultsMenuBarPositions()
-                var store = MenuBarPositionSync.sanitizePositionTable(defaults.values)
+                let store = MenuBarPositionSync.sanitizePositionTable(UserDefaultsMenuBarPositions().values)
                 guard !store.isEmpty,
                       let agent = MenuBarTrailingPositions.loadAgent(from: url)?.values else { return }
-                let pins = UserDefaultsPinnedSections().sections
-                var pileFixes = MenuBarPositionSync.repairIconsSharingOneCollapsedSlot(
-                    positions: store, sections: pins)
-                for (key, slot) in pileFixes { store[key] = slot }
-                let bandFixes = MenuBarPositionSync.slotsOutsideTheirSection(
-                    positions: store, sections: pins)
-                if !pileFixes.isEmpty || !bandFixes.isEmpty {
-                    for (key, slot) in bandFixes { store[key] = slot }
-                    defaults.values = store
-                }
                 let updates = MenuBarPositionSync.savedSlotsToRestore(
                     store: store, agent: MenuBarPositionSync.sanitizePositionTable(agent))
                 guard !updates.isEmpty else { return }

@@ -913,6 +913,55 @@ final class PinnedDragApplyTests: XCTestCase {
         MenuBarPositionSync.setPreferredDragBundle(nil)
     }
 
+    func test_adoptKeysForDrag_keepsGrabbedIconWhenANeighborMovesFarther() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let andfiles = "status:com.catchingnow.andfiles::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 543.0, andfiles: 542.5]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.nssurge.surge-mac")
+        MenuBarPositionSync.noteMenuBarPressMoved()
+        MenuBarPositionSync.deferNeighborAdoptUntil = Date().timeIntervalSinceReferenceDate + 10
+        defer {
+            MenuBarPositionSync.deferNeighborAdoptUntil = 0
+            MenuBarPositionSync.menuBarPressDidMove = false
+            MenuBarPositionSync.setPreferredDragBundle(nil)
+            MenuBarPositionSync.endDragSession()
+        }
+        let agent = [arrow: 317.0, separator: 457.0, surge: 391.0, klack: 400.0, andfiles: 535.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [surge])
+        let restore = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: adopted)
+        XCTAssertEqual(restore[separator], 607)
+        XCTAssertEqual(restore[klack], 543)
+        XCTAssertNil(restore[surge])
+    }
+
+    func test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 543.0]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.nssurge.surge-mac")
+        MenuBarPositionSync.noteMenuBarPressMoved()
+        MenuBarPositionSync.deferNeighborAdoptUntil = Date().timeIntervalSinceReferenceDate + 10
+        defer {
+            MenuBarPositionSync.deferNeighborAdoptUntil = 0
+            MenuBarPositionSync.menuBarPressDidMove = false
+            MenuBarPositionSync.setPreferredDragBundle(nil)
+            MenuBarPositionSync.endDragSession()
+        }
+        let neighborOnly = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 400.0]
+        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: neighborOnly).isEmpty)
+        let landed = [arrow: 317.0, separator: 457.0, surge: 391.0, klack: 400.0]
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: landed), [surge])
+    }
+
     func test_adoptKeysForDrag_stillTakesTheIconThePointerGrabbed() {
         let arrow = MenuBarPositionSync.arrowKey
         let monocle = "status:dk.heyiam.monocle::Item-0"
@@ -1074,6 +1123,24 @@ final class PinnedDragApplyTests: XCTestCase {
         let agent = [arrow: 300.0, separator: 580.0, surge: 322.0]
         XCTAssertEqual(MenuBarPositionSync.movedControlKeys(store: store, agent: agent), Set([separator]))
         XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_movedControlKeys_shortIconMoveKeepsTheDropWhenTheSeparatorShifts() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0]
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        let agent = [arrow: 317.0, separator: 457.0, surge: 361.0]
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [surge])
+        let restore = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: adopted)
+        XCTAssertEqual(restore[separator], 607)
+        XCTAssertNil(restore[surge])
         MenuBarPositionSync.endDragSession()
     }
 
