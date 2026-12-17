@@ -1,35 +1,85 @@
-# Menu bar adopt when session motion is empty
+# Verification: a menu-bar drag keeps the slot of the icon the user dropped
 
-## Command
+One drag in the menu bar must save the dropped icon's new slot and leave every
+other icon where it was saved. The drag adoption pipeline now waits while
+Accessibility is still naming the grabbed icon (`deferNeighborAdoptUntil` plus
+staggered retries), reads a control nudge of two points or less beside an icon
+move as MenuBarAgent's reflow instead of a control drag
+(`iconNudgeBesideControlDrag`), and keeps the saved order at launch instead of
+spreading piles. The blocks below prove the adoption path with unit tests over
+MenuBarAgent's position tables, and break the wait guard once to show the tests
+can fail.
 
-```bash
-xcodebuild test -project "Hidden Bar.xcodeproj" -scheme direct \
-  -destination 'platform=macOS' \
-  -only-testing:HiddenTests/MenuBarLayoutResolverTests/test_adoptKeysForDrag_whenAgentCommittedBeforeSession_usesStoreBaseline \
-  -only-testing:HiddenTests/MenuBarLayoutResolverTests/test_adoptKeysForDrag_storeBaseline_skipsAmbiguousSmallDrifts
-```
-
-## Exit
-
-0
-
-## Output
+## Green run: the three drag-adoption tests
 
 ```
-Test Case '-[HiddenTests.MenuBarLayoutResolverTests test_adoptKeysForDrag_whenAgentCommittedBeforeSession_usesStoreBaseline]' passed.
-Test Case '-[HiddenTests.MenuBarLayoutResolverTests test_adoptKeysForDrag_storeBaseline_skipsAmbiguousSmallDrifts]' passed.
+Command: xcodebuild build-for-testing -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -configuration Debug-Direct -derivedDataPath "$HOME/.cache/hidden-bar/dd/direct" CODE_SIGNING_ALLOWED=NO && xcodebuild test-without-building -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -configuration Debug-Direct -derivedDataPath "$HOME/.cache/hidden-bar/dd/direct" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO -only-testing:HiddenTests/PinnedDragApplyTests/test_adoptKeysForDrag_keepsGrabbedIconWhenANeighborMovesFarther -only-testing:HiddenTests/PinnedDragApplyTests/test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding -only-testing:HiddenTests/PinnedDragApplyTests/test_movedControlKeys_shortIconMoveKeepsTheDropWhenTheSeparatorShifts
+Exit: 0
+Output:
+Test Case '-[HiddenTests.PinnedDragApplyTests test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding]' passed (0.002 seconds).
+Test Case '-[HiddenTests.PinnedDragApplyTests test_adoptKeysForDrag_keepsGrabbedIconWhenANeighborMovesFarther]' passed (0.001 seconds).
+Test Case '-[HiddenTests.PinnedDragApplyTests test_movedControlKeys_shortIconMoveKeepsTheDropWhenTheSeparatorShifts]' passed (0.001 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Verdict: PASS
 ```
-
-## Verdict
-
-GREEN
 
 ## Negative control
 
-```bash
-bash scripts/negctl.sh \
-  "xcodebuild test-without-building -project 'Hidden Bar.xcodeproj' -scheme 'Hidden Bar' -destination 'platform=macOS' -derivedDataPath \"\$HOME/.cache/hidden-bar/dd/direct\" -only-testing:HiddenTests/PinnedDragApplyTests/test_adoptKeysForDrag_whenAgentCommittedBeforeSession_usesStoreBaseline" \
-  "perl -pi -e 's/best.delta >= clockSideSlotStep/best.delta >= clockSideSlotStep * 100/' hidden/Features/StatusBar/Layout/MenuBarLayout.swift"
+One thing broken: the guard that waits for Accessibility to name the grabbed
+icon. `bash scripts/negctl.sh` replaces
+`if shouldWaitToNameTheDraggedIcon(sessionIcons: sessionIcons) { return [] }`
+in `adoptKeysForDrag` with `if false { return [] }`, then restores it with
+`git checkout`. The block below is the red run negctl.sh prints; the run before
+the break and the run after the restore were both green (exit 0). Nine timing
+and log lines are cut from the pasted output.
+
+```
+Command: bash scripts/negctl.sh "xcodebuild build-for-testing -project 'Hidden Bar.xcodeproj' -scheme 'Hidden Bar' -configuration Debug-Direct -derivedDataPath \"\$HOME/.cache/hidden-bar/dd/direct\" CODE_SIGNING_ALLOWED=NO >/dev/null 2>&1 && xcodebuild test-without-building -project 'Hidden Bar.xcodeproj' -scheme 'Hidden Bar' -configuration Debug-Direct -derivedDataPath \"\$HOME/.cache/hidden-bar/dd/direct\" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO -only-testing:HiddenTests/PinnedDragApplyTests/test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding" "perl -pi -e 's/if shouldWaitToNameTheDraggedIcon\(sessionIcons: sessionIcons\) \{ return \[\] \}/if false { return [] }/' hidden/Features/StatusBar/Layout/MenuBarLayout.swift"
+Exit: 0
+Output:
+Exit: 65
+Output:
+Test Suite 'Selected tests' failed at 2026-12-17 22:28:21.701.
+	 Executed 1 test, with 1 failure (0 unexpected) in 0.056 (0.059) seconds
+Failing tests:
+	PinnedDragApplyTests.test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding()
+** TEST EXECUTE FAILED **
+Verdict: RED, as expected
+Broke: perl -pi -e 's/if shouldWaitToNameTheDraggedIcon\(sessionIcons: sessionIcons\) \{ return \[\] \}/if false { return [] }/' hidden/Features/StatusBar/Layout/MenuBarLayout.swift (changed: hidden/Features/StatusBar/Layout/MenuBarLayout.swift). Restored with git checkout; the tree is clean and the test is green again (exit 0).
+Verdict: RED, as expected
 ```
 
-Run after the fix is committed (negctl restores via git checkout).
+The outer `Exit: 0` is negctl.sh itself (green, red, green). The pasted
+`Exit: 65` is the red run inside it.
+
+## Green run: the repo check
+
+The owners, secret-scan and tenant-leak lines above the PR shape section are
+cut from the pasted output.
+
+```
+Command: CHECK_PR_BODY='no-board-row: the menu-bar order and drag workstream has no single tracking issue; docs/BACKLOG.md holds the context' bash scripts/check.sh
+Exit: 0
+Output:
+== PR shape (PLAN-04, VER-02 to VER-05, MRG-02, REL-01, BLD-02)
+ok    title is a conventional commit subject
+ok    proof: docs/verification/menu-bar-adopt-session-zero.md has Exit, Output, Verdict: RED and a negative control
+ok    board: no-board-row line with a reason
+ok    dashes: none in added lines
+note  shellcheck: skipped, shellcheck is not installed on this machine
+ok    evidence: the body links no evidence branch
+ok    changelog: CHANGELOG.md adds tagged Unreleased entries
+ok    mirror: neither AGENTS.md nor TEAM-WORKFLOW.md changed
+pr-shape: 0 failed
+check: all clear
+Verdict: PASS
+```
+
+## Not proven
+
+- A live drag on a running macOS 27 menu bar: the proof runs the adoption math
+  over position tables, not a scripted drag through the real menu bar.
+- The full suite stays red on 16 pre-existing failures that do not touch the
+  adoption path: 12 engine tests that still encode pre-drag-stack behavior,
+  3 band-placement tests red since `bd56879`, and 1 Korean locale coverage
+  gap. They are tracked separately from this proof.
