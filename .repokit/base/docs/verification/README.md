@@ -94,6 +94,17 @@ Do not wrap an unexplained failure in "run three times" retries or retry an asse
 
 List what the proof does not show, in plain words: a device you did not have, a job on the CI runner that you only ran locally, a path that needs a credential you do not have. A short honest list is better than a long claim.
 
+## Real-target smoke check
+
+Features or scripts that read or drive external binaries, OS UIs, or live services must not rely solely on synthetic fixtures or mocks (VER-06). This rule is opt-in: repos and PRs without external-target surfaces pass cleanly with zero noise.
+
+When a change touches an external target, opt in by adding `External target: <surface>` (for example `External target: external binary (shellcheck)`, `External target: OS UI`, or `External target: live service`) to the proof file, adding a `## Real-target smoke check` heading to the proof file, or adding `external-target: <surface>` to the PR body.
+
+Once declared, the proof file must include one of:
+
+1. A real-target smoke check naming the actual target on a `Real target: <name>` line next to a real command block (`Command:`, `Exit:`, `Output:`, `Verdict:`). Synthetic placeholders (`mock`, `fixture`, `synthetic`, `fake`, `stub`, `none`, `tbd`) do not satisfy the check.
+2. An explicit explanation under `## Not proven` (or `Not proven: <reason>`, 10+ characters) that names the real target or declared surface and states why it was unavailable in this environment (an unrelated boilerplate `Not proven` note does not satisfy `VER-06`).
+
 ## Rollback
 
 For a stateful change (a deploy, data, a migration, a secret), add a "Rollback" section: the command that undoes it, what it leaves behind, and whether you ran it. An irreversible change is a one-way door and needs a second person's yes in the PR.

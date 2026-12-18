@@ -22,8 +22,11 @@
 # "Merge <sha> into <sha>"). CHECK_PR_TITLE and CHECK_PR_BODY override each on
 # its own, for a PR you have not opened yet (CHECK_PR_BODY='Closes #12') or in
 # GitHub Actions pull_request jobs where passing github.event.pull_request.title
-# and .body avoids the synthetic merge commit. Add your build and test commands
-# at the end of this file, the same ones CI runs.
+# and .body avoids the synthetic merge commit. With no CHECK_PR_BODY and no open
+# PR, the body is the branch description, which needs no env prefix on a push:
+#   git config branch.<branch>.description 'Closes #12'
+# Branch config lives in the shared repo config, so every linked worktree sees it.
+# Add your build and test commands at the end of this file, the same ones CI runs.
 # Set CHECK_STEP_TIMEOUT=<seconds> to kill any hung step's process group and exit 124.
 # Exit 0 all clear, 1 a check failed, 2 no base ref or a bad argument, 124 step timed out.
 set -uo pipefail
@@ -32,13 +35,26 @@ cd "$(dirname "$0")/.." || exit 2
 mode=full
 case "${1-}" in
 --static) mode=static ;;
---tests) mode=tests ;;
+--tests)
+    mode=tests
+    if [ "${2-}" = "--all" ]; then
+        export REPOKIT_ALL_SUITES=1
+        shift
+    fi
+    ;;
+--all)
+    export REPOKIT_ALL_SUITES=1
+    ;;
 "") ;;
 *)
     echo "usage: bash scripts/check.sh [--static | --tests]" >&2
     exit 2
     ;;
 esac
+if [ "$#" -gt 1 ]; then
+    echo "usage: bash scripts/check.sh [--static | --tests]" >&2
+    exit 2
+fi
 
 # ci_local: kit.toml (or legacy repokit.toml) says ci = "local", or mode =
 # "local" in [repo.ci] ([ci] of repokit.toml). Such a repo has no CI wall.
@@ -189,6 +205,16 @@ if [ -z "$PR_TITLE" ]; then
         PR_TITLE="$(git log -1 --format=%s HEAD^2 2>/dev/null || true)"
     fi
 fi
+body_given=0
+[ -z "$PR_BODY" ] || body_given=1
+cur_branch="$(git branch --show-current 2>/dev/null || true)"
+if [ "$mode" != tests ] && [ -z "$PR_BODY" ] && [ "$pr_open" -eq 0 ] && [ -n "$cur_branch" ]; then
+    PR_BODY="$(git config --get "branch.$cur_branch.description" 2>/dev/null || true)"
+    if [ -n "$PR_BODY" ]; then
+        body_given=1
+        echo "note  PR body read from the branch description (git config branch.$cur_branch.description)"
+    fi
+fi
 export PR_TITLE PR_BODY
 
 step_timeout="${CHECK_STEP_TIMEOUT:-0}"
@@ -296,11 +322,13 @@ changed_go() { # the .go files changed since the merge base that still exist
         while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done
 }
 go_fmt_changed() {
-    local files bad
-    files="$(changed_go)"
-    [ -n "$files" ] || { echo "no changed .go files"; return 0; }
-    # shellcheck disable=SC2086
-    bad="$(gofmt -l $files)" || { echo "gofmt could not read a changed file (error above)"; return 1; }
+    local -a files=()
+    local f bad
+    while IFS= read -r f; do
+        [ -n "$f" ] && files+=("$f")
+    done < <(changed_go)
+    [ "${#files[@]}" -gt 0 ] || { echo "no changed .go files"; return 0; }
+    bad="$(gofmt -l "${files[@]}")" || { echo "gofmt could not read a changed file (error above)"; return 1; }
     [ -z "$bad" ] || { printf 'not gofmt-formatted (run gofmt -w):\n%s\n' "$bad"; return 1; }
 }
 go_vet_changed() { # go vet each changed package from its own module root
@@ -342,6 +370,20 @@ fi
 if [ "$mode" = static ]; then skip="--static"; fi
 if [ "$mode" = tests ]; then skip=""; fi
 
+# If [[repo.suites]] is configured in kit.toml, run path-scoped suites via
+# scripts/run-suites.sh (fail-closed on unmatched non-doc paths or invalid config;
+# --all or REPOKIT_ALL_SUITES=1 runs every suite). When unconfigured, existing
+# commands below run unchanged.
+suites_rc=1
+if [ -z "$skip" ] && [ -f scripts/run-suites.sh ]; then
+    suites_rc=0
+    bash scripts/run-suites.sh --has-suites >/dev/null 2>&1 || suites_rc=$?
+fi
+if [ -z "$skip" ] && [ "$suites_rc" -ne 1 ]; then
+    step "test suites" bash scripts/run-suites.sh
+    skip="suites"
+fi
+
 # Your own commands go here, the same ones CI runs. One line each, for example:
 # step "tests" make test
 
@@ -368,12 +410,15 @@ $shape_out
 EOF
         [ "$saw_fail" -eq 1 ] || body_only=0
     fi
-    if [ "$pr_open" -eq 0 ] && [ -z "${CHECK_PR_BODY-}" ] && [ "$shape_fails" -eq "$fails" ] && [ "$body_only" -eq 1 ]; then
-        cur="$(git branch --show-current 2>/dev/null || true)"
+    if [ "$pr_open" -eq 0 ] && [ "$body_given" -eq 0 ] && [ "$shape_fails" -eq "$fails" ] && [ "$body_only" -eq 1 ]; then
+        cur="${cur_branch:-<branch>}"
         echo "check: only the PR-shape checks failed and no PR is open on this branch yet,"
         echo "       so the checks that read the PR title or body ran on an empty one."
-        echo "       Pass the body inline on the first push:"
-        printf '       CHECK_PR_BODY=$'"'"'no-proof: <reason, 10+ characters>\\nno-board-row: <reason, 10+ characters>'"'"' git push -u origin %s\n' "${cur:-<branch>}"
+        echo "       Save the body on the branch, then push again (no env prefix needed):"
+        printf '       git config branch.%s.description $'"'"'no-proof: <reason, 10+ characters>\\nno-board-row: <reason, 10+ characters>'"'"'\n' "$cur"
+        echo "       Or pass it for one command:"
+        printf '       CHECK_PR_BODY=$'"'"'no-proof: <reason, 10+ characters>\\nno-board-row: <reason, 10+ characters>'"'"' %s %s -u origin %s\n' "git" "push" "$cur"
+        echo "       Once the PR is open, its body is read instead."
     fi
     echo "check: $fails failed"
     if [ "$timed_out" -eq 1 ]; then

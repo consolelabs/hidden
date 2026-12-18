@@ -66,7 +66,7 @@ if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ] && rk="$(command -v repokit 2>/dev/null
     rk_dir="$(cd "$(dirname "$rk")" 2>/dev/null && pwd -P)" &&
     top="$(cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" 2>/dev/null && pwd -P)" &&
     case "$rk_dir/" in "$top"/*) false ;; *) true ;; esac &&
-    "$rk" pr-shape --help </dev/null 2>/dev/null | grep -qx 'pr-shape contract: 8'; then
+    "$rk" pr-shape --help </dev/null 2>/dev/null | grep -qx 'pr-shape contract: 9'; then
     exec "$rk" pr-shape "$@"
 fi
 
@@ -104,7 +104,7 @@ fail() { # fail <reason> <fix>
     fails=$((fails + 1))
 }
 if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ]; then
-    note "pr-shape: no trusted repokit with pr-shape contract 8 on PATH; using Bash fallback" >&2
+    note "pr-shape: no trusted repokit with pr-shape contract 9 on PATH; using Bash fallback" >&2
 fi
 
 # nondoc_paths: stdin paths minus the documentation.
@@ -273,9 +273,9 @@ toml_read() {
             if (!open && !done) unsupported = 1
         }
         BEGIN {
-            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers test_commands secret_scan_exclude board_id_prefix waiver ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.xcode ci.xcode.logic_target waiver.id waiver.reason waiver.expires gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
+            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
             for (i = 1; i <= n; i++) known[names[i]] = 1
-            tables["ci"] = 1; tables["ci.xcode"] = 1; tables["waiver"] = 1; tables["gates"] = 1
+            tables["ci"] = 1; tables["ci.xcode"] = 1; tables["readiness"] = 1; tables["waiver"] = 1; tables["suites"] = 1; tables["gates"] = 1
         }
         {
             raw = $0
@@ -576,7 +576,38 @@ if [ -n "$cfg_toml" ]; then
             board_prefix_invalid=1
         fi
     fi
+    if ! raw_cd="$(printf '%s\n' "$cfg_toml" | toml_list changelog_dir string)"; then
+        cfg_invalid="$cfg_name"
+        paths_key="changelog_dir"
+        cfg_hint=" (write changelog_dir as a double-quoted relative folder such as \".changes/\" or \"changelog.d/\")"
+    elif [ -n "$raw_cd" ]; then
+        case "$raw_cd" in
+        /* | . | ./* | *\\* | *..*)
+            cfg_invalid="$cfg_name"
+            paths_key="changelog_dir"
+            cfg_hint=" (write changelog_dir as a clean repo-relative folder such as \".changes/\" or \"changelog.d/\")"
+            ;;
+        *)
+            norm_cd="${raw_cd%/}"
+            if [ -z "$norm_cd" ]; then
+                cfg_invalid="$cfg_name"
+                paths_key="changelog_dir"
+                cfg_hint=" (write changelog_dir as a clean repo-relative folder such as \".changes/\" or \"changelog.d/\")"
+            else
+                changelog_dir="${norm_cd}/"
+            fi
+            ;;
+        esac
+    fi
 fi
+if [ -z "${changelog_dir-}" ]; then
+    if git cat-file -e "$BASE_SHA:changelog.d" 2>/dev/null; then
+        changelog_dir="changelog.d/"
+    else
+        changelog_dir=".changes/"
+    fi
+fi
+frag_label="${changelog_dir%/}"
 layout_check_path() {
     local p="$1" rest
     case "$p" in docs/*.md) ;; *) return 0 ;; esac
@@ -627,8 +658,8 @@ EOF
     docs/verification/*.md) proof_files="${proof_files}${path}
 " ;;
     _meta/BACKLOG.md) board=1 ;;
-    changelog.d/README.md | changelog.d/*/*) ;;
-    changelog.d/*.md) fragment_files="${fragment_files}${path}
+    "${changelog_dir}"README.md | "${changelog_dir}"*/*) ;;
+    "${changelog_dir}"*.md) fragment_files="${fragment_files}${path}
 " ;;
     esac
     first="$(git show "$HEAD_SHA:$path" 2>/dev/null | sed -n 1p)"
@@ -880,7 +911,7 @@ if [ -n "$cfg_invalid" ]; then
 fi
 if [ "$changelog" -eq 1 ] && [ -z "$release_pr" ]; then
     fail "changelog-edit (REL-01): a feature or fix PR edits CHANGELOG.md directly; only a release PR does, so parallel PRs never conflict on it" \
-        "drop the CHANGELOG.md change by restoring the merge-base copy (git checkout \"\$(git merge-base origin/main HEAD)\" -- CHANGELOG.md; never the newer origin/main copy, which still counts as an edit) and, if users should read about it, add changelog.d/<issue-or-slug>.md with one tagged bullet per line, for example: - app: what changed for a user"
+        "drop the CHANGELOG.md change by restoring the merge-base copy (git checkout \"\$(git merge-base origin/main HEAD)\" -- CHANGELOG.md; never the newer origin/main copy, which still counts as an edit) and, if users should read about it, add ${changelog_dir}<issue-or-slug>.md with one tagged bullet per line, for example: - app: what changed for a user"
 elif [ "$changelog" -eq 1 ]; then
     ok "changelog: a release PR may edit CHANGELOG.md ($release_pr)"
 fi
@@ -896,13 +927,13 @@ done <<EOF
 $fragment_files
 EOF
 if [ -n "$bad_fragments" ]; then
-    fail "changelog-fragment (REL-02): a line in a changelog.d fragment is not a tagged bullet" \
+    fail "changelog-fragment (REL-02): a line in a ${frag_label} fragment is not a tagged bullet" \
         "write each line as a lowercase tag, a colon and the change, for example: - app: what changed for a user; lines:"
     printf '%s' "$bad_fragments" | sed -n 1,10p | safe_log
 elif [ -n "$fragment_files" ]; then
-    ok "changelog: changelog.d fragments hold tagged bullets"
+    ok "changelog: ${frag_label} fragments hold tagged bullets"
 elif [ "$product" -eq 1 ] && [ "$changelog" -eq 0 ]; then
-    note "changelog: a product path changed with no changelog.d fragment; add changelog.d/<issue-or-slug>.md (optional) if users should read about it"
+    note "changelog: a product path changed with no ${frag_label} fragment; add ${changelog_dir}<issue-or-slug>.md (optional) if users should read about it"
 elif [ "$changelog" -eq 0 ]; then
     ok "changelog: CHANGELOG.md untouched"
 fi
