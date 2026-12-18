@@ -21,7 +21,7 @@ Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit
 - Issues use `.github/ISSUE_TEMPLATE/task.yml` (PLAN-01). Link work (PLAN-04): `Closes #<n>` or `no-board-row: <reason, 10+ chars>`.
 - Behavior edits need `docs/verification/<slug>.md` (VER-02, VER-03) with `Exit:`, non-empty `Output:`, `Verdict: RED`, `"negative control"` (`bash scripts/negative-control.sh`), or `no-proof: <reason, 10+ chars>` (VER-05). Keep evidence in PR (VER-04).
 - UI edits must pass `scripts/pr-proof-check.sh` (light/dark shots, non-English locale if text changed) or tick "This PR changes nothing users see". Add new strings to all locales (`LocaleCoverageTests`).
-- Feature PRs never edit `CHANGELOG.md`; add a `changelog.d/<slug>.md` fragment (`- tag: summary`) when a `changelog_paths` change is user-facing (advisory; REL-01, REL-02). Only release PRs edit `CHANGELOG.md`.
+- Feature PRs never edit `CHANGELOG.md`; add a `.changes/<slug>.md` fragment (`- tag: summary`) when a `changelog_paths` change is user-facing (advisory; REL-01, REL-02). Only release PRs edit `CHANGELOG.md`.
 - `scripts/secret-scan.sh` and `scripts/check-no-private-data.sh` run per PR (BLD-06); allow false positives via `secret-scan: allow <reason>` or `private-data: allow <reason>`.
 
 ## Merge and protected paths
@@ -40,10 +40,10 @@ Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit
 - `.github/workflows/repokit.yml` runs `pr-checks` on `pull_request_target` (CI-01) using base scripts only. `.github/workflows/ci.yml` runs both schemes on GitHub-hosted runners only (CI-03, CI-09).
 - Every script and workflow needs an owner in `docs/team/OWNERS.md` (`bash scripts/check-owners.sh`, CI-05).
 - Skills in `.claude/skills/`: `ship-pr`, `write-proof`, `ui-change`, `repokit-adopt`, `repokit-check` (BLD-05).
-- Lessons: `.claude/memory/MEMORY.md` via `scripts/agent-lessons.sh` (BLD-04). Docs: `docs/SYSTEM-DESIGN.md` (DSN-01), `docs/ARCHITECTURE.md`, `docs/product/design/guideline.md` (DSN-02), `docs/team/release.md` (REL-04), `docs/RUNBOOK.md`.
+- Lessons: local `.claude/memory/MEMORY.md` via `scripts/agent-lessons.sh` (BLD-04). Docs: `docs/SYSTEM-DESIGN.md` (DSN-01), `docs/ARCHITECTURE.md`, `docs/product/design/guideline.md` (DSN-02), `docs/team/release.md` (REL-04), `docs/RUNBOOK.md`.
 
 ## Never
 
 - Never commit secrets, keys, certs, or local paths; ask a maintainer before touching access.
-- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host (VER-01): run `HiddenTests` and UI/VNC checks only in a Lume VM (`hb-macos2721`/`hb-macos274`) with `--allow-app-host`, or in CI. `scripts/test.sh` exits 2 before `xcodebuild` unless `CI=true`, `--unit-only`, or opt-in is set; never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host.
+- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host such as the Mini (VER-01): it starts a second Hidden Bar on the desktop. Only `HiddenBarTests` may run there (`scripts/test.sh --unit-only`). UI checks and `HiddenTests` run in a Lume VM (`hb-macos2721`/`hb-macos274`) with `--allow-app-host`, or in CI. Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Detail: `docs/team/host-tests.md`.
 - Never add a `.github/workflows/repokit.yml` step running PR-head files.

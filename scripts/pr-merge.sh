@@ -60,7 +60,10 @@
 # refuses a base config that sets independent_check_context or a preset and
 # rejects both flags. Contract 5 reuses the green independent check of an approved
 # parent when it is a trusted commit status in Go; this Bash fallback reuses
-# check runs only, so it fails closed on a status.
+# check runs only, so it fails closed on a status. Contract 6 adds agent_author
+# and the recorded-yes path (an approving review on the exact head commit or an
+# unedited maintainer "Second yes: <head>" comment on a sole-maintainer or
+# agent_author PR) for MRG-06 and MRG-04.
 #
 # sha256_hex_pipe: compute lowercase sha256 hex digest from stdin.
 sha256_hex_pipe() {
@@ -86,17 +89,29 @@ join_comma() {
 }
 
 # doc_only_paths <path...>: exit 0 when every path argument is documentation whose clean
-# textual merge is safe to trust: docs/**/*.md, changelog.d/*.md, or top-level *.md.
+# textual merge is safe to trust: docs/**/*.md, <changelog_dir>/*.md, or top-level *.md.
 doc_only_paths() {
-    local path seen=0
+    local path seen=0 cdir="${DOC_CHANGELOG_DIR:-}"
     for path in "$@"; do
         [ -n "$path" ] || continue
         seen=1
         case "$path" in
         docs/*.md) ;;
-        changelog.d/*/*.md) return 1 ;;
-        changelog.d/*.md) ;;
-        */*) return 1 ;;
+        */*)
+            if [ -n "$cdir" ]; then
+                case "$path" in
+                "${cdir}"*/*.md) return 1 ;;
+                "${cdir}"*.md) ;;
+                *) return 1 ;;
+                esac
+            else
+                case "$path" in
+                .changes/*/*.md | changelog.d/*/*.md) return 1 ;;
+                .changes/*.md | changelog.d/*.md) ;;
+                *) return 1 ;;
+                esac
+            fi
+            ;;
         *.md) ;;
         *) return 1 ;;
         esac
@@ -412,7 +427,15 @@ behind_base_check() {
         done <"$overlap_file"
         rm -f "$main_since_file" "$overlap_file"
         if [ "${#stack_overlap_arr[@]}" -gt 0 ]; then
-            if ! doc_only_paths "${stack_overlap_arr[@]}"; then
+            local stack_cd="$BASE_CHANGELOG_DIR"
+            if [ -z "$stack_cd" ]; then
+                if git cat-file -e "$base_oid:changelog.d" 2>/dev/null; then
+                    stack_cd="changelog.d/"
+                else
+                    stack_cd=".changes/"
+                fi
+            fi
+            if ! DOC_CHANGELOG_DIR="$stack_cd" doc_only_paths "${stack_overlap_arr[@]}"; then
                 stack_overlap_list="$(join_comma "${stack_overlap_arr[@]}")"
                 rm -f "$owned_file" "$owned_status_file"
                 echo "the PR head is $behind commit(s) behind $base (stacked on squashed base $(short_oid "$stack_base")) and these files changed on both sides since the stack base: $stack_overlap_list. Fix: gh pr update-branch $pr"
@@ -503,7 +526,15 @@ behind_base_check() {
     rm -f "$main_file" "$pr_file" "$overlap_file"
     if [ "${#overlap_arr[@]}" -gt 0 ]; then
         overlap_list="$(join_comma "${overlap_arr[@]}")"
-        if ! doc_only_paths "${overlap_arr[@]}"; then
+        local overlap_cd="$BASE_CHANGELOG_DIR"
+        if [ -z "$overlap_cd" ]; then
+            if git cat-file -e "$base_oid:changelog.d" 2>/dev/null; then
+                overlap_cd="changelog.d/"
+            else
+                overlap_cd=".changes/"
+            fi
+        fi
+        if ! DOC_CHANGELOG_DIR="$overlap_cd" doc_only_paths "${overlap_arr[@]}"; then
             echo "the PR head is $behind commit(s) behind $base and these files changed on both sides since the merge base: $overlap_list. Fix: gh pr update-branch $pr"
             return 1
         fi
@@ -591,7 +622,7 @@ if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ] && rk="$(command -v repokit 2>/dev/null
     rk_dir="$(cd "$(dirname "$rk")" 2>/dev/null && pwd -P)" &&
     top="$(cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" 2>/dev/null && pwd -P)" &&
     case "$rk_dir/" in "$top"/*) false ;; *) true ;; esac &&
-    "$rk" pr-merge --help </dev/null 2>/dev/null | grep -qx 'pr-merge contract: 5'; then
+    "$rk" pr-merge --help </dev/null 2>/dev/null | grep -qx 'pr-merge contract: 7'; then
     exec "$rk" pr-merge "$@"
 fi
 
@@ -621,7 +652,7 @@ while [ $# -gt 0 ]; do
         case "$arg" in
         --cadence-check*) echo "deprecated: --cadence-check is now --batch-check; the old name works until v1.0" >&2 ;;
         esac
-        echo "pr-merge: ${arg%%=*} needs a repokit binary with pr-merge contract 5 on PATH; the Bash fallback cannot resolve the PR cadence" >&2
+        echo "pr-merge: ${arg%%=*} needs a repokit binary with pr-merge contract 6 on PATH; the Bash fallback cannot resolve the PR cadence" >&2
         exit 2
         ;;
     --all) all_prs=1 ;;
@@ -859,9 +890,9 @@ toml_read() {
             if (!open && !done) unsupported = 1
         }
         BEGIN {
-            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers test_commands secret_scan_exclude board_id_prefix waiver ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.xcode ci.xcode.logic_target waiver.id waiver.reason waiver.expires gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
+            n = split("profile preset ci door_paths product_paths protected_paths changelog_paths runner_labels maintainers agent_author sole_owner test_commands secret_scan_exclude sync_exclude board_id_prefix agent_files changelog_dir waiver readiness suites ci.mode ci.trust ci.cancel_superseded ci.affected_only ci.nightly_cold ci.xcode ci.xcode.logic_target readiness.contributor_cold_start readiness.agent_context waiver.id waiver.reason waiver.expires suites.name suites.paths suites.command gates gates.mode gates.wave_branch_prefixes gates.batch_branch_prefixes gates.feature_pr_require_proof gates.feature_pr_require_independent_check gates.door_pr_require_proof gates.door_pr_require_independent_check gates.protected_pr_require_proof gates.protected_pr_require_independent_check gates.wave_pr_require_proof gates.wave_pr_require_independent_check gates.batch_pr_require_proof gates.batch_pr_require_independent_check gates.independent_check_context gates.trusted_verifiers gates.trusted_check_apps gates.independent_check_accept_approval gates.merge_rerun_local_tests", names, " ")
             for (i = 1; i <= n; i++) known[names[i]] = 1
-            tables["ci"] = 1; tables["ci.xcode"] = 1; tables["waiver"] = 1; tables["gates"] = 1
+            tables["ci"] = 1; tables["ci.xcode"] = 1; tables["readiness"] = 1; tables["waiver"] = 1; tables["suites"] = 1; tables["gates"] = 1
         }
         {
             raw = $0
@@ -930,13 +961,12 @@ lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
 # time then completion time with unfinished/zero-time checks ("0001-...") ranked
 # newest, so an earlier CANCELLED run superseded by a newer SUCCESS does not
 # block merge while an in-progress run or a newer FAILURE always blocks.
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # jq program: $d is a jq variable, not a shell expansion
 latest_checks='(def ts($d): map(select(. != null and . != "" and (startswith("0001-") | not))) | first // $d; (.statusCheckRollup // []) | group_by([.__typename // "", .workflowName // "", .app.slug // "", .name // .context // ""]) | map(sort_by([([.startedAt, .createdAt] | ts("9999")), ([.completedAt] | ts("9999"))]) | last))'
 
 # A check run that has not concluded, or a status that is pending, is pending.
 # An empty rollup is pending too: right after a PR opens no check has registered
 # yet, and the harness always installs the pr-shape job.
-# shellcheck disable=SC2016
 pending_expr="if (${latest_checks} | length) == 0 then \"(no check has registered yet)\" else [${latest_checks}"'[] | select(((.conclusion // "") == "") and (((.state // "") == "") or .state == "PENDING" or .state == "EXPECTED")) | (.name // .context)] | join(", ") end'
 
 # --wait: poll until no check is pending and mergeability is computed. A draft
@@ -967,18 +997,15 @@ is_cross_repo="$(view isCrossRepository '.isCrossRepository // false')"
 mergeable="$(view mergeable .mergeable)"
 body="$(view body '.body // ""')"
 # Fetch statusCheckRollup once and evaluate all jq expressions locally.
-# shellcheck disable=SC2016
 rollup_json="$(view statusCheckRollup '{"statusCheckRollup": (.statusCheckRollup // [])}')"
 # A check is good when its newest entry concluded SUCCESS, SKIPPED or NEUTRAL.
 # A check run still in progress has an empty conclusion, so it counts as not good.
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016 # jq program: $c is a jq variable, not a shell expansion
 not_green_expr="[${latest_checks}"'[] | select((.conclusion // .state // "") as $c | ($c != "SUCCESS" and $c != "SKIPPED" and $c != "NEUTRAL")) | (.name // .context)] | join(", ")'
 not_green="$(jq -r "$not_green_expr" <<<"$rollup_json")"
-# shellcheck disable=SC2016
 latest_count="$(jq -r "${latest_checks} | length" <<<"$rollup_json")"
 # #19b: duplicate check producers from rollup (two workflows/types/apps for one check name)
 # and from REST check-runs on head (two GitHub Apps for one check name).
-# shellcheck disable=SC2016
 dup_rollup_expr="[${latest_checks}"' | group_by(.name // .context // "")[] | select(length > 1) | (.[0].name // .[0].context)] | unique | .[]'
 dup_names="$(jq -r "$dup_rollup_expr" <<<"$rollup_json" 2>/dev/null || true)"
 if [ -n "$head" ] && [ "${latest_count:-0}" -gt 0 ]; then
@@ -1094,7 +1121,9 @@ if [ "$need_legacy" -eq 1 ]; then
 fi
 door_paths=""
 maintainers=""
+agent_author=""
 preset=""
+BASE_CHANGELOG_DIR=""
 if [ -n "$door_cfg_name" ]; then
     cfg_bad=""
     # Bash cannot resolve the cadence, so a base config that names an independent
@@ -1110,8 +1139,20 @@ if [ -n "$door_cfg_name" ]; then
     door_paths_old="$(printf '%s\n' "$toml" | toml_list door_paths)" || cfg_bad="door_paths"
     door_paths="${door_paths_new}${door_paths_new:+${door_paths_old:+$'\n'}}${door_paths_old}"
     maintainers="$(printf '%s\n' "$toml" | toml_list maintainers)" || cfg_bad="maintainers"
+    agent_author_raw="$(printf '%s\n' "$toml" | toml_list agent_author string)" || cfg_bad="agent_author"
+    agent_author="$(lower "$agent_author_raw")"
+    case "$agent_author" in
+    "") ;;
+    *[[:space:]#@]*) cfg_bad="agent_author" ;;
+    esac
     preset="$(printf '%s\n' "$toml" | toml_list preset string)" || cfg_bad="preset"
     if [ -n "$preset" ]; then cadence_unresolved="${cadence_unresolved:+$cadence_unresolved and }preset"; fi
+    raw_cd="$(printf '%s\n' "$toml" | toml_list changelog_dir string)" || cfg_bad="changelog_dir"
+    if [ -n "$raw_cd" ]; then
+        norm_cd="${raw_cd%/}"
+        norm_cd="${norm_cd#./}"
+        [ -z "$norm_cd" ] || BASE_CHANGELOG_DIR="${norm_cd}/"
+    fi
     if [ -n "$cfg_bad" ]; then
         door_unreadable="$cfg_bad in $door_cfg_name"
         toml="the value is not in the form this script reads"
@@ -1233,7 +1274,7 @@ if [ -n "$base" ] && { [ "${latest_count:-0}" -gt 0 ] || [ -n "$require_checks" 
     done
 fi
 if [ -n "$base_ci_at" ] && [ "${latest_count:-0}" -gt 0 ]; then
-    # shellcheck disable=SC2016
+    # shellcheck disable=SC2016 # jq program: $n and $st are jq variables, not shell expansions
     stale_expr="[${latest_checks}"'[] | (.name // .context // "") as $n | ([.startedAt, .createdAt] | map(select(. != null and . != "" and (startswith("0001-") | not))) | first // "") as $st | select($st != "") | "\($n)\t\($st)\t\(.detailsUrl // "")\t\(.workflowName // "")"] | .[]'
         stale_rows="$(jq -r "$stale_expr" <<<"$rollup_json" 2>/dev/null || true)"
         stale_names=""
@@ -1355,7 +1396,6 @@ find_carried_check() {
         cand="$(stack_source_of "$src_msg")"
         [ -z "$cand" ] || cands="$cand"
     fi
-    # shellcheck disable=SC2016
     rev_cands="$(view reviews '(.reviews // []) | map(select(.state == "APPROVED" and (.commit.oid // "") != "")) | sort_by(.submittedAt) | reverse | .[].commit.oid' 2>/dev/null || true)"
     while IFS= read -r cand; do
         [ -n "$cand" ] && [ "$cand" != "unknown" ] && [ "$cand" != "$head_oid" ] || continue
@@ -1369,7 +1409,6 @@ EOF
     while IFS= read -r cand; do
         [ -n "$cand" ] || continue
         diff_identical_carry_over "$base" "$cand" "$head_oid" "$number" || continue
-        # shellcheck disable=SC2016
         cr_rows="$(gh api "repos/{owner}/{repo}/commits/$cand/check-runs" --paginate --jq '.check_runs[] | "\(.name)\t\(.conclusion // .state // "")\t\(.completed_at // .started_at // "")\t\(.started_at // .completed_at // "")\t\(.app.slug // "")"' 2>/dev/null || true)"
         cr_meta="$(printf '%s\n' "$cr_rows" | awk -F'\t' -v r="$req" '
             $1 == r {
@@ -1442,7 +1481,6 @@ EOF
 }
 
 if [ -n "$require_checks" ]; then
-    # shellcheck disable=SC2016
     latest_status_expr="[${latest_checks}"'[] | "\(.name // .context // "")\t\(.conclusion // .state // "")"] | .[]'
     latest_statuses="$(jq -r "$latest_status_expr" <<<"$rollup_json" 2>/dev/null || true)"
     while IFS= read -r req; do
@@ -1475,23 +1513,88 @@ CONFLICTING)
 *) refuse "GitHub has not computed mergeability yet ($mergeable). Fix: wait a minute and run again, or run with --wait" ;;
 esac
 if [ -n "$files_unread" ]; then refuse "MRG-04 $files_unread, so a door or harness path could be missed; --allow-harness-change does not clear this. Fix: gh auth status, then run again; a PR over the 3000 files GitHub lists has to be split"; fi
-if [ -n "$harness_hits" ] && [ "$allow" != "$head" ]; then
-    if [ -n "$allow" ]; then
-        refuse "MRG-06 the flag names $allow but the PR head is now $head, so the PR changed after it was read. Fix: read the new diff (gh pr diff $number), then pass the new head sha"
-    else
-        refuse "MRG-06 the PR changes the harness: $harness_hits. Fix: a person reads the diff (gh pr diff $number), then runs bash scripts/pr-merge.sh --allow-harness-change=<head sha> $number (the head is $head: --allow-harness-change=$head)"
+author=""
+is_agent_pr=0
+is_solo_author=0
+owner_eligible=0
+owner_fix=""
+head_approvers=""
+owner_yes=0
+if { [ -n "$harness_hits" ] || [ -n "$door_hits" ]; } && [ -z "$door_unreadable" ]; then
+    author="$(view author '.author.login // empty')"
+    author_low="$(lower "$author")"
+    solo_low="$(lower "$solo")"
+    if [ -n "$agent_author" ] && [ -n "$author_low" ] && [ "$author_low" = "$agent_author" ]; then
+        is_agent_pr=1
+    fi
+    if [ -n "$solo_low" ] && [ -n "$author_low" ] && [ "$author_low" = "$solo_low" ]; then
+        is_solo_author=1
+    fi
+    if [ -n "$maintainers" ] && [ -n "$author_low" ] && { [ "$is_solo_author" -eq 1 ] || [ "$is_agent_pr" -eq 1 ]; }; then
+        owner_eligible=1
+        owner_fix=", or a maintainer reads the diff (gh pr diff $number) and comments on the PR: Second yes: $head"
+    fi
+    listed_json="$(printf '%s' "$(lower "$maintainers")" | jq -Rs 'split("\n") | map(select(. != ""))')"
+    reviews_json="$(view reviews '(.reviews // [])' 2>/dev/null || echo '[]')"
+    # shellcheck disable=SC2016 # jq program: $head, $author, $listed, $who, $tie are jq variables, not shell expansions
+    head_approvers="$(printf '%s\n' "$reviews_json" | jq -r --arg head "$head" --arg author "$author_low" --argjson listed "$listed_json" '
+        [ .[]
+          | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")
+          | select((.author.login // "") != "")
+        ]
+        | group_by(.author.login | ascii_downcase)
+        | map(sort_by(.submittedAt) | last)
+        | map(select(.state == "APPROVED" and (.commit.oid // "") == $head))
+        | map(
+            (.author.login | ascii_downcase) as $who
+            | (.authorAssociation // "NONE") as $tie
+            | select($who != $author and (
+                if ($listed | length) > 0 then ($listed | index($who) != null)
+                else ($tie == "OWNER" or $tie == "MEMBER" or $tie == "COLLABORATOR")
+                end
+              ))
+            | $who
+          )
+        | sort
+        | join(" ")
+    ' 2>/dev/null || true)"
+    if [ "$owner_eligible" -eq 1 ] && [ -n "$head" ]; then
+        # An unreadable comment list or an edited comment is never a yes.
+        if comments_raw="$(gh api "repos/{owner}/{repo}/issues/$number/comments" --paginate 2>/dev/null)"; then
+            # shellcheck disable=SC2016 # jq program: $head, $author, $solo, $listed, $who are jq variables, not shell expansions
+            owner_yes="$(printf '%s\n' "$comments_raw" | jq -rs --arg head "$head" --arg author "$author_low" --arg solo "$solo_low" --argjson listed "$listed_json" '
+                [ (add // [])[]
+                  | (.user.login // "" | ascii_downcase) as $who
+                  | select($who != "" and ($listed | index($who) != null) and ($who != $author or ($solo != "" and $who == $solo)))
+                  | select(.created_at != null and .created_at != "" and .updated_at == .created_at)
+                  | select((.body // "") | split("\n") | map(sub("[ \t\r]+$"; "")) | index("Second yes: " + $head) != null)
+                ] | if length > 0 then 1 else 0 end
+            ' 2>/dev/null || echo 0)"
+        fi
+    fi
+fi
+
+if [ -n "$allow" ] && [ "$allow" != "$head" ]; then
+    refuse "MRG-06 the flag names $allow but the PR head is now $head, so the PR changed after it was read. Fix: read the new diff (gh pr diff $number), then pass the new head sha"
+fi
+if [ -n "$harness_hits" ] && [ "$allow" != "$head" ] && [ -z "$head_approvers" ] && [ "$owner_yes" != "1" ]; then
+    if [ -z "$allow" ]; then
+        refuse "MRG-06 the PR changes the harness: $harness_hits. Fix: a person reads the diff (gh pr diff $number), then runs bash scripts/pr-merge.sh --allow-harness-change=<head sha> $number (the head is $head: --allow-harness-change=$head), or another maintainer approves commit $head$owner_fix"
     fi
 fi
 
 if [ -n "$cadence_unresolved" ]; then
-    refuse "MRG-03 the base $door_cfg_name sets $cadence_unresolved, which this Bash fallback cannot resolve into the required checks of the PR cadence. Fix: put a repokit binary with pr-merge contract 5 on PATH; --require-check does not clear this refusal"
+    refuse "MRG-03 the base $door_cfg_name sets $cadence_unresolved, which this Bash fallback cannot resolve into the required checks of the PR cadence. Fix: put a repokit binary with pr-merge contract 6 on PATH; --require-check does not clear this refusal"
 fi
 
 second_yes=""
 if [ -n "$door_unreadable" ]; then
     refuse "MRG-04 $door_unreadable could not be read from the base branch, so the door paths are unknown: $toml. Fix: $door_fix"
-elif [ -n "$door_hits" ] && [ -z "$solo" ]; then
-    author="$(view author '.author.login')"
+elif [ -n "$door_hits" ] && [ -n "$solo" ] && [ "$is_agent_pr" -eq 0 ]; then
+    echo "pr-merge: #$solo is the sole maintainer (maintainers in $door_cfg_name), so the door change ($door_hits) needs no second yes (MRG-04)"
+elif [ -n "$door_hits" ] && [ "$owner_yes" = "1" ]; then
+    echo "pr-merge: a maintainer commented Second yes: $head on this agent PR, so the door change ($door_hits) has its second yes (MRG-04)"
+elif [ -n "$door_hits" ]; then
     second=""
     while IFS= read -r line; do
         line="${line%$'\r'}"
@@ -1506,9 +1609,8 @@ EOF
     second_yes="$second"
     # The latest decision of each reviewer counts; a comment does not change it.
     # One line per approver: login, the commit they approved, their tie to the repo.
-    # shellcheck disable=SC2016
     approvers="$(view reviews '(.reviews // []) | map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")) | group_by(.author.login)[] | sort_by(.submittedAt) | last | select(.state == "APPROVED") | "\(.author.login) \(.commit.oid // "unknown") \(.authorAssociation // "NONE")"')"
-    door_fix="add one body line: Protected path: <name>. Second approver: #<github-login>, and ask that person to approve the PR"
+    door_fix="add one body line: Protected path: <name>. Second approver: #<github-login>, and ask that person to approve the PR$owner_fix"
     if [ -z "$second" ]; then
         refuse "MRG-04 the PR changes a one-way door ($door_hits) and the body has no line \"Protected path: <name>. Second approver: #<login>\" (the older line \"One-way door: <name>. Second yes: #<login>\" counts too). Fix: $door_fix"
     elif [ "$(lower "$second")" = "$(lower "$author")" ]; then
@@ -1527,7 +1629,7 @@ EOF
 $approvers
 EOF
         if [ -z "$yes_sha" ]; then
-            refuse "MRG-04 #$second has not approved the PR (door paths changed: $door_hits). Fix: ask #$second to approve it (their latest review must be an approval), then run again"
+            refuse "MRG-04 #$second has not approved the PR (door paths changed: $door_hits). Fix: ask #$second to approve it (their latest review must be an approval)$owner_fix, then run again"
         elif [ "$yes_sha" != "$head" ]; then
             if diff_identical_carry_over "$base" "$yes_sha" "$head" "$number"; then
                 echo "pr-merge: MRG-04 reused the #$second approval from $(short_oid "$yes_sha") on $(short_oid "$head") (diff sha256=$(short_oid "$CARRIED_DIFF_HASH"))"
@@ -1538,7 +1640,7 @@ EOF
                     esac
                 fi
             else
-                refuse "MRG-04 #$second approved an older commit ($yes_sha), and the PR head is now $head. Fix: ask #$second to read the new commits and approve again"
+                refuse "MRG-04 #$second approved an older commit ($yes_sha), and the PR head is now $head. Fix: ask #$second to read the new commits and approve again$owner_fix"
             fi
         elif [ -z "$maintainers" ]; then
             case "$yes_tie" in
@@ -1547,10 +1649,6 @@ EOF
             esac
         fi
     fi
-fi
-
-if [ -n "$solo" ] && [ -n "$door_hits" ]; then
-    echo "pr-merge: #$solo is the sole maintainer (maintainers in $door_cfg_name), so the door change ($door_hits) needs no second yes (MRG-04)"
 fi
 if [ -n "$refusals" ]; then
     printf 'pr-merge: PR #%s is not safe to merge\n%s' "$number" "$refusals" >&2
@@ -1594,13 +1692,13 @@ fi
 # SPEC-002 A4: append Repokit-* trailers to the squash commit body.
 trailers="Repokit-Merge: pr-merge bash
 Repokit-Head: $merge_head"
-if [ -n "$harness_hits" ] && [ "$allow" = "$head" ]; then
+if [ -n "$harness_hits" ] && { [ "$allow" = "$head" ] || [ -n "$head_approvers" ] || [ "$owner_yes" = "1" ]; }; then
     if [ "$STACK_ACTIVE" -eq 0 ] || [ "$STACK_REBUILT_DIFF_SHA" = "$STACK_OWNED_DIFF_SHA" ]; then
         trailers="${trailers}
 Repokit-Harness-Ok: $merge_head"
     fi
 fi
-if [ -n "$door_hits" ] && [ -z "$solo" ] && [ -n "$second_yes" ]; then
+if [ -n "$door_hits" ] && { [ -z "$solo" ] || [ "$is_agent_pr" -eq 1 ]; } && [ "$owner_yes" != "1" ] && [ -n "$second_yes" ]; then
     trailers="${trailers}
 Repokit-Second-Yes: $second_yes"
 fi

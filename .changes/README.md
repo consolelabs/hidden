@@ -4,7 +4,7 @@ Feature and fix PRs never edit `CHANGELOG.md`. Parallel PRs that each add a line
 
 ## Add a fragment (optional)
 
-- One file per PR: `changelog.d/<issue-or-slug>.md`, for example `changelog.d/312-sign-in-timeout.md`.
+- One file per PR: `.changes/<issue-or-slug>.md`, for example `.changes/312-sign-in-timeout.md`.
 - One short bullet per line, each starting with a lowercase tag and a colon, the same tags `CHANGELOG.md` uses: `- app: ...`, `- cli: ...`, `- security: ...`. `- dev:` lines (tooling, CI, tests) stay out of the release notes.
 - A fragment is optional. Add one when users should read about the change. When a product path (`product_paths` in `kit.toml`) changes with no fragment, `pr-shape` prints a note, not a failure.
 
@@ -25,6 +25,6 @@ Never restore the newer `origin/main` copy: it still differs from the merge base
 ## At release time
 
 1. Preview the notes: `bash scripts/release-notes.sh Unreleased` prints the fragments, in file name order, ahead of any entries already under `## [Unreleased]`.
-2. Fold the fragments into `CHANGELOG.md` under the new `## [<version>] - YYYY-MM-DD` heading. This lists them: `find changelog.d -maxdepth 1 -name '*.md' ! -name README.md | LC_ALL=C sort | xargs cat`.
+2. Fold the fragments into `CHANGELOG.md` under the new `## [<version>] - YYYY-MM-DD` heading. This lists them: `find .changes -maxdepth 1 -name '*.md' ! -name README.md | LC_ALL=C sort | xargs cat`.
 3. Delete the folded fragment files in the same release commit. Keep this `README.md`.
 4. Open the release PR with a title such as `chore(release): cut the next version`. Only a release PR may edit `CHANGELOG.md`: its title starts `release:`, `chore(release):` or `chore: release`, its diff adds a versioned `## [<version>]` heading, or its body has a line `changelog-release-ok: <reason, 10+ characters>`.
