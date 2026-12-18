@@ -1,5 +1,5 @@
 version = "v0.12.0"
-changelog_dir = "changelog.d/"
+changelog_dir = ".changes/"
 
 [[file]]
   path = ".agents/skills/repokit-adopt/SKILL.md"
@@ -25,6 +25,10 @@ changelog_dir = "changelog.d/"
   path = ".agents/skills/write-proof/SKILL.md"
   status = "local"
   digest = "sha256:bf4d63024f703961a50d3010123816e92929bd8765b8333952b6410976f072ce"
+
+[[file]]
+  path = ".changes/README.md"
+  status = "written"
 
 [[file]]
   path = ".claude/memory/MEMORY.md"
@@ -130,10 +134,6 @@ changelog_dir = "changelog.d/"
 [[file]]
   path = "CHANGELOG.md"
   status = "kept"
-
-[[file]]
-  path = "changelog.d/README.md"
-  status = "written"
 
 [[file]]
   path = "docs/SYSTEM-DESIGN.md"
