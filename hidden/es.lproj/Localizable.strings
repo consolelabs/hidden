@@ -1,0 +1,335 @@
+/*
+  Localizable.strings
+  Hidden Bar
+
+  Created by Licardo on 2020/3/9.
+  Copyright © 2020 Console Labs. All rights reserved.
+*/
+
+"Preferences..." = "Ajustes...";
+"Toggle Auto Collapse" = "Activar/desactivar ocultación automática";
+"Enable Auto Collapse" = "Activar ocultación automática";
+"Disable Auto Collapse" = "Desactivar ocultación automática";
+"Quit" = "Salir";
+"macOS 27: get the working version..." = "macOS 27: consigue la versión que funciona...";
+"Hidden Bar cannot hide icons on macOS 27" = "Hidden Bar no puede ocultar iconos en macOS 27";
+"macOS 27 no longer lets App Store apps hide menu-bar icons. Hidden Bar from github.com/consolelabs/hidden (free, open source) works on macOS 27." = "macOS 27 ya no permite que las apps del App Store oculten iconos de la barra de menús. Hidden Bar de github.com/consolelabs/hidden (gratis y de código abierto) funciona en macOS 27.";
+"Open github.com/consolelabs/hidden" = "Abrir github.com/consolelabs/hidden";
+"Close" = "Cerrar";
+"Don't show again" = "No volver a mostrar";
+"Hidden Bar on macOS 27" = "Hidden Bar en macOS 27";
+"Or install it with Homebrew:" = "O instálalo con Homebrew:";
+"Import your settings from the App Store version?" = "¿Importar tus ajustes de la versión del App Store?";
+"Hidden Bar from the App Store keeps its settings in a separate place. Import them so this version starts the way you set it up." = "Hidden Bar del App Store guarda sus ajustes en otro sitio. Impórtalos para que esta versión empiece tal y como la configuraste.";
+"Import" = "Importar";
+"Not now" = "Ahora no";
+"Move the App Store copy to the Trash?" = "¿Trasladar la copia del App Store a la Papelera?";
+"The App Store version of Hidden Bar is still installed:\n%@\nYou can restore it from the Trash later." = "La versión de Hidden Bar del App Store sigue instalada:\n%@\nPodrás recuperarla de la Papelera más adelante.";
+"Move to Trash" = "Trasladar a la Papelera";
+"Move Hidden Bar to the Applications folder?" = "¿Trasladar Hidden Bar a la carpeta Aplicaciones?";
+"Hidden Bar is running from outside Applications. The copy already in Applications goes to the Trash, then Hidden Bar relaunches from there." = "Hidden Bar se está ejecutando fuera de Aplicaciones. La copia que ya hay en Aplicaciones irá a la Papelera y Hidden Bar se volverá a abrir desde allí.";
+"Hidden Bar is running from outside Applications. Move it there so it keeps working after you empty Downloads, then relaunch." = "Hidden Bar se está ejecutando fuera de Aplicaciones. Trasládalo allí para que siga funcionando cuando vacíes Descargas y vuelve a abrirlo.";
+"Move to Applications" = "Trasladar a Aplicaciones";
+"Hidden Bar from the App Store is running. Quit it and switch to this version?" = "Hidden Bar del App Store está abierto. ¿Cerrarlo y cambiar a esta versión?";
+"Only one Hidden Bar can run at a time. The App Store version stays installed until you choose otherwise." = "Solo puede ejecutarse un Hidden Bar a la vez. La versión del App Store seguirá instalada hasta que decidas lo contrario.";
+"Quit and Switch" = "Salir y cambiar";
+"Cancel" = "Cancelar";
+"OK" = "Aceptar";
+"Hidden Bar can hide icons only from /Applications" = "Hidden Bar solo puede ocultar iconos desde /Applications";
+"The App Store copy is in /Applications. Quit Hidden Bar, move /Applications/Hidden Bar.app to the Trash, drag this copy into Applications, then open it from there." = "La copia del App Store está en /Applications. Sal de Hidden Bar, traslada /Applications/Hidden Bar.app a la Papelera, arrastra esta copia a Aplicaciones y ábrela desde allí.";
+"This account can't add apps to /Applications. Ask an administrator to drag Hidden Bar into /Applications, then open it from there." = "Esta cuenta no puede añadir apps a /Applications. Pide a un administrador que arrastre Hidden Bar a /Applications y luego ábrelo desde allí.";
+"Set Shortcut" = "Definir atajo";
+"Show Notch Items" = "Mostrar elementos tras el notch";
+"Notch Overflow" = "Desbordamiento del notch";
+"Hidden Behind Notch (%d)" = "Ocultos tras el notch (%d)";
+"Visible (%d)" = "Visibles (%d)";
+"No items found (grant Accessibility permission)" = "No se han encontrado elementos (concede el permiso de Accesibilidad)";
+"Enable Notch Overflow (right-click ‹ to access hidden icons)" = "Activar Desbordamiento del notch (clic derecho en ‹ para ver los iconos ocultos)";
+"Tutorial text" = "
+Usa la función «siempre oculto» para tener tus iconos ordenados. Así se configura
+Pasos para activarla:
+1. Activa la barra «|» de siempre ocultos (la barra de color translúcida)
+2. Mantén pulsada ⌘ y arrástrala a la izquierda de la barra normal; luego mueve a la izquierda de esa barra los iconos que quieras que desaparezcan.
+3. Por último, mantén pulsada ⌥ Opción y haz clic en el icono de contraer «<» para que desaparezca.
+Pasos para ver los iconos siempre ocultos:
+1. Vuelve a hacer clic con Opción en el icono «<» para verlos, y repite la acción para volver a activar la función. ¡Disfrútalo 😉!
+";
+"Show all icons while macOS would also hide one right of the arrow" = "Mostrar todos los iconos cuando macOS fuera a ocultar también uno a la derecha de la flecha";
+"Check for Updates..." = "Buscar actualizaciones...";
+"Automatically check for updates" = "Buscar actualizaciones automáticamente";
+"Arrow style" = "Estilo de la flecha";
+"Arrow" = "Flecha";
+"Chevron" = "Chevron";
+"Dot" = "Punto";
+"Line" = "Línea";
+"Hidden Bar needs Accessibility access to hide icons." = "Hidden Bar necesita el permiso de Accesibilidad para ocultar iconos.";
+"Open Settings…" = "Abrir Ajustes…";
+"Expand the bar when the pointer rests on the menu bar" = "Expandir la barra cuando el puntero se detiene sobre la barra de menús";
+"Show the whole bar when the microphone or camera turns on" = "Mostrar toda la barra cuando se activa el micrófono o la cámara";
+"Tutorial text (arrow boundary)" = "
+Usa la función «siempre oculto» para tener tus iconos ordenados. Así se configura
+Pasos para activarla:
+1. Activa la barra «|» de siempre ocultos (la barra de color translúcida)
+2. Mantén pulsada ⌘ y arrástrala a la izquierda de la flecha; luego mueve a la izquierda de esa barra los iconos que quieras que desaparezcan.
+3. Por último, mantén pulsada ⌥ Opción y haz clic en el icono de contraer «<» para que desaparezca.
+Pasos para ver los iconos siempre ocultos:
+1. Vuelve a hacer clic con Opción en el icono «<» para verlos, y repite la acción para volver a activar la función. ¡Disfrútalo 😉!
+";
+
+/* Settings window (1.12) */
+"General" = "General";
+"Icons" = "Iconos";
+"Appearance" = "Apariencia";
+"Advanced" = "Avanzado";
+"About" = "Acerca de";
+"Hidden Bar is working" = "Hidden Bar está funcionando";
+"Click the arrow in the menu bar, or press %@, to show hidden icons." = "Haz clic en la flecha de la barra de menús o pulsa %@ para mostrar los iconos ocultos.";
+"Click the arrow in the menu bar to show hidden icons." = "Haz clic en la flecha de la barra de menús para mostrar los iconos ocultos.";
+"Hidden Bar needs Accessibility access" = "Hidden Bar necesita el permiso de Accesibilidad";
+"macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 solo deja que Hidden Bar oculte iconos con este permiso. No se oculta nada hasta que lo actives.";
+"Open System Settings" = "Abrir Ajustes del Sistema";
+"Move Hidden Bar to Applications" = "Trasladar Hidden Bar a Aplicaciones";
+"It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Se está ejecutando desde %@. macOS 27 solo oculta iconos de apps que están en la carpeta Aplicaciones, así que todavía no se oculta nada.";
+"This App Store version can't hide icons on macOS 27" = "Esta versión del App Store no puede ocultar iconos en macOS 27";
+"Apple's sandbox blocks hiding on macOS 27. Your settings below are kept." = "El sandbox de Apple impide ocultar iconos en macOS 27. Tus ajustes de abajo se conservan.";
+"Learn More…" = "Más información…";
+"Your menu bar" = "Tu barra de menús";
+"Always hidden" = "Siempre oculto";
+"Translucent bar" = "Barra translúcida";
+"Hidden" = "Oculto";
+"Separator" = "Separador";
+"Always shown" = "Siempre visible";
+"Hold ⌘ and drag an icon left of the arrow to hide it." = "Mantén pulsada ⌘ y arrastra un icono a la izquierda de la flecha para ocultarlo.";
+"Hold ⌘ and drag an icon left of the | separator to hide it." = "Mantén pulsada ⌘ y arrastra un icono a la izquierda del separador | para ocultarlo.";
+"Option-click the arrow to see always-hidden icons." = "Haz clic con Opción en la flecha para ver los iconos siempre ocultos.";
+"Open Hidden Bar at login" = "Abrir Hidden Bar al iniciar sesión";
+"Could not update the login item" = "No se ha podido actualizar el ítem de inicio de sesión";
+"Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Revisa Ajustes del Sistema > General > Ítems de inicio de sesión y comprueba que Hidden Bar tiene permiso.";
+"Hide icons again" = "Volver a ocultar los iconos";
+"Never" = "Nunca";
+"After %d seconds" = "Tras %d segundos";
+"After 1 minute" = "Tras 1 minuto";
+"Always-hidden section" = "Sección de siempre ocultos";
+"A second group, left of the hidden icons, that stays hidden when you click the arrow." = "Un segundo grupo, a la izquierda de los iconos ocultos, que sigue oculto cuando haces clic en la flecha.";
+"Keyboard shortcut" = "Atajo de teclado";
+"Type a Shortcut…" = "Pulsa un atajo…";
+"Clear" = "Borrar";
+"Also open « on a double click" = "Abrir también « con doble clic";
+"Double-click the arrow or press the keyboard shortcut twice: the bar expands and macOS's « button opens too, for the icons that do not fit in the menu bar." = "Haz doble clic en la flecha o pulsa dos veces el atajo de teclado: la barra se expande y también se abre el botón « de macOS, con los iconos que no caben en la barra de menús.";
+"Also show hidden icons when you" = "Mostrar también los iconos ocultos al";
+"Rest the pointer on the menu bar" = "Dejar el puntero sobre la barra de menús";
+"Wait before showing" = "Esperar antes de mostrar";
+"Instantly" = "Al instante";
+"Hide when the pointer leaves the menu bar" = "Ocultar cuando el puntero sale de la barra de menús";
+"Waits while a menu from an icon is open." = "Espera mientras haya abierto un menú de un icono.";
+"Scroll down on the menu bar" = "Desplazarte hacia abajo en la barra de menús";
+"Scroll up to hide them again." = "Desplázate hacia arriba para volver a ocultarlos.";
+"Click empty space in the menu bar" = "Hacer clic en un espacio vacío de la barra de menús";
+"Shake the pointer at the top of the screen" = "Agitar el puntero en la parte superior de la pantalla";
+"Three quick side-to-side moves." = "Tres movimientos rápidos de lado a lado.";
+"Clicking anywhere off the menu bar hides them again." = "Al hacer clic en cualquier sitio fuera de la barra de menús se vuelven a ocultar.";
+"Privacy and permissions" = "Privacidad y permisos";
+"Accessibility" = "Accesibilidad";
+"Allowed" = "Permitido";
+"Off" = "Desactivado";
+"Show all icons when the microphone or camera turns on" = "Mostrar todos los iconos cuando se activa el micrófono o la cámara";
+"So you see which app is using it. Click the arrow to hide again." = "Así ves qué app lo está usando. Haz clic en la flecha para volver a ocultarlos.";
+"Fade the arrow when icons are hidden" = "Atenuar la flecha cuando los iconos están ocultos";
+"The arrow turns almost invisible until you need it. It is still there to click." = "La flecha se vuelve casi invisible hasta que la necesitas. Sigue ahí para hacer clic.";
+"Each preview shows the arrow with icons hidden, then shown." = "Cada vista previa muestra la flecha con los iconos ocultos y luego visibles.";
+"Show this window when Hidden Bar opens" = "Mostrar esta ventana al abrir Hidden Bar";
+"Make room for icons while they are shown" = "Hacer sitio a los iconos mientras se muestran";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Oculta los menús de la app que estás usando mientras se muestran los iconos ocultos, para que quepan más.";
+"Reach icons behind the camera notch" = "Llegar a los iconos tapados por el notch de la cámara";
+"Right-click the arrow to list icons the notch covers." = "Haz clic derecho en la flecha para ver los iconos que tapa el notch.";
+"Pause hiding while macOS shows Now Playing, Focus and similar items" = "Pausar la ocultación mientras macOS muestra En reproducción, Concentración y elementos parecidos";
+"macOS 27 hides these items whenever an app hides icons. While one shows, Hidden Bar hides nothing." = "macOS 27 oculta estos elementos cada vez que una app oculta iconos. Mientras se muestra alguno, Hidden Bar no oculta nada.";
+"Seen on this Mac: %@." = "Vistos en este Mac: %@.";
+"Hiding method" = "Método de ocultación";
+"macOS 27 visibility" = "Visibilidad de macOS 27";
+"The arrow is the edge. Picked for your macOS version." = "La flecha marca el límite. Elegido para tu versión de macOS.";
+"The | separator is the edge. Picked for your macOS version." = "El separador | marca el límite. Elegido para tu versión de macOS.";
+"Version" = "Versión";
+"Direct download" = "Descarga directa";
+"Mac App Store" = "Mac App Store";
+"Keeps your menu bar tidy." = "Mantiene ordenada tu barra de menús.";
+"Check for updates automatically" = "Buscar actualizaciones automáticamente";
+"Last checked %@." = "Última comprobación: %@.";
+"Check for Updates…" = "Buscar actualizaciones…";
+"What's new" = "Novedades";
+"Updates come from the Mac App Store." = "Las actualizaciones llegan desde el Mac App Store.";
+"Help and feedback" = "Ayuda y comentarios";
+"Report a problem" = "Informar de un problema";
+"On GitHub. Please say your macOS version and which Hidden Bar you use." = "En GitHub. Indica tu versión de macOS y qué Hidden Bar usas.";
+"Email" = "Correo electrónico";
+"Source code" = "Código fuente";
+"Free and open source, MIT license." = "Gratis y de código abierto, con licencia MIT.";
+"Made by Console Labs" = "Hecho por Console Labs";
+
+/* Pinned sections (beta), Icons */
+"Pinned sections (beta)" = "Secciones fijas (beta)";
+"Keeps each app in the section you pick in Icons, also after it restarts. Applies at the next collapse." = "Mantiene cada app en la sección que elijas en Iconos, también después de que se reinicie. Se aplica la próxima vez que se contraiga la barra.";
+"Turn On" = "Activar";
+"Pinned sections is off" = "Las secciones fijas están desactivadas";
+"Icons follow where macOS puts them. Turn on Pinned sections (beta) in Advanced to choose a section for each app." = "Los iconos se quedan donde los pone macOS. Activa Secciones fijas (beta) en Avanzado para elegir una sección para cada app.";
+"Each app stays in the section you pick, also after it restarts. ⌘-dragging an icon across the arrow moves it too. Ignore drags keeps an app in its section even when its icon moves on its own (SwiftBar, BitBar)." = "Cada app se queda en la sección que elijas, también después de reiniciarse. Arrastrar un icono con ⌘ al otro lado de la flecha también la cambia de sección. Ignorar arrastres mantiene una app en su sección aunque su icono se mueva solo (SwiftBar, BitBar).";
+"No apps yet" = "Todavía no hay apps";
+"Apps with a menu bar icon appear here after the bar collapses once." = "Las apps con icono en la barra de menús aparecen aquí cuando la barra se contrae por primera vez.";
+
+/* Icons pane: names of macOS services and the "macOS" caption */
+"Widgets and Live Activities" = "Widgets y actividades en directo";
+"Calendar" = "Calendario";
+"AirDrop and Sharing" = "AirDrop y Compartir";
+"Shortcuts" = "Atajos";
+"Photos" = "Fotos";
+"Printing" = "Impresión";
+"Screen Sharing" = "Compartir pantalla";
+"iPhone and iPad Apps" = "Apps de iPhone y iPad";
+"Background Items" = "Ítems en segundo plano";
+"Wi-Fi" = "Wi-Fi";
+"macOS" = "macOS";
+"Reset" = "Restablecer";
+"Reset all to visible" = "Restablecer todo a visible";
+"Shows every app, including ones that are not running now." = "Muestra todas las apps, incluidas las que no están en ejecución ahora.";
+"Ignore drags" = "Ignorar arrastres";
+"Ignore drags keeps this app in its section even when its icon moves on its own (SwiftBar, BitBar). Dragging then changes nothing; the popup still does." = "Ignorar arrastres mantiene esta app en su sección aunque su icono se mueva solo (SwiftBar, BitBar). Arrastrar ya no cambia nada; el menú desplegable sí.";
+"Remove" = "Eliminar";
+"Not running" = "No está en ejecución";
+"Visible" = "Visible";
+"Show Everything" = "Mostrar todo";
+"Your menu bar is full" = "Tu barra de menús está llena";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS ha movido la flecha de Hidden Bar al botón «. Haz clic en « para llegar a ella o usa el atajo de Hidden Bar. Para que la flecha siga a la vista, mueve algunos iconos a la izquierda de la flecha.";
+"Some icons are in the « button" = "Algunos iconos están en el botón «";
+"Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Algunos iconos no caben en la barra de menús, así que macOS los ha movido a su propio botón «. Haz clic en « para verlos. Para hacer sitio, mueve los iconos que uses poco a la sección de siempre ocultos.";
+"Also used by %@" = "También lo usa %@";
+"Show or hide icons" = "Mostrar u ocultar iconos";
+"Ask Me" = "Preguntarme";
+"Show It" = "Mostrarlo";
+"Hide It" = "Ocultarlo";
+"When an app adds a new icon" = "Cuando una app añade un icono nuevo";
+"Ask puts a dot on the arrow and keeps the icon shown until you choose." = "Preguntarme pone un punto en la flecha y mantiene el icono visible hasta que elijas.";
+"NEW" = "NUEVO";
+"Not chosen yet" = "Sin elegir todavía";
+"Not chosen yet. Not running now." = "Sin elegir todavía. No está en ejecución ahora.";
+"New in your menu bar" = "Nuevo en tu barra de menús";
+"%d new apps in your menu bar" = "%d apps nuevas en tu barra de menús";
+"Choose once. Hidden Bar remembers, also after the app or your Mac restarts." = "Elige una vez. Hidden Bar lo recuerda, también después de reiniciar la app o tu Mac.";
+"Not running now. It stays shown until you choose." = "No está en ejecución ahora. Seguirá visible hasta que elijas.";
+"Added %d icons. They show or hide together." = "Ha añadido %d iconos. Se muestran u ocultan juntos.";
+"Added an icon %@" = "Ha añadido un icono %@";
+"just now" = "ahora mismo";
+"Show" = "Mostrar";
+"Hide" = "Ocultar";
+"More" = "Más";
+"Always hide" = "Ocultar siempre";
+"Kept" = "Mantenido";
+"Not sure? It stays shown until you choose." = "¿No lo tienes claro? Seguirá visible hasta que elijas.";
+"Settings…" = "Ajustes…";
+"and %d more" = "y %d más";
+"Hide All" = "Ocultar todos";
+"Show All" = "Mostrar todos";
+"Show leaves a new icon where macOS puts it. Nothing is asked." = "Mostrarlo deja un icono nuevo donde lo pone macOS. No se pregunta nada.";
+"Hide moves a new icon to Hidden at once. Nothing is asked." = "Ocultarlo pasa un icono nuevo a Oculto al momento. No se pregunta nada.";
+"Find a hidden icon" = "Buscar un icono oculto";
+"Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Abre un buscador bajo la flecha. Escribe unas letras y pulsa Retorno para abrir el menú de esa app.";
+"Find a Hidden Icon..." = "Buscar un icono oculto...";
+"Open" = "Abrir";
+"Opening…" = "Abriendo…";
+"Open its menu" = "Abrir su menú";
+"Keep shown" = "Mantener visible";
+"Always hide" = "Ocultar siempre";
+"%@ is shown in the menu bar now." = "%@ ya se muestra en la barra de menús.";
+"%@ is not running." = "%@ no está en ejecución.";
+"Only hidden icons are listed. Shown icons are already one click away." = "Solo aparecen los iconos ocultos. Los visibles ya están a un clic.";
+"No hidden icon matches \"%@\"" = "Ningún icono oculto coincide con «%@»";
+"Nothing is hidden right now" = "Ahora mismo no hay nada oculto";
+"Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Mantén pulsada ⌘ y arrastra un icono a la izquierda de la flecha, o elige secciones en Ajustes.";
+"Open Menu Bar Apps" = "Abrir apps de la barra de menús";
+"It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Lee qué apps hay en la barra de menús y abre sus menús. Nunca lee lo que hay en tu pantalla.";
+"%@ can't be opened from here" = "%@ no se puede abrir desde aquí";
+"macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS oculta Concentración, Siri y En reproducción cada vez que Hidden Bar oculta iconos. Haz clic en la flecha para mostrarlo todo.";
+"Hidden Bar is not hiding icons right now" = "Hidden Bar no está ocultando iconos ahora mismo";
+"Every icon is already in the menu bar, so there is nothing to find. Open Settings to see why." = "Todos los iconos están ya en la barra de menús, así que no hay nada que buscar. Abre Ajustes para ver por qué.";
+"Its icon does not answer Accessibility. Click the arrow to show everything, then click its icon." = "Su icono no responde a Accesibilidad. Haz clic en la flecha para mostrarlo todo y luego haz clic en su icono.";
+"Presenting" = "Presentando";
+"Paused" = "En pausa";
+"Couldn't hide" = "No se pudo ocultar";
+"+%d more" = "+%d más";
+"Presentation mode is on" = "El modo presentación está activado";
+"Started because \"%@\" is mirrored. Ends when mirroring stops." = "Se activó porque la pantalla «%@» está duplicada. Termina cuando deja de duplicarse.";
+"Started because a display is mirrored. Ends when mirroring stops." = "Se activó porque hay una pantalla duplicada. Termina cuando deja de duplicarse.";
+"Started by you. It stays on until you stop it." = "Lo activaste tú. Sigue activado hasta que lo detengas.";
+"Hidden now: 1 app" = "Ocultas ahora: 1 app";
+"Hidden now: %d apps" = "Ocultas ahora: %d apps";
+"1 sensitive app stays hidden even if you click the arrow" = "1 app sensible sigue oculta aunque hagas clic en la flecha";
+"%d sensitive apps stay hidden even if you click the arrow" = "%d apps sensibles siguen ocultas aunque hagas clic en la flecha";
+"Stop Presenting" = "Dejar de presentar";
+"macOS's own items stay." = "Los elementos propios de macOS se mantienen.";
+"Hiding paused: camera or microphone in use" = "Ocultación en pausa: cámara o micrófono en uso";
+"Nothing is hidden right now, sensitive apps included. macOS 27 hides the capsule that names the app using your camera or microphone along with other icons, so Hidden Bar shows every icon when one turns on." = "Ahora mismo no hay nada oculto, ni siquiera las apps sensibles. macOS 27 oculta, junto con otros iconos, la cápsula que indica qué app usa tu cámara o micrófono, así que Hidden Bar muestra todos los iconos cuando se activa uno de ellos.";
+"To keep apps out of a shared screen during a call:" = "Para que no salgan apps en una pantalla compartida durante una llamada:";
+"Share one window, not the whole screen" = "Comparte una ventana, no toda la pantalla";
+"The menu bar is not in the picture." = "La barra de menús no sale en la imagen.";
+"Quit sensitive apps before the call" = "Cierra las apps sensibles antes de la llamada";
+"Hidden Bar will not quit apps for you." = "Hidden Bar no cerrará apps por ti.";
+"Resumes on its own." = "Se reanuda sola.";
+"Hide again" = "Volver a ocultar";
+"Hidden Bar could not hide your icons" = "Hidden Bar no ha podido ocultar tus iconos";
+"macOS did not accept the request, so every icon is showing. Stop presentation mode and start it again, or quit the sensitive apps first." = "macOS no ha aceptado la petición, así que se muestran todos los iconos. Detén el modo presentación y vuelve a iniciarlo, o cierra antes las apps sensibles.";
+"1 app stays hidden" = "1 app sigue oculta";
+"%d apps stay hidden" = "%d apps siguen ocultas";
+"Stop Presentation Mode" = "Detener el modo presentación";
+"Start Presentation Mode" = "Iniciar el modo presentación";
+"Presentation mode" = "Modo presentación";
+"Turn on automatically" = "Activar automáticamente";
+"When a display is mirrored." = "Cuando se duplica una pantalla.";
+"Sensitive apps" = "Apps sensibles";
+"Stay hidden while presenting, even when you click the arrow, except while hiding is paused for the camera or microphone." = "Siguen ocultas mientras presentas, aunque hagas clic en la flecha, salvo cuando la ocultación está en pausa por la cámara o el micrófono.";
+"Every third-party app icon is hidden. macOS's own items stay." = "Se ocultan los iconos de todas las apps de terceros. Los elementos propios de macOS se mantienen.";
+"Click Presenting to see how many apps are hidden, or to stop." = "Haz clic en Presentando para ver cuántas apps están ocultas o para detenerlo.";
+"If the camera or microphone turns on, hiding pauses once so macOS can show which app uses it." = "Si se activa la cámara o el micrófono, la ocultación se pausa una vez para que macOS pueda mostrar qué app lo usa.";
+"Hiding keeps going when the camera or microphone turns on, as set in Settings." = "La ocultación continúa cuando se activa la cámara o el micrófono, según lo configurado en Ajustes.";
+"Got it" = "Entendido";
+"How it works" = "Cómo funciona";
+"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Inícialo con el atajo de arriba, con el menú de clic derecho de la flecha o automáticamente cuando se duplica una pantalla.";
+"While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Mientras está activado, se ocultan los iconos de todas las apps de terceros. Los elementos propios de macOS se mantienen. Los gestos para mostrar iconos y la pregunta sobre apps nuevas quedan en espera.";
+"\"Find a hidden icon\" leaves sensitive apps out of its list too." = "«Buscar un icono oculto» también deja fuera de su lista las apps sensibles.";
+"If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Si «Mostrar todos los iconos cuando se activa el micrófono o la cámara» está activado, una cámara o un micrófono que se active mientras presentas pausa la ocultación una vez, para que macOS pueda mostrar qué app lo usa. Mientras tanto no se oculta nada, ni siquiera las apps sensibles. La ocultación se reanuda cuando haces clic en Volver a ocultar o contraes la barra, o cuando se apagan la cámara y el micrófono. Si la cámara o el micrófono ya estaban activados al empezar, no se pausa. Con el interruptor desactivado, la ocultación nunca se pausa.";
+"Stop it from the Presenting capsule, the shortcut, or the right-click menu. An automatic start also ends when mirroring stops." = "Detenlo desde la cápsula Presentando, con el atajo o desde el menú de clic derecho. Si se activó automáticamente, también termina cuando la pantalla deja de duplicarse.";
+"Edit..." = "Editar...";
+"None" = "Ninguna";
+"Choose the apps that stay hidden while presenting, even when you click the arrow, except while hiding is paused for the camera or microphone." = "Elige las apps que siguen ocultas mientras presentas, aunque hagas clic en la flecha, salvo cuando la ocultación está en pausa por la cámara o el micrófono.";
+"Apps with a menu bar icon appear here once Hidden Bar has seen them." = "Las apps con icono en la barra de menús aparecen aquí cuando Hidden Bar las ha visto.";
+"Right-click on the arrow" = "Clic derecho en la flecha";
+"Show menu" = "Mostrar menú";
+"Show always-hidden icons" = "Mostrar iconos siempre ocultos";
+"Option-right-click the arrow to open the menu." = "Haz clic derecho con Opción en la flecha para abrir el menú.";
+"Hidden Bar %@ is running. Quit it and switch to this version?" = "Hidden Bar %@ está abierto. ¿Cerrarlo y cambiar a esta versión?";
+"Only one Hidden Bar can run at a time. The older version stays where it is until you choose otherwise." = "Solo puede ejecutarse un Hidden Bar a la vez. La versión anterior se queda donde está hasta que decidas lo contrario.";
+"Hidden Bar could not move the App Store copy to the Trash" = "Hidden Bar no ha podido trasladar la copia del App Store a la Papelera";
+"Drag it to the Trash in Finder instead:\n%@" = "Arrástrala a la Papelera desde el Finder:\n%@";
+"a temporary folder" = "una carpeta temporal";
+"Quit this App Store version and move it to the Trash first. Homebrew does not install over it." = "Primero sal de esta versión del App Store y trasládala a la Papelera. Homebrew no instala encima de ella.";
+"Hiding is paused" = "La ocultación está en pausa";
+"macOS hides these icons whatever Hidden Bar allows: %@. They sit right of the arrow, so the pause switch in Advanced keeps everything visible while they are there." = "macOS oculta estos iconos, permita lo que permita Hidden Bar: %@. Están a la derecha de la flecha, así que el interruptor de pausa de Avanzado mantiene todo visible mientras estén ahí.";
+"icons with no name" = "iconos sin nombre";
+"Nothing to hide" = "Nada que ocultar";
+"Every icon is right of the arrow, so there is nothing to hide. Hold Command and drag the arrow to the right of the icons you want to hide." = "Todos los iconos están a la derecha de la flecha, así que no hay nada que ocultar. Mantén pulsada la tecla Comando y arrastra la flecha a la derecha de los iconos que quieras ocultar.";
+
+/* Language */
+"Language" = "Idioma";
+"App language" = "Idioma de la app";
+"System (follow macOS)" = "Sistema (igual que macOS)";
+"Takes effect after Hidden Bar restarts." = "Se aplica cuando Hidden Bar se reinicia.";
+"Restart Hidden Bar to apply the new language." = "Reinicia Hidden Bar para aplicar el nuevo idioma.";
+"Restart Now" = "Reiniciar ahora";
+"Later" = "Más tarde";
+"Restore settings from the App Store version" = "Restaurar los ajustes de la versión del App Store";
+"Copies the settings the App Store version saved into this version. Your current settings are replaced." = "Copia en esta versión los ajustes que guardó la versión del App Store. Se sustituyen tus ajustes actuales.";
+"Restore…" = "Restaurar…";
+"Restore your settings from the App Store version?" = "¿Restaurar tus ajustes de la versión del App Store?";
+"This replaces the settings you have now with the ones the App Store version saved." = "Se sustituirán los ajustes que tienes ahora por los que guardó la versión del App Store.";
+"Restore" = "Restaurar";
+"Settings restored: %d" = "Ajustes restaurados: %d";
+"macOS blocks hiding on this version" = "macOS impide ocultar iconos en esta versión";
+"This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Esta versión de macOS impide que Hidden Bar oculte iconos de la barra de menús, así que todos los iconos siguen visibles. Tus ajustes se conservan.";
