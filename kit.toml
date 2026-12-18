@@ -3,6 +3,12 @@
 [repo]
 profile = "public-app"
 
+# Keep repokit's own agent folders (.agents/, .claude/, .codex/, .cursor/, .gemini/) out of git.
+agent_files = "local"
+
+# Changelog fragments live here; only release PRs edit CHANGELOG.md.
+changelog_dir = ".changes/"
+
 # Protected paths where changes are hard to undo. Keep these in step with the protected-paths
 # table in AGENTS.md. Harness paths (scripts/, .github/, .githooks/, .claude/, .agents/,
 # .codex/, .gemini/, .repokit/, .cursor/rules/, .gitattributes, kit.toml) are guarded automatically.
@@ -20,7 +26,7 @@ protected_paths = [
 # via --allow-harness-change=<head sha>.
 maintainers = ["tieubao"]
 
-# Product code paths that should carry a changelog fragment under changelog.d/ when user-facing
+# Product code paths that should carry a changelog fragment under .changes/ when user-facing
 # behavior changes; only release pull requests edit CHANGELOG.md directly.
 changelog_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
 

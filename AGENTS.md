@@ -40,7 +40,14 @@ Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit
 - `.github/workflows/repokit.yml` runs `pr-checks` on `pull_request_target` (CI-01) using base scripts only. `.github/workflows/ci.yml` runs both schemes on GitHub-hosted runners only (CI-03, CI-09).
 - Every script and workflow needs an owner in `docs/team/OWNERS.md` (`bash scripts/check-owners.sh`, CI-05).
 - Skills in `.claude/skills/`: `ship-pr`, `write-proof`, `ui-change`, `repokit-adopt`, `repokit-check` (BLD-05).
-- Lessons: `.claude/memory/MEMORY.md` via `scripts/agent-lessons.sh` (BLD-04). Docs: `docs/SYSTEM-DESIGN.md` (DSN-01), `docs/ARCHITECTURE.md`, `docs/product/design/guideline.md` (DSN-02), `docs/team/release.md` (REL-04), `docs/RUNBOOK.md`.
+- Lessons: local `.claude/memory/MEMORY.md` via `scripts/agent-lessons.sh` (BLD-04); team rules live in this file. Docs: `docs/SYSTEM-DESIGN.md` (DSN-01), `docs/ARCHITECTURE.md`, `docs/product/design/guideline.md` (DSN-02), `docs/team/release.md` (REL-04), `docs/RUNBOOK.md`.
+
+## Host test boundary
+
+- App-hosted `HiddenTests` and launching `Hidden Bar.app` never run on a live host such as the Mini. They start a second Hidden Bar on the desktop (extra menu bar icon, permission prompts, shared `UserDefaults`).
+- Only `HiddenBarTests` may run on a live host: `scripts/test.sh --unit-only` (both schemes, never launches the app).
+- UI checks and app-hosted `HiddenTests` run in a Lume VM (`hb-macos2721`/`hb-macos274`) with `scripts/test.sh --allow-app-host`, or in CI.
+- `scripts/test.sh` exits 2 before `xcodebuild` unless `CI=true`, `--unit-only`, or the opt-in is set. Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Never hand-run `xcodebuild test` with `-only-testing:HiddenTests`.
 
 ## Never
 
