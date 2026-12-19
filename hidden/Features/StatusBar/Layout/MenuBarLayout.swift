@@ -1372,8 +1372,12 @@ enum MenuBarPositionSync {
     static func agentAfterDrag(store: [String: Double], file: [String: Double]?,
                                cache: [String: Double]?) -> [String: Double]? {
         if let file, !draggedKeys(store: store, agent: file).isEmpty { return file }
+        // Once the committed file matches the store, the file owns the row: a
+        // stale cache falling through here would re-drag the bands on every
+        // retry and re-spread them a second time per drop.
+        if let file { return file }
         if let cache, !draggedKeys(store: store, agent: cache).isEmpty { return cache }
-        return file ?? cache
+        return cache ?? file
     }
 
     static func pointerMoved(from start: CGPoint, to end: CGPoint) -> Bool {
