@@ -552,7 +552,10 @@ final class MultiDisplayLayoutTests: XCTestCase {
                                           running: ["com.saved", "com.unknown"],
                                           memory: memory, pinned: pinned, pins: true)
         engine.collapse { _ in }
-        XCTAssertEqual(visibility.requests.first?.bundles, ["com.dwarvesv.minimalbar", "com.visible"])
+        // An unknown running app stays shown meanwhile; it owns no icon, so the
+        // allow list carrying it has no effect.
+        XCTAssertEqual(visibility.requests.first?.bundles,
+                       ["com.dwarvesv.minimalbar", "com.unknown", "com.visible"])
         // The overflowing read never listed the icon, so nothing was observed and
         // the pin is all there is to go on.
         XCTAssertEqual(pinned.sections["com.saved"], .hidden)

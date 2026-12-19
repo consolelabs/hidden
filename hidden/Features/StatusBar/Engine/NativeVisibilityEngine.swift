@@ -1192,7 +1192,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 && !MenuBarLayoutResolver.systemItemOwners.contains(bundle) {
                 // A launch or overflow can leave an app out of the read. Its
                 // saved section wins; unknown apps stay visible.
-                layout.sections[bundle] = self.rememberedSection(of: bundle)
+                layout.sections[bundle] = self.knownOrVisibleSection(of: bundle)
             }
             let logSuffix = separatorNote.isEmpty ? "" : "; \(separatorNote), read incomplete \(layout.isIncomplete)"
             nativeVisibilityVerbose(
@@ -1219,6 +1219,25 @@ final class NativeVisibilityEngine: MenuBarEngine {
             body(layout)
             if layout.isIncomplete {
                 self.scheduleOverflowReads()
+            }
+        }
+        switch readScope {
+        case .partial(let bundles):
+            inventory.snapshot(onlyBundles: bundles) { [weak self] partial in
+                guard let self else { return }
+                var merged = self.lastInventorySnapshot.filter { item in
+                    guard let bundle = item.bundleIdentifier else { return true }
+                    return !bundles.contains(bundle)
+                }
+                merged.append(contentsOf: partial)
+                self.lastInventorySnapshot = merged
+                applyInventory(merged)
+            }
+        case .full:
+            inventory.snapshot { [weak self] inventory in
+                guard let self else { return }
+                self.lastInventorySnapshot = inventory
+                applyInventory(inventory)
             }
         }
     }
@@ -1262,25 +1281,6 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 for bundle in found.keys.sorted() {
                     self.launchRead(bundle, items: found[bundle]!, boundary: boundary)
                 }
-            }
-        }
-        switch readScope {
-        case .partial(let bundles):
-            inventory.snapshot(onlyBundles: bundles) { [weak self] partial in
-                guard let self else { return }
-                var merged = self.lastInventorySnapshot.filter { item in
-                    guard let bundle = item.bundleIdentifier else { return true }
-                    return !bundles.contains(bundle)
-                }
-                merged.append(contentsOf: partial)
-                self.lastInventorySnapshot = merged
-                applyInventory(merged)
-            }
-        case .full:
-            inventory.snapshot { [weak self] inventory in
-                guard let self else { return }
-                self.lastInventorySnapshot = inventory
-                applyInventory(inventory)
             }
         }
     }
@@ -1931,6 +1931,16 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
     }
 
+    // The section of an app no read lists yet and the table does not know: it
+    // stays shown until a read places it. `rememberedSection` answers the new
+    // app section for it, which a collapsed hold would drop from its allow list.
+    private func knownOrVisibleSection(of bundle: String) -> MenuBarSection {
+        if pinsSections() {
+            return pinnedSections.sections[bundle] ?? .visible
+        }
+        return sectionMemory.sections[bundle] ?? .visible
+    }
+
     // A held restriction allows only the apps it was given, so an app that
     // starts meanwhile would be hidden wherever macOS puts its icon (new icons,
     // login items that start after Hidden Bar, an app quit at the last read).
@@ -2164,8 +2174,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
         var tableChanged = false
         if pinsSections() {
             var read: [String: MenuBarSection] = [bundle: section]
-            // Only an app the held list allows reports a fresh position.
-            if assertionBundles.contains(bundle) {
+            // Only an app the held list allows reports a fresh position. An app
+            // the table does not know yet reports one too: its found items are
+            // the only position it has, and an overflowing read can leave it
+            // out of the held list (a missed app is filled as a new app).
+            if assertionBundles.contains(bundle) || pinnedSections.sections[bundle] == nil {
                 let resolved = MenuBarLayoutResolver.resolve(inventory: found, separatorFrame: boundary,
                                                              alwaysHiddenSeparatorFrame: nil, displays: displays(),
                                                              isLTR: isLTR(), excludingBundle: ownBundleIdentifier)
