@@ -1457,6 +1457,7 @@ enum MenuBarPositionSync {
         pendingPinSectionNotify = false
         soloDragAdoptCommitted = false
         mirrorStableAgent = nil
+        mirrorCommittedSession = false
         let store = sanitizePositionTable(storeOverride ?? UserDefaultsMenuBarPositions().values)
         dragSessionStoreSnapshot = store
         dragSessionAgentSnapshot = agent
@@ -2232,6 +2233,11 @@ enum MenuBarPositionSync {
     /// when this table is unchanged, so a settled reflow is what gets saved.
     private static var mirrorStableAgent: [String: Double]?
 
+    /// True once a drag session's drop has been mirrored. Retries after that
+    /// commit re-run the re-pin and the repairs and flip sections again, which
+    /// made one drop land as two or three writes; the session owns one mirror.
+    private static var mirrorCommittedSession = false
+
     /// After a drag lands: MenuBarAgent's settled coordinates are the truth.
     /// Copy them key for key into the store, let the region follow the drop
     /// (re-pin the dragged bundle from its drop position), move an icon back
@@ -2243,6 +2249,7 @@ enum MenuBarPositionSync {
     static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
         guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
         guard !isMenuBarDragInProgress() else { return (nil, false) }
+        guard !mirrorCommittedSession else { return (nil, false) }
         let agent = sanitizePositionTable(agent)
         let defaults = UserDefaultsMenuBarPositions()
         let storeBefore = sanitizePositionTable(defaults.values)
@@ -2284,8 +2291,11 @@ enum MenuBarPositionSync {
                                            storeBefore: storeBefore,
                                            successLog: "MenuBarOrder: mirrored MenuBarAgent after drag")
         if changed {
+            mirrorCommittedSession = true
             suppressIdleRestoreUntil = Date().timeIntervalSinceReferenceDate + 2
             deliverPendingPinSectionNotify()
+            AppLog.publicDiagnostic(
+                "MenuBarOrder: region refresh after drop bundle=\(bundle ?? "nil")")
             onMirrorCommitted?()
         }
         return (bundle, changed)
