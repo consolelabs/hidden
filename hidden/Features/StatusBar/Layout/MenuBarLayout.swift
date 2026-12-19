@@ -2302,14 +2302,20 @@ enum MenuBarPositionSync {
         let changed = commitPositionLayout(result: result, agentBaseline: agent,
                                            storeBefore: storeBefore,
                                            successLog: "MenuBarOrder: mirrored MenuBarAgent after drag")
+        // The session's drop is done once the row or the regions saved. A drop
+        // that landed where the row already was still re-zones the tuck
+        // regions: deliver then too, or the engine waits for the next changed
+        // commit and the regions look stale (one drop used to leave the tuck
+        // zones unchanged for seconds).
+        guard changed || regionsChanged else { return (bundle, false) }
+        mirrorCommittedSession = true
         if changed {
-            mirrorCommittedSession = true
             suppressIdleRestoreUntil = Date().timeIntervalSinceReferenceDate + 2
-            deliverPendingPinSectionNotify()
-            AppLog.publicDiagnostic(
-                "MenuBarOrder: region refresh after drop bundle=\(bundle ?? "nil")")
-            onMirrorCommitted?()
         }
+        deliverPendingPinSectionNotify()
+        AppLog.publicDiagnostic(
+            "MenuBarOrder: region refresh after drop bundle=\(bundle ?? "nil")")
+        onMirrorCommitted?()
         return (bundle, changed)
     }
 
