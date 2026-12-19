@@ -2259,8 +2259,11 @@ enum MenuBarPositionSync {
         let pins = UserDefaultsPinnedSections().sections
         let pinnedBundles = Set(pins.keys)
         var table = agent
-        if movedControlKeys(store: storeBefore, agent: agent).isEmpty {
-            // An icon drag nudges the controls; that nudge is not saved.
+        _ = movedControlKeys(store: storeBefore, agent: agent)
+        if !sessionExpectsControlBoundaryAdopt {
+            // An icon drag nudges the controls; that nudge is not saved. The
+            // press began on a control only when the session says so, which is
+            // the one case where the agent's control move is the drop.
             for key in [arrowKey, separatorKey] where storeBefore[key] != nil {
                 table[key] = storeBefore[key]
             }
