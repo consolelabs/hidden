@@ -1456,6 +1456,7 @@ enum MenuBarPositionSync {
         postDragRenumberGeneration &+= 1
         pendingPinSectionNotify = false
         soloDragAdoptCommitted = false
+        mirrorStableAgent = nil
         let store = sanitizePositionTable(storeOverride ?? UserDefaultsMenuBarPositions().values)
         dragSessionStoreSnapshot = store
         dragSessionAgentSnapshot = agent
@@ -2211,9 +2212,20 @@ enum MenuBarPositionSync {
             AppLog.publicDiagnostic("MenuBarOrder: mirror attempt blocked: accept window closed")
             return false
         }
+        // MenuBarAgent keeps animating a reflow for a moment after the drop.
+        // Mirror only once two consecutive reads agree, so the settled table
+        // wins instead of a half-reflowed one.
+        if mirrorStableAgent != agent {
+            mirrorStableAgent = agent
+            return false
+        }
         let (_, changed) = applyMirrorFromAgent(agent: agent)
         return changed
     }
+
+    /// Last agent table read by a mirror attempt. The next attempt mirrors only
+    /// when this table is unchanged, so a settled reflow is what gets saved.
+    private static var mirrorStableAgent: [String: Double]?
 
     /// After a drag lands: MenuBarAgent's table is the truth. Mirror its order
     /// into the store, re-spread every band so a reflow cannot compress icons
