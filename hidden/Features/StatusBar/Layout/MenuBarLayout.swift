@@ -2249,13 +2249,12 @@ enum MenuBarPositionSync {
     private static var mirrorCommittedSession = false
 
     /// After a drag lands: MenuBarAgent's settled coordinates are the truth.
-    /// Copy them key for key into the store so an icon drag never renumbers
-    /// the row. A control drag moves a band boundary instead, so the bands
-    /// re-slot around the new boundary while keeping their dropped order.
-    /// Then re-save every icon's region from the final positions: an icon
-    /// whose number now sits in another band belongs to that band. Keep the
-    /// saved arrow/separator when only an icon was dragged (the agent nudges
-    /// them during an icon drag and saving that nudge would reorder the bar).
+    /// Copy them key for key into the store so a drag never renumbers the
+    /// row. The agent's arrow/separator numbers are the new band boundaries:
+    /// they save with the row, and every icon's region is re-saved against
+    /// them, so an icon whose number now sits in another band belongs to that
+    /// band. A control drag additionally re-slots the bands beside the moved
+    /// boundary, keeping their dropped order.
     @discardableResult
     static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
         guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
@@ -2268,14 +2267,6 @@ enum MenuBarPositionSync {
         let pinnedBundles = Set(pins.keys)
         var table = agent
         let controlMoves = movedControlKeys(store: storeBefore, agent: agent)
-        if !sessionExpectsControlBoundaryAdopt {
-            // An icon drag nudges the controls; that nudge is not saved. The
-            // press began on a control only when the session says so, which is
-            // the one case where the agent's control move is the drop.
-            for key in [arrowKey, separatorKey] where storeBefore[key] != nil {
-                table[key] = storeBefore[key]
-            }
-        }
         let sessionKeys = keysKeptFromDrag(keysMovedSinceDragSession(in: agent))
             .filter { isDragCandidateIconKey($0) }
         let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
