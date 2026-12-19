@@ -110,10 +110,14 @@ private final class FakeVisibility: NativeVisibilityProviding {
         settled.removeAll()
     }
 
+    // Set: every activation fails with it before `activate` returns.
+    var failsAtOnce: Error?
+
     func activate(allowedSystemItems: [Int],
                   allowedBundleIdentifiers: [String],
                   completion: @escaping (Result<NativeVisibilityAssertion, Error>) -> Void) {
         requests.append(Request(systemItems: allowedSystemItems, bundles: allowedBundleIdentifiers, completion: completion))
+        if let error = failsAtOnce { completion(.failure(error)) }
     }
 
     @discardableResult
@@ -6197,6 +6201,282 @@ final class PauseHidingAlwaysHiddenTests: XCTestCase {
         XCTAssertTrue(held.isInvalidated)
         XCTAssertNil(engine.currentHold)
         XCTAssertEqual(visibility.requests.count, 1)
+    }
+}
+
+// An expanded bar that overflows lists only the icons that fit: macOS keeps the
+// rest out of Accessibility. An app already running when Hidden Bar started,
+// whose icon sat in that overflow, was never placed: no launch read follows
+// for it, and every collapse overflows the same way.
+final class OverflowMissedAppsTests: XCTestCase {
+    private let own = "com.dwarvesv.minimalbar"
+    private let chevron = MenuBarInventoryItem(bundleIdentifier: "com.apple.MenuBarAgent",
+                                               frame: CGRect(x: 1700, y: 0, width: 24, height: 24),
+                                               systemIdentifier: "menu-bar-overflow-indicator")
+    private var items: FakeItems!
+    private var inventory: FakeInventory!
+    private var visibility: FakeVisibility!
+    private var observed: InMemorySectionMemory!
+    private var table: InMemorySectionMemory!
+    private var time: ManualTime!
+    private var running: Set<String> = []
+    private var launchReads: [(layout: MenuBarLayout, inventory: [MenuBarInventoryItem])] = []
+    private var unrestrictedReads: [MenuBarLayout] = []
+    private var scheduledReads = 0
+
+    override func setUp() {
+        super.setUp()
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        scheduledReads = 0
+        items = FakeItems()
+        inventory = FakeInventory()
+        visibility = FakeVisibility()
+        observed = InMemorySectionMemory()
+        table = InMemorySectionMemory()
+        time = ManualTime()
+        running = ["com.hidden", "com.visible", "com.wireguard", "com.fantastical.helper"]
+        launchReads = []
+        unrestrictedReads = []
+    }
+
+    override func tearDown() {
+        NativeVisibilityEngine.debugResetHidingBlockedByOS()
+        super.tearDown()
+    }
+
+    private func makeEngine(pins: Bool = true) -> NativeVisibilityEngine {
+        let items = self.items!
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] },
+                                            runningBundleIdentifiers: { [unowned self] in running },
+                                            isLTR: { true },
+                                            sectionMemory: observed, pinnedSections: table, pinsSections: { pins })
+        engine.scheduleLaunchRead = { [unowned self] in scheduledReads += 1; time.after($0, $1) }
+        engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
+        engine.onUnrestrictedRead = { [unowned self] layout, _ in unrestrictedReads.append(layout) }
+        return engine
+    }
+
+    // The expanded bar overflows: the two apps right of the visible one are not listed.
+    private func collapseOverflowing(_ engine: NativeVisibilityEngine) {
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+    }
+
+    // Collapsed, the bar has room: macOS lists every allowed icon again.
+    private func makeRoom() {
+        inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400),
+                           item("com.wireguard", x: 1450), item("com.fantastical.helper", x: 1500)]
+    }
+
+    // Given apps that were running before Hidden Bar started, with their icons in the overflow
+    // When the bar collapses and the restriction makes room
+    // Then one read finds them, and the table and the catalog hook list them
+    func testAppsAnOverflowingReadMissedAreFoundOnceTheRestrictionMakesRoom() {
+        let engine = makeEngine()
+        collapseOverflowing(engine)
+        XCTAssertEqual(unrestrictedReads.last?.sections.keys.sorted(), ["com.hidden", "com.visible"],
+                       "the overflowing read cannot see them")
+        XCTAssertNil(table.sections["com.wireguard"])
+        XCTAssertEqual(visibility.requests.last?.bundles,
+                       [own, "com.fantastical.helper", "com.visible", "com.wireguard"],
+                       "unknown running apps stay shown meanwhile")
+
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 1)
+        XCTAssertEqual(inventory.snapshots, reads + 1, "one read of the whole bar")
+        XCTAssertEqual(table.sections["com.wireguard"], .visible)
+        XCTAssertEqual(table.sections["com.fantastical.helper"], .visible)
+        XCTAssertEqual(launchReads.map { $0.layout.sections.keys.sorted() },
+                       [["com.fantastical.helper"], ["com.wireguard"]], "Settings › Icons hears of both")
+        XCTAssertEqual(engine.layout?.sections["com.wireguard"], .visible)
+
+        time.advance(to: 60)
+        XCTAssertEqual(inventory.snapshots, reads + 1, "no read after that")
+    }
+
+    // Given a read that does not overflow
+    // When the bar collapses
+    // Then no extra read is scheduled
+    func testACompleteReadSchedulesNothing() {
+        let engine = makeEngine()
+        makeRoom()
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        let reads = inventory.snapshots
+        time.advance(to: 60)
+        XCTAssertEqual(inventory.snapshots, reads)
+        XCTAssertTrue(launchReads.isEmpty)
+    }
+
+    // Given apps the table already places
+    // When an overflowing read misses them and the follow-up read finds them
+    // Then their sections are left alone: a pinned choice never moves
+    func testKnownAppsAreLeftAlone() {
+        table.sections = ["com.wireguard": .hidden]
+        let engine = makeEngine()
+        collapseOverflowing(engine)
+        makeRoom()
+        time.advance(to: 60)
+        XCTAssertEqual(table.sections["com.wireguard"], .hidden)
+        XCTAssertEqual(launchReads.map { $0.layout.sections.keys.sorted() }, [["com.fantastical.helper"]])
+    }
+
+    // Given the restriction still being activated when the follow-up read is due
+    // When it lands
+    // Then the read waits for it instead of reading a bar in flux
+    func testTheReadWaitsForTheRestriction() {
+        let engine = makeEngine()
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 1)
+        XCTAssertEqual(inventory.snapshots, reads, "nothing held yet")
+        visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 3)
+        XCTAssertEqual(inventory.snapshots, reads + 1)
+        XCTAssertEqual(table.sections["com.wireguard"], .visible)
+    }
+
+    // Given pinned sections off
+    // When an overflowing read missed an app
+    // Then the follow-up read still reports it for Settings, and it stays shown
+    func testWithoutPinnedSectionsTheAppIsReportedAndStaysShown() {
+        let engine = makeEngine(pins: false)
+        collapseOverflowing(engine)
+        makeRoom()
+        time.advance(to: 1)
+        XCTAssertEqual(launchReads.count, 2)
+        XCTAssertEqual(engine.layout?.sections["com.wireguard"], .visible)
+        XCTAssertTrue(table.sections.isEmpty)
+    }
+
+    // Given macOS 27.4 refusing the restriction for good, before the overflowing read ends
+    // When the read would schedule its follow-up reads
+    // Then none is scheduled: no restriction will ever make room
+    func testARefusalForGoodSchedulesNoFollowUpRead() {
+        let engine = makeEngine()
+        visibility.failsAtOnce = clientCoreRefusal
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+        XCTAssertEqual(scheduledReads, 0, "nothing scheduled once hiding is blocked")
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 60)
+        XCTAssertEqual(inventory.snapshots, reads)
+        XCTAssertTrue(launchReads.isEmpty)
+    }
+
+    // Given follow-up reads already scheduled by an overflowing read
+    // When macOS then refuses the restriction for good
+    // Then the pending reads stop instead of retrying until they run out
+    func testARefusalForGoodStopsPendingFollowUpReads() {
+        let engine = makeEngine()
+        inventory.items = [chevron, item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertEqual(scheduledReads, 1, "the first follow-up read is due")
+        visibility.fail(visibility.requests.count - 1, with: clientCoreRefusal)
+        XCTAssertTrue(engine.isHidingBlockedByOS)
+        let reads = inventory.snapshots
+        makeRoom()
+        time.advance(to: 60)
+        XCTAssertEqual(scheduledReads, 1, "no retry after the refusal")
+        XCTAssertEqual(inventory.snapshots, reads)
+        XCTAssertTrue(launchReads.isEmpty)
+    }
+}
+
+// A display with a notch, its right edge at x = 1000, the bar's items right of it.
+private let notchedDisplay = MenuBarDisplay(appKitFrame: CGRect(x: 0, y: 0, width: 2000, height: 1000),
+                                            primaryDisplayHeight: 1000, notch: 900...1000)
+
+// macOS 27.2.1 drops the items that no longer fit right of a notch from
+// Accessibility and lists no overflow chevron, so the read looks complete.
+final class NotchCrowdingTests: XCTestCase {
+    private func resolve(_ items: [MenuBarInventoryItem], display: MenuBarDisplay = notchedDisplay,
+                         isLTR: Bool = true, arrow: CGRect = separator) -> MenuBarLayout {
+        return MenuBarLayoutResolver.resolve(inventory: items, separatorFrame: arrow, alwaysHiddenSeparatorFrame: nil,
+                                             displays: [display], isLTR: isLTR, excludingBundle: nil)
+    }
+
+    // Given a bar whose leftmost item starts 44 points right of the notch, as measured on a full bar
+    // When it is read
+    // Then the read counts as incomplete
+    func testABarFullUpToTheNotchIsIncomplete() {
+        XCTAssertTrue(resolve([item("com.left", x: 1044), item("com.visible", x: 1400)]).isIncomplete)
+    }
+
+    // Given a bar with room for more items left of its leftmost one
+    // When it is read
+    // Then the read is complete
+    func testABarWithRoomIsComplete() {
+        XCTAssertFalse(resolve([item("com.left", x: 1200), item("com.visible", x: 1400)]).isIncomplete)
+    }
+
+    // Given a display without a notch
+    // When its items reach far left
+    // Then the read is complete: only a chevron says otherwise there
+    func testADisplayWithoutANotchIsNeverCrowded() {
+        XCTAssertFalse(resolve([item("com.left", x: 1001), item("com.visible", x: 1400)], display: mainDisplay).isIncomplete)
+    }
+
+    // Given a right-to-left menu bar, whose items extend left of the notch
+    // When its rightmost item ends 40 points left of the notch
+    // Then the read counts as incomplete, and one ending far from it does not
+    func testRightToLeftCountsTheSideLeftOfTheNotch() {
+        let arrow = CGRect(x: 600, y: 0, width: 20, height: 24)
+        XCTAssertTrue(resolve([item("com.right", x: 836), item("com.visible", x: 300)], isLTR: false, arrow: arrow).isIncomplete)
+        XCTAssertFalse(resolve([item("com.right", x: 700), item("com.visible", x: 300)], isLTR: false, arrow: arrow).isIncomplete)
+    }
+
+    // Given an app that never answered (no frame)
+    // When it is the only item near the notch
+    // Then it says nothing about the bar being full
+    func testUnreadableItemsDoNotCount() {
+        let unreadable = MenuBarInventoryItem(bundleIdentifier: "com.slow", frame: .zero, isUnreadable: true)
+        XCTAssertFalse(resolve([unreadable, item("com.visible", x: 1400)]).isIncomplete)
+    }
+
+    // Given a full bar on a notched display at launch: Hidden Bar's arrow pushed the two leftmost
+    // apps behind the notch, so the read lists neither, and they were never placed before
+    // When the bar collapses and the restriction makes room
+    // Then they stay shown meanwhile, and the read after the collapse lists them (the measured case)
+    func testAppsTheNotchPushedOutAreFoundAfterTheCollapse() {
+        let items = FakeItems()
+        let inventory = FakeInventory()
+        let visibility = FakeVisibility()
+        let table = InMemorySectionMemory()
+        let time = ManualTime()
+        var reported: [String] = []
+        let own = "com.dwarvesv.minimalbar"
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
+                                            ownBundleIdentifier: own,
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [notchedDisplay] },
+                                            runningBundleIdentifiers: { ["com.airmail", "com.istat", "com.wireguard", "com.fantastical.helper"] },
+                                            isLTR: { true },
+                                            sectionMemory: InMemorySectionMemory(), pinnedSections: table, pinsSections: { true })
+        engine.scheduleLaunchRead = { time.after($0, $1) }
+        engine.onLaunchRead = { layout, _ in reported += layout.sections.keys.sorted() }
+
+        inventory.items = [item("com.airmail", x: 1044), item("com.istat", x: 1400)]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertNil(table.sections["com.wireguard"], "the read cannot see them")
+        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.fantastical.helper", "com.istat", "com.wireguard"],
+                       "unknown running apps stay shown while the read is incomplete")
+
+        inventory.items = [item("com.wireguard", x: 1350), item("com.fantastical.helper", x: 1375), item("com.istat", x: 1400)]
+        time.advance(to: 1)
+        XCTAssertEqual(table.sections["com.wireguard"], .visible)
+        XCTAssertEqual(table.sections["com.fantastical.helper"], .visible)
+        XCTAssertEqual(reported, ["com.fantastical.helper", "com.wireguard"])
     }
 }
 

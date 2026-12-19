@@ -143,3 +143,11 @@ DerivedData/
 
 # Local build/test logs from the debugging scripts
 *.build.log
+
+# BEGIN repokit local agent files
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+# END repokit local agent files
