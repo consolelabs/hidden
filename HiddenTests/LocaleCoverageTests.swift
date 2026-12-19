@@ -32,7 +32,10 @@ final class LocaleCoverageTests: XCTestCase {
     /// True cognates: the translation is the English word. locale, then key, then why.
     static let sameInLocale: [String: [String: String]] = [
         "de": ["Version": "German uses the same word"],
-        "fr": ["Version": "French uses the same word",
+        "es": ["General": "Spanish uses the same word, as macOS's own General pane",
+               "Visible": "Spanish uses the same word",
+               "Chevron": "no common Spanish name for the shape, kept as is"],
+        "fr":["Version": "French uses the same word",
                "Photos": "French uses the same word",
                "Visible": "French uses the same word",
                "Chevron": "French uses the same word"],
