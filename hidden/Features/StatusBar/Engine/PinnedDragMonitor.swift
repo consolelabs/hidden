@@ -155,6 +155,9 @@ final class PinnedDragMonitor {
         let ax = MenuBarBand.accessibilityPoint(fromAppKit: point, primaryScreenHeight: primaryHeight)
         inventory.snapshot { items in
             let bundle = PinnedDragApply.hitBundle(at: ax, in: items, excluding: self.ownBundleIdentifier)
+            AppLog.publicDiagnostic(
+                "PinnedDrag: capture at=(\(Int(ax.x)),\(Int(ax.y))) items=\(items.count)"
+                    + " bundle=\(bundle ?? "nil")")
             MenuBarPositionSync.setPreferredDragBundle(bundle)
         }
     }

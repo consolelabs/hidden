@@ -2706,14 +2706,20 @@ enum MenuBarPositionSync {
             controlMoves.insert(key)
         }
         guard !controlMoves.isEmpty else { return [] }
-        if sessionExpectsControlBoundaryAdopt { return controlMoves }
-        // The press started on an app icon. A separator shift is MenuBarAgent's nudge.
-        if preferredDragBundle != nil { return [] }
         let movedBundles = Set(sessionIcons.compactMap { appBundle(of: $0) })
-        if movedBundles.count > 1 { return [] }
         let iconDelta = sessionIcons.map { key -> Double in
             abs((agent[key] ?? 0) - (snapshot[key] ?? agent[key] ?? 0))
         }.max() ?? 0
+        AppLog.publicDiagnostic(
+            "MenuBarOrder: route controls=\(controlMoves.sorted().joined(separator: "+"))"
+                + " expects=\(sessionExpectsControlBoundaryAdopt)"
+                + " bundle=\(preferredDragBundle ?? "nil")"
+                + " icons=\(sessionIcons.count) bundles=\(movedBundles.count)"
+                + " delta=\(iconDelta)")
+        if sessionExpectsControlBoundaryAdopt { return controlMoves }
+        // The press started on an app icon. A separator shift is MenuBarAgent's nudge.
+        if preferredDragBundle != nil { return [] }
+        if movedBundles.count > 1 { return [] }
         // A couple of points is the control's nudge. Anything larger is the
         // icon the user dropped, even when the separator moved farther.
         if iconDelta <= iconNudgeBesideControlDrag { return controlMoves }
@@ -3108,6 +3114,14 @@ enum MenuBarPositionSync {
               slot: { slotPast(alwaysEdge, positions: $0) },
               fits: { $0 > alwaysEdge + 0.001 },
               fallback: alwaysEdge + 1, step: 1)
+        if !updates.isEmpty {
+            let detail = updates.keys.sorted().map { key -> String in
+                let old = positions[key].map { String(format: "%.1f", $0) } ?? "?"
+                let next = String(format: "%.1f", updates[key] ?? 0)
+                return "\(positionLogLabel(key)) \(old)->\(next)"
+            }.joined(separator: ", ")
+            AppLog.publicDiagnostic("MenuBarOrder: section corrections \(updates.count): \(detail)")
+        }
         return updates
     }
 
