@@ -2193,12 +2193,22 @@ enum MenuBarPositionSync {
     @discardableResult
     static func attemptDragRenumberFromMenuBar() -> Bool {
         guard AppDefaults.allowsHostSideEffects else { return false }
-        guard !isMenuBarDragInProgress() else { return false }
-        guard dragSessionDidMovePointer else { return false }
+        guard !isMenuBarDragInProgress() else {
+            AppLog.publicDiagnostic("MenuBarOrder: mirror attempt blocked: drag session still open")
+            return false
+        }
+        guard dragSessionDidMovePointer else {
+            AppLog.publicDiagnostic("MenuBarOrder: mirror attempt blocked: pointer never moved")
+            return false
+        }
         let store = UserDefaultsMenuBarPositions().values
         guard let agent = agentForDragSync(store: store) else { return false }
-        guard dragLooksCommitted(agent: agent, store: store) else { return false }
+        guard dragLooksCommitted(agent: agent, store: store) else {
+            AppLog.publicDiagnostic("MenuBarOrder: mirror attempt blocked: agent drop not recorded")
+            return false
+        }
         guard dragSessionAgentSnapshot != nil || stillAcceptingDrag(until: acceptDragUntil) else {
+            AppLog.publicDiagnostic("MenuBarOrder: mirror attempt blocked: accept window closed")
             return false
         }
         let (_, changed) = applyMirrorFromAgent(agent: agent)
