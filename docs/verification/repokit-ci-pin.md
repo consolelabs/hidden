@@ -32,7 +32,6 @@ done
 Command: bash check-pin.sh
 Exit: 0
 Output:
-
 ```
 repokit.yml pins 0.12.1, checksum OK
 Controls: 33 of 33 pass (profile public-app)
@@ -49,7 +48,6 @@ Run with `bash scripts/negative-control.sh "bash check-pin.sh" "<restore both wo
 Command: bash check-pin.sh
 Exit: 1
 Output:
-
 ```
 repokit.yml pins 0.11.0, checksum OK
 repokit: kit.toml: unknown key repo.agent_files, repo.changelog_dir
