@@ -2198,20 +2198,62 @@ enum MenuBarPositionSync {
         let store = UserDefaultsMenuBarPositions().values
         guard let agent = agentForDragSync(store: store) else { return false }
         guard dragLooksCommitted(agent: agent, store: store) else { return false }
-        let controls = movedControlKeys(store: store, agent: agent)
-        var changed: Bool
-        if controls.isEmpty {
-            guard dragSessionAgentSnapshot != nil || stillAcceptingDrag(until: acceptDragUntil) else {
-                return false
-            }
-            changed = applyDragAdoptFromAgent(agent: agent)
-            if !changed, Date().timeIntervalSinceReferenceDate >= deferNeighborAdoptUntil {
-                changed = syncIconDriftFromAgent(agent: agent)
-            }
-        } else {
-            changed = applyControlMirrorFromAgent(agent: agent, movedControls: controls)
+        guard dragSessionAgentSnapshot != nil || stillAcceptingDrag(until: acceptDragUntil) else {
+            return false
         }
+        let (_, changed) = applyMirrorFromAgent(agent: agent)
         return changed
+    }
+
+    /// After a drag lands: MenuBarAgent's table is the truth. Mirror its order
+    /// into the store, re-spread every band so a reflow cannot compress icons
+    /// into slivers, move an icon back into its pinned section when the drop
+    /// left it outside, and keep the saved arrow/separator when only an icon
+    /// was dragged (the agent nudges them during an icon drag and saving that
+    /// nudge would reorder the bar).
+    @discardableResult
+    static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
+        guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
+        guard !isMenuBarDragInProgress() else { return (nil, false) }
+        let agent = sanitizePositionTable(agent)
+        let defaults = UserDefaultsMenuBarPositions()
+        let storeBefore = sanitizePositionTable(defaults.values)
+        let pins = UserDefaultsPinnedSections().sections
+        let pinnedBundles = Set(pins.keys)
+        var table = agent
+        if movedControlKeys(store: storeBefore, agent: agent).isEmpty {
+            // An icon drag nudges the controls; that nudge is not saved.
+            for key in [arrowKey, separatorKey] where storeBefore[key] != nil {
+                table[key] = storeBefore[key]
+            }
+        }
+        let sessionKeys = keysKeptFromDrag(keysMovedSinceDragSession(in: agent))
+            .filter { isDragCandidateIconKey($0) }
+        var result = renumberFromAgentOrder(agent: table, sections: pins)
+        // An icon the drop left outside its pinned section moves back into it.
+        let corrections = slotsOutsideTheirSection(positions: result.agent, sections: pins)
+        for (key, slot) in corrections {
+            result.store[key] = slot
+            result.agent[key] = slot
+        }
+        let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
+                                       snapshot: dragSessionAgentSnapshot ?? agent,
+                                       store: storeBefore) ?? preferredDragBundle
+        let pinChanged = sessionKeys.isEmpty ? false
+            : applyPinnedSectionsAfterIconDrag(agent: table, adopted: sessionKeys)
+        result.store = pruneStore(result.store, agent: result.agent, pinnedBundles: pinnedBundles,
+                                  catalogFirstSeen: catalogFirstSeen())
+        AppLog.publicDiagnostic(
+            "MenuBarOrder: mirror drop keys=\(result.agent.count)"
+                + " corrections=\(corrections.count) pins=\(pinChanged) bundle=\(bundle ?? "nil")")
+        let changed = commitPositionLayout(result: result, agentBaseline: agent,
+                                           storeBefore: storeBefore,
+                                           successLog: "MenuBarOrder: mirrored MenuBarAgent after drag")
+        if changed {
+            suppressIdleRestoreUntil = Date().timeIntervalSinceReferenceDate + 2
+            deliverPendingPinSectionNotify()
+        }
+        return (bundle, changed)
     }
 
     static func stillAcceptingDrag(until: TimeInterval,
@@ -2752,7 +2794,6 @@ enum MenuBarPositionSync {
         for key in [arrowKey, separatorKey] where agent[key] != snapshot[key] {
             controlMoves.insert(key)
         }
-        guard !controlMoves.isEmpty else { return [] }
         let movedBundles = Set(sessionIcons.compactMap { appBundle(of: $0) })
         let iconDelta = sessionIcons.map { key -> Double in
             abs((agent[key] ?? 0) - (snapshot[key] ?? agent[key] ?? 0))
@@ -2763,6 +2804,7 @@ enum MenuBarPositionSync {
                 + " bundle=\(preferredDragBundle ?? "nil")"
                 + " icons=\(sessionIcons.count) bundles=\(movedBundles.count)"
                 + " delta=\(iconDelta)")
+        guard !controlMoves.isEmpty else { return [] }
         if sessionExpectsControlBoundaryAdopt { return controlMoves }
         // The press started on an app icon. A separator shift is MenuBarAgent's nudge.
         if preferredDragBundle != nil { return [] }
@@ -2857,12 +2899,7 @@ enum MenuBarPositionSync {
     static func relayoutAfterControlBoundaryMoveFromAgent() {
         let store = UserDefaultsMenuBarPositions().values
         guard let agent = agentForDragSync(store: store) else { return }
-        let controls = movedControlKeys(store: store, agent: agent)
-        guard !controls.isEmpty else {
-            _ = applyDragAdoptFromAgent(agent: agent)
-            return
-        }
-        _ = applyControlMirrorFromAgent(agent: agent, movedControls: controls)
+        _ = applyMirrorFromAgent(agent: agent)
     }
 
     /// After a drag: adopt MenuBarAgent's drop, renumber, write back.
@@ -2876,10 +2913,7 @@ enum MenuBarPositionSync {
         let adopted = keysAdoptedFromDrag(movedAppKeys, agent: agent,
                                           snapshot: dragSessionAgentSnapshot, store: storeBefore)
         guard dragLooksCommitted(agent: agent, store: storeBefore) else { return (nil, false) }
-        let controls = movedControlKeys(store: storeBefore, agent: agent)
-        let changed = controls.isEmpty
-            ? applyDragAdoptFromAgent(agent: agent)
-            : applyControlMirrorFromAgent(agent: agent, movedControls: controls)
+        let (_, changed) = applyMirrorFromAgent(agent: agent)
         let bundles = Set(adopted.compactMap { appBundle(of: $0) })
         return (bundles.count == 1 ? bundles.first : nil, changed)
     }
