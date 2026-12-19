@@ -194,6 +194,30 @@ final class SystemOverflowIndicatorTests: XCTestCase {
         XCTAssertEqual(node.presses, 1)
     }
 
+    // Both requests read the same `openRoot`, so the reads are counted while the
+    // test runs each scheduled poll by hand. `queue` is serial: a read by the older
+    // request would come before the newer one's second.
+    func test_openWhenShownStopsPollingWhenANewerRequestArrives() {
+        var reads = 0
+        var polls: [() -> Void] = []
+        var scheduled = expectation(description: "older request scheduled")
+        let indicator = SystemOverflowIndicator(openRoot: { reads += 1; return nil },
+                                                schedulePoll: { _, poll in polls.append(poll); scheduled.fulfill() })
+        indicator.openWhenShown(if: { true })
+        wait(for: [scheduled], timeout: 2)
+        scheduled = expectation(description: "newer request scheduled")
+        indicator.openWhenShown(if: { true })
+        wait(for: [scheduled], timeout: 2)
+        XCTAssertEqual(reads, 2)
+
+        scheduled = expectation(description: "newer request scheduled again")
+        polls[0]()
+        polls[1]()
+        wait(for: [scheduled], timeout: 2)
+        XCTAssertEqual(reads, 3, "the older request read again")
+        XCTAssertEqual(polls.count, 3)
+    }
+
     func test_openWhenShownDoesNothingWhenShouldPressIsFalse() {
         let node = FakeNode(identifier: Self.closed, frame: mainAXFrame)
         let asked = expectation(description: "asked")
