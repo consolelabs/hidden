@@ -2243,10 +2243,9 @@ enum MenuBarPositionSync {
     private static var mirrorCommittedSession = false
 
     /// After a drag lands: MenuBarAgent's settled coordinates are the truth.
-    /// Copy them key for key into the store, let the region follow the drop
-    /// (re-pin the dragged bundle from its drop position), move an icon back
-    /// into its pinned section when the push-back sees it outside, re-spread
-    /// only a band whose gap collapsed into slivers, and keep the saved
+    /// Copy them key for key into the store so a drag never renumbers the row,
+    /// then re-save every icon's region from those positions: an icon whose
+    /// number now sits in another band belongs to that band. Keep the saved
     /// arrow/separator when only an icon was dragged (the agent nudges them
     /// during an icon drag and saving that nudge would reorder the bar).
     @discardableResult
@@ -2271,26 +2270,31 @@ enum MenuBarPositionSync {
         let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
                                        snapshot: dragSessionAgentSnapshot ?? agent,
                                        store: storeBefore) ?? preferredDragBundle
-        // The region follows the drop first: re-pin the dragged bundle from
-        // its drop position, so the push-back below reconciles against the
-        // new pins and leaves the dropped icon where the user put it.
-        let pinChanged = sessionKeys.isEmpty ? false
-            : applyPinnedSectionsAfterIconDrag(agent: table, adopted: sessionKeys)
-        // Copy MenuBarAgent's settled coordinates key for key.
+        // Copy MenuBarAgent's settled coordinates key for key: a drag does not
+        // renumber the row, spread bands, or push icons back into bands.
         var result = Result(store: table, agent: table)
-        let repairs = repairCompressedBands(in: &result)
-        let corrections = slotsOutsideTheirSection(
-            positions: result.agent, sections: UserDefaultsPinnedSections().sections)
-        for (key, slot) in corrections {
-            result.store[key] = slot
-            result.agent[key] = slot
+        // Re-save the regions from MenuBarAgent's positions: an icon whose
+        // number now sits in another band belongs to that band.
+        let iconKeys = Set(result.agent.keys.filter { isDragCandidateIconKey($0) })
+        let regions = sectionUpdatesAfterIconDrag(
+            positions: table, adopted: iconKeys,
+            sections: UserDefaultsPinnedSections().sections,
+            ignoringDrags: UserDefaultsDragLocks().bundles)
+        var regionsChanged = false
+        if !regions.isEmpty {
+            PinnedSectionEdits.setMany(regions, in: UserDefaultsPinnedSections(),
+                                       notifyEngine: false)
+            pendingPinSectionNotify = true
+            regionsChanged = true
+            AppLog.publicDiagnostic(
+                "MenuBarOrder: regions after drag \(regions.map(\.bundle).joined(separator: ","))")
         }
         result.store = pruneStore(result.store, agent: result.agent, pinnedBundles: pinnedBundles,
                                   catalogFirstSeen: catalogFirstSeen())
         AppLog.publicDiagnostic(
             "MenuBarOrder: mirror drop keys=\(result.agent.count)"
-                + " corrections=\(corrections.count) repairs=\(repairs)"
-                + " pins=\(pinChanged) bundle=\(bundle ?? "nil")")
+                + " regions=\(regions.count)"
+                + " pins=\(regionsChanged) bundle=\(bundle ?? "nil")")
         let changed = commitPositionLayout(result: result, agentBaseline: agent,
                                            storeBefore: storeBefore,
                                            successLog: "MenuBarOrder: mirrored MenuBarAgent after drag")
@@ -2303,69 +2307,6 @@ enum MenuBarPositionSync {
             onMirrorCommitted?()
         }
         return (bundle, changed)
-    }
-
-    /// MenuBarAgent can leave a band's icons in slivers or stacked on one slot
-    /// after a boundary drag. Re-spread only the bands whose consecutive gap
-    /// fell below half a step (or that share a slot), so a settled drop keeps
-    /// its coordinates everywhere else.
-    private static func repairCompressedBands(in result: inout Result) -> Int {
-        guard let arrow = result.agent[arrowKey] else { return 0 }
-        let separator = result.agent[separatorKey]
-        var visible: [String] = []
-        var hidden: [String] = []
-        var always: [String] = []
-        for (key, value) in result.agent
-            where key != arrowKey && key != separatorKey
-                && (isPlaceableIcon(key) || key.hasPrefix("module:")) {
-            if value < arrow - 0.001 {
-                visible.append(key)
-            } else if let sep = separator, value > sep + 0.001 {
-                always.append(key)
-            } else if value > arrow + 0.001 {
-                hidden.append(key)
-            }
-        }
-        let byDrop = { (lhs: String, rhs: String) -> Bool in
-            result.agent[lhs]! < result.agent[rhs]!
-        }
-        visible.sort(by: byDrop)
-        hidden.sort(by: byDrop)
-        always.sort(by: byDrop)
-        let threshold = clockSideSlotStep / 2
-        var repaired = 0
-        if bandIsCompressed(visible.map { result.agent[$0]! }, threshold: threshold) {
-            spreadBandSlots(keys: visible, first: clockSideSlotOrigin,
-                            lastExclusive: arrow - 0.001, in: &result)
-            repaired += 1
-        }
-        if let sep = separator {
-            if bandIsCompressed(hidden.map { result.agent[$0]! }, threshold: threshold) {
-                spreadBandSlots(keys: hidden, first: arrow + clockSideSlotStep,
-                                lastExclusive: sep - 0.001, in: &result)
-                repaired += 1
-            }
-            if bandIsCompressed(always.map { result.agent[$0]! }, threshold: threshold) {
-                spreadSequentialSlots(keys: always, start: sep + clockSideSlotStep, in: &result)
-                repaired += 1
-            }
-        } else if bandIsCompressed(hidden.map { result.agent[$0]! }, threshold: threshold) {
-            spreadSequentialSlots(keys: hidden, start: arrow + clockSideSlotStep, in: &result)
-            repaired += 1
-        }
-        return repaired
-    }
-
-    /// True when two consecutive slots sit closer than half a step (or share
-    /// one), which is how MenuBarAgent compresses a band during a reflow.
-    private static func bandIsCompressed(_ values: [Double], threshold: Double) -> Bool {
-        guard values.count > 1 else { return false }
-        var previous: Double? = nil
-        for value in values {
-            if let previous, value - previous < threshold { return true }
-            previous = value
-        }
-        return false
     }
 
     static func stillAcceptingDrag(until: TimeInterval,
