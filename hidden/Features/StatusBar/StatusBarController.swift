@@ -458,6 +458,9 @@ class StatusBarController: MenuBarItemProvider {
                 NSLog("Bar: a microphone or camera asked to expand")
                 self?.expandMenubar(activatingApp: false)
             }
+            MenuBarPositionSync.onMirrorCommitted = { [weak native] in
+                native?.refreshHeldLayout()
+            }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] note in
                 guard let native = native, note.object as AnyObject? !== native else { return }
                 native.pinnedSectionsDidChange()

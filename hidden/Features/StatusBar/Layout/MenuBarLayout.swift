@@ -2024,6 +2024,11 @@ enum MenuBarPositionSync {
     /// write the saved numbers back over the icon the user is moving.
     static var userIsDragging = false
 
+    /// Set by the controller: after a mirrored drop lands, re-zone each icon's
+    /// region from MenuBarAgent's new numbers and the saved pins, so the band
+    /// an icon belongs to follows the drag without waiting for a plist tick.
+    static var onMirrorCommitted: (() -> Void)?
+
     /// MenuBarAgent often records the drop after the mouse goes up.
     /// Until this instant, a plist change is the drop and is kept.
     static var acceptDragUntil: TimeInterval = 0
@@ -2281,6 +2286,7 @@ enum MenuBarPositionSync {
         if changed {
             suppressIdleRestoreUntil = Date().timeIntervalSinceReferenceDate + 2
             deliverPendingPinSectionNotify()
+            onMirrorCommitted?()
         }
         return (bundle, changed)
     }
