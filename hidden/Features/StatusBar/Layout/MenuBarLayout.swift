@@ -1367,10 +1367,15 @@ enum MenuBarPositionSync {
         return result
     }
 
-    /// The file and the cache can disagree while a drop is landing. Prefer
-    /// whichever one has actually moved away from the saved numbers.
+    /// The file and the cache can disagree while a drop is landing. MenuBarAgent
+    /// publishes the drop to its cfprefsd cache first and the file flush lags,
+    /// so during a session prefer the source that actually moved this session's
+    /// icons (the snapshot is the shared reference). Without a session the file
+    /// owns the row: a stale cache falling through would re-drag the bands.
     static func agentAfterDrag(store: [String: Double], file: [String: Double]?,
                                cache: [String: Double]?) -> [String: Double]? {
+        if let file, !sessionIconMoves(in: file).isEmpty { return file }
+        if let cache, !sessionIconMoves(in: cache).isEmpty { return cache }
         if let file, !draggedKeys(store: store, agent: file).isEmpty { return file }
         // Once the committed file matches the store, the file owns the row: a
         // stale cache falling through here would re-drag the bands on every
@@ -2184,8 +2189,9 @@ enum MenuBarPositionSync {
         MenuBarTrailingPositions.loadAgent()?.values ?? MenuBarTrailingPositions.load()?.values
     }
 
-    /// Prefer the on-disk agent table while a drop is landing; cfprefsd's cache
-    /// often lags the file MenuBarAgent just wrote.
+    /// Read both MenuBarAgent sources and let `agentAfterDrag` pick the one
+    /// that records the drop: the cfprefsd cache carries it first, the file
+    /// carries it once flushed, and outside a session the file owns the row.
     static func agentForDragSync(store: [String: Double],
                                  plistURL: URL = MenuBarTrailingPositions.storeURL) -> [String: Double]? {
         let url = plistURL
@@ -2643,7 +2649,11 @@ enum MenuBarPositionSync {
             AppLog.publicDiagnostic("MenuBarOrder: MenuBarAgent write failed: \(error.localizedDescription)")
             return false
         }
-        AppLog.publicDiagnostic("MenuBarOrder: restored saved slots of icons that were not dragged")
+        let names = updates.keys.map { appBundle(of: $0) ?? $0 }.sorted()
+        AppLog.publicDiagnostic(
+            "MenuBarOrder: restored saved slots of icons that were not dragged"
+                + " keys=\(names.prefix(6).joined(separator: ","))"
+                + (names.count > 6 ? " +\(names.count - 6)" : ""))
         return true
     }
 
