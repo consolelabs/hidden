@@ -2243,11 +2243,13 @@ enum MenuBarPositionSync {
     private static var mirrorCommittedSession = false
 
     /// After a drag lands: MenuBarAgent's settled coordinates are the truth.
-    /// Copy them key for key into the store so a drag never renumbers the row,
-    /// then re-save every icon's region from those positions: an icon whose
-    /// number now sits in another band belongs to that band. Keep the saved
-    /// arrow/separator when only an icon was dragged (the agent nudges them
-    /// during an icon drag and saving that nudge would reorder the bar).
+    /// Copy them key for key into the store so an icon drag never renumbers
+    /// the row. A control drag moves a band boundary instead, so the bands
+    /// re-slot around the new boundary while keeping their dropped order.
+    /// Then re-save every icon's region from the final positions: an icon
+    /// whose number now sits in another band belongs to that band. Keep the
+    /// saved arrow/separator when only an icon was dragged (the agent nudges
+    /// them during an icon drag and saving that nudge would reorder the bar).
     @discardableResult
     static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
         guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
@@ -2259,7 +2261,7 @@ enum MenuBarPositionSync {
         let pins = UserDefaultsPinnedSections().sections
         let pinnedBundles = Set(pins.keys)
         var table = agent
-        _ = movedControlKeys(store: storeBefore, agent: agent)
+        let controlMoves = movedControlKeys(store: storeBefore, agent: agent)
         if !sessionExpectsControlBoundaryAdopt {
             // An icon drag nudges the controls; that nudge is not saved. The
             // press began on a control only when the session says so, which is
@@ -2273,9 +2275,13 @@ enum MenuBarPositionSync {
         let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
                                        snapshot: dragSessionAgentSnapshot ?? agent,
                                        store: storeBefore) ?? preferredDragBundle
-        // Copy MenuBarAgent's settled coordinates key for key: a drag does not
-        // renumber the row, spread bands, or push icons back into bands.
+        // An icon drag copies MenuBarAgent's settled coordinates key for key.
+        // A control drag moved a band boundary, so the bands beside that
+        // boundary re-slot around the new boundary, keeping their order.
         var result = Result(store: table, agent: table)
+        if sessionExpectsControlBoundaryAdopt {
+            reslotBandsForControlDrag(controlMoves, in: &result)
+        }
         // Re-save the regions from MenuBarAgent's positions: an icon whose
         // number now sits in another band belongs to that band.
         let iconKeys = Set(result.agent.keys.filter { isDragCandidateIconKey($0) })
@@ -2310,6 +2316,49 @@ enum MenuBarPositionSync {
             onMirrorCommitted?()
         }
         return (bundle, changed)
+    }
+
+    /// A control drag moves a band boundary. Re-spread the bands beside it so
+    /// their icons sit evenly around the new boundary, keeping the order they
+    /// were dropped in. Bands the control did not touch keep their numbers.
+    private static func reslotBandsForControlDrag(_ controls: Set<String>, in result: inout Result) {
+        guard let arrow = result.agent[arrowKey] else { return }
+        let separator = result.agent[separatorKey]
+        let arrowMoved = controls.contains(arrowKey)
+        let separatorMoved = controls.contains(separatorKey)
+        guard arrowMoved || separatorMoved else { return }
+        var visible: [String] = []
+        var hidden: [String] = []
+        var always: [String] = []
+        for (key, value) in result.agent
+            where key != arrowKey && key != separatorKey
+                && (isPlaceableIcon(key) || key.hasPrefix("module:")) {
+            if value < arrow - 0.001 {
+                visible.append(key)
+            } else if let sep = separator, value > sep + 0.001 {
+                always.append(key)
+            } else if value > arrow + 0.001 {
+                hidden.append(key)
+            }
+        }
+        let byDrop = { (lhs: String, rhs: String) -> Bool in
+            result.agent[lhs]! < result.agent[rhs]!
+        }
+        visible.sort(by: byDrop)
+        hidden.sort(by: byDrop)
+        always.sort(by: byDrop)
+        if arrowMoved, !visible.isEmpty {
+            spreadBandSlots(keys: visible, first: clockSideSlotOrigin,
+                            lastExclusive: arrow - 0.001, in: &result)
+        }
+        if (arrowMoved || separatorMoved), !hidden.isEmpty {
+            spreadBandSlots(keys: hidden, first: arrow + clockSideSlotStep,
+                            lastExclusive: (separator ?? arrow + clockSideSlotStep) - 0.001,
+                            in: &result)
+        }
+        if separatorMoved, let sep = separator, !always.isEmpty {
+            spreadSequentialSlots(keys: always, start: sep + clockSideSlotStep, in: &result)
+        }
     }
 
     static func stillAcceptingDrag(until: TimeInterval,
