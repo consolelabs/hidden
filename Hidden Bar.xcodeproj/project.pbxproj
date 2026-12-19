@@ -178,6 +178,8 @@
 		FFDA98BB7A1B238575886EE9 /* SystemOverflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6813D114EE2C521C387AAC16 /* SystemOverflowTests.swift */; };
 		9A45112B101B255E674A2EA7 /* SystemOverflowIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC578DAB31FEC93C94CF9848 /* SystemOverflowIndicator.swift */; };
 		008288B9A42486B6E8FCD1CB /* SystemOverflowNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEE84E518F665B2584F8277A /* SystemOverflowNotice.swift */; };
+		97807EF377C571BCDD20E42B /* SystemOverflowIndicator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC578DAB31FEC93C94CF9848 /* SystemOverflowIndicator.swift */; };
+		9724FC51CCFAB33F5F6CDA3B /* SystemOverflowIndicatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A394FE4E6C6E4BC2EC9DC69 /* SystemOverflowIndicatorTests.swift */; };
 		D565D9DF89D674F3E8EA5E4F /* RevealGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AE25F8621E7959B7E6429F /* RevealGestures.swift */; };
 		4A340F6F945CF10EAE81AE3F /* RevealGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AE25F8621E7959B7E6429F /* RevealGestures.swift */; };
 		8225CDBF7071B4EF739D59EE /* RevealGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AE25F8621E7959B7E6429F /* RevealGestures.swift */; };
@@ -413,6 +415,7 @@
 		CC578DAB31FEC93C94CF9848 /* SystemOverflowIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverflowIndicator.swift; sourceTree = "<group>"; };
 		BEE84E518F665B2584F8277A /* SystemOverflowNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverflowNotice.swift; sourceTree = "<group>"; };
 		6813D114EE2C521C387AAC16 /* SystemOverflowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverflowTests.swift; sourceTree = "<group>"; };
+		8A394FE4E6C6E4BC2EC9DC69 /* SystemOverflowIndicatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemOverflowIndicatorTests.swift; sourceTree = "<group>"; };
 		A2AE25F8621E7959B7E6429F /* RevealGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealGestures.swift; sourceTree = "<group>"; };
 		00AF94EE3BBA16579F005C9E /* RevealController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealController.swift; sourceTree = "<group>"; };
 		8CF7C355880C787EFB2ABF3C /* RevealHitTester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevealHitTester.swift; sourceTree = "<group>"; };
@@ -616,6 +619,7 @@
 				73902F5763BD0BE0733E2AAD /* PaletteRevealSessionTests.swift */,
 				B7CFABF7599F562E2A736337 /* PresentationStateTests.swift */,
 				99B1E43448196F649C460D1B /* DisplayMirroringTests.swift */,
+				8A394FE4E6C6E4BC2EC9DC69 /* SystemOverflowIndicatorTests.swift */,
 			);
 			path = HiddenBarTests;
 			sourceTree = "<group>";
@@ -1316,6 +1320,8 @@
 				E64FEEF856AA24695E6283E2 /* PresentationStateTests.swift in Sources */,
 				9BCD442ACE9470A2DF1CB506 /* DisplayMirroring.swift in Sources */,
 				17DA8E3B3EB712BAEE44560B /* DisplayMirroringTests.swift in Sources */,
+				97807EF377C571BCDD20E42B /* SystemOverflowIndicator.swift in Sources */,
+				9724FC51CCFAB33F5F6CDA3B /* SystemOverflowIndicatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
