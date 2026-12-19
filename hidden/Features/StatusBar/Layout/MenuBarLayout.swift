@@ -2253,8 +2253,8 @@ enum MenuBarPositionSync {
     /// row. The agent's arrow/separator numbers are the new band boundaries:
     /// they save with the row, and every icon's region is re-saved against
     /// them, so an icon whose number now sits in another band belongs to that
-    /// band. A control drag additionally re-slots the bands beside the moved
-    /// boundary, keeping their dropped order.
+    /// band. This covers a control drag too: the agent's own icon reflow
+    /// around the moved boundary saves as-is.
     @discardableResult
     static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
         guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
@@ -2266,19 +2266,17 @@ enum MenuBarPositionSync {
         let pins = UserDefaultsPinnedSections().sections
         let pinnedBundles = Set(pins.keys)
         var table = agent
-        let controlMoves = movedControlKeys(store: storeBefore, agent: agent)
+        // The route log inside movedControlKeys names this drop for the proof.
+        _ = movedControlKeys(store: storeBefore, agent: agent)
         let sessionKeys = keysKeptFromDrag(keysMovedSinceDragSession(in: agent))
             .filter { isDragCandidateIconKey($0) }
         let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
                                        snapshot: dragSessionAgentSnapshot ?? agent,
                                        store: storeBefore) ?? preferredDragBundle
-        // An icon drag copies MenuBarAgent's settled coordinates key for key.
-        // A control drag moved a band boundary, so the bands beside that
-        // boundary re-slot around the new boundary, keeping their order.
+        // A drag copies MenuBarAgent's settled coordinates key for key, icon
+        // drag or control drag alike: the agent's own reflow is the drop the
+        // user made. Only the icon regions change; nothing re-slots.
         var result = Result(store: table, agent: table)
-        if sessionExpectsControlBoundaryAdopt {
-            reslotBandsForControlDrag(controlMoves, in: &result)
-        }
         // Re-save the regions from MenuBarAgent's positions: an icon whose
         // number now sits in another band belongs to that band.
         let iconKeys = Set(result.agent.keys.filter { isDragCandidateIconKey($0) })
@@ -2313,49 +2311,6 @@ enum MenuBarPositionSync {
             onMirrorCommitted?()
         }
         return (bundle, changed)
-    }
-
-    /// A control drag moves a band boundary. Re-spread the bands beside it so
-    /// their icons sit evenly around the new boundary, keeping the order they
-    /// were dropped in. Bands the control did not touch keep their numbers.
-    private static func reslotBandsForControlDrag(_ controls: Set<String>, in result: inout Result) {
-        guard let arrow = result.agent[arrowKey] else { return }
-        let separator = result.agent[separatorKey]
-        let arrowMoved = controls.contains(arrowKey)
-        let separatorMoved = controls.contains(separatorKey)
-        guard arrowMoved || separatorMoved else { return }
-        var visible: [String] = []
-        var hidden: [String] = []
-        var always: [String] = []
-        for (key, value) in result.agent
-            where key != arrowKey && key != separatorKey
-                && (isPlaceableIcon(key) || key.hasPrefix("module:")) {
-            if value < arrow - 0.001 {
-                visible.append(key)
-            } else if let sep = separator, value > sep + 0.001 {
-                always.append(key)
-            } else if value > arrow + 0.001 {
-                hidden.append(key)
-            }
-        }
-        let byDrop = { (lhs: String, rhs: String) -> Bool in
-            result.agent[lhs]! < result.agent[rhs]!
-        }
-        visible.sort(by: byDrop)
-        hidden.sort(by: byDrop)
-        always.sort(by: byDrop)
-        if arrowMoved, !visible.isEmpty {
-            spreadBandSlots(keys: visible, first: clockSideSlotOrigin,
-                            lastExclusive: arrow - 0.001, in: &result)
-        }
-        if (arrowMoved || separatorMoved), !hidden.isEmpty {
-            spreadBandSlots(keys: hidden, first: arrow + clockSideSlotStep,
-                            lastExclusive: (separator ?? arrow + clockSideSlotStep) - 0.001,
-                            in: &result)
-        }
-        if separatorMoved, let sep = separator, !always.isEmpty {
-            spreadSequentialSlots(keys: always, start: sep + clockSideSlotStep, in: &result)
-        }
     }
 
     static func stillAcceptingDrag(until: TimeInterval,
