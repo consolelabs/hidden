@@ -2273,8 +2273,9 @@ enum MenuBarPositionSync {
     /// row. The agent's arrow/separator numbers are the new band boundaries:
     /// they save with the row, and every icon's region is re-saved against
     /// them, so an icon whose number now sits in another band belongs to that
-    /// band. This covers a control drag too: the agent's own icon reflow
-    /// around the moved boundary saves as-is.
+    /// band. A control drag moves the boundary, not the icons: the icons
+    /// MenuBarAgent pushed return to their saved slots and only the control
+    /// and the regions change.
     @discardableResult
     static func applyMirrorFromAgent(agent: [String: Double]) -> (String?, Bool) {
         guard AppDefaults.allowsHostSideEffects else { return (nil, false) }
@@ -2293,9 +2294,17 @@ enum MenuBarPositionSync {
         let bundle = soleDraggedBundle(appKeys: sessionKeys, agent: agent,
                                        snapshot: dragSessionAgentSnapshot ?? agent,
                                        store: storeBefore) ?? preferredDragBundle
-        // A drag copies MenuBarAgent's settled coordinates key for key, icon
-        // drag or control drag alike: the agent's own reflow is the drop the
-        // user made. Only the icon regions change; nothing re-slots.
+        // A drag copies MenuBarAgent's settled coordinates key for key: the
+        // agent's own reflow is the drop the user made. A control drag is the
+        // exception: its boundary is the drop, so the icons the agent pushed
+        // return to their saved slots and nothing but the control moves.
+        if sessionExpectsControlBoundaryAdopt || sessionIsControlDrag(agent: agent) {
+            for key in table.keys where isDragCandidateIconKey(key) {
+                if let saved = storeBefore[key], table[key] != saved {
+                    table[key] = saved
+                }
+            }
+        }
         var result = Result(store: table, agent: table)
         // Re-save the regions from MenuBarAgent's positions: an icon whose
         // number now sits in another band belongs to that band.
@@ -2868,6 +2877,15 @@ enum MenuBarPositionSync {
             moved.insert(separatorKey)
         }
         return moved
+    }
+
+    /// True when a control moved during the session and no icon drag was
+    /// named: the separator or the arrow was the drop, and any icon move is
+    /// MenuBarAgent's reflow around the moving boundary, not a second drag.
+    private static func sessionIsControlDrag(agent: [String: Double]) -> Bool {
+        guard let snapshot = dragSessionAgentSnapshot else { return false }
+        guard preferredDragBundle == nil else { return false }
+        return [arrowKey, separatorKey].contains { agent[$0] != snapshot[$0] }
     }
 
     /// Arrow or always-hidden separator the user dragged. An icon drag that
