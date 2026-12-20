@@ -4,7 +4,7 @@ Single home of rules (BLD-01). Why: `docs/team/TEAM-WORKFLOW.md`; guide: `CONTRI
 
 ## Commands
 
-Once per clone: `bash scripts/doctor.sh --fix` turns on the git hooks (BLD-07), and `brew install consolelabs/tap/repokit && repokit sync` adds the skills and command guard, which are not in git. Without repokit, these rules and `bash scripts/check.sh` still apply.
+Once per clone: `bash scripts/doctor.sh --fix` turns on git hooks (BLD-07), and `brew install consolelabs/tap/repokit && repokit sync` adds the skills and command guard, which are not in git. Without repokit, these rules and `bash scripts/check.sh` still apply.
 
 | Area | Run | When |
 |---|---|---|
@@ -45,5 +45,5 @@ Once per clone: `bash scripts/doctor.sh --fix` turns on the git hooks (BLD-07), 
 ## Never
 
 - Never commit secrets, keys, certs, or local paths; ask a maintainer before touching access.
-- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host such as the Mini (VER-01): it starts a second Hidden Bar on the desktop. Only `HiddenBarTests` may run there. UI checks and `HiddenTests` run in a Lume VM or CI (see Commands). Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Detail: `docs/team/host-tests.md`.
+- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host (VER-01): it starts a second Hidden Bar on the desktop. Only `HiddenBarTests` may run there. UI checks and `HiddenTests` run in a Lume VM or CI (see Commands). Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Detail: `docs/team/host-tests.md`.
 - Never add a `.github/workflows/repokit.yml` step running PR-head files.
