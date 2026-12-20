@@ -43,7 +43,7 @@ APPS_DIR="${HB_APPS_DIR:-/Applications}"
 QUIT_WAIT="${HB_QUIT_WAIT:-10}"
 APP_NAME="Hidden Bar.app"
 BUNDLE_ID="com.dwarvesv.minimalbar"
-TEAM_ID="W777S7V8TN"
+TEAM_ID="${HB_TEAM_ID:-W777S7V8TN}"
 NOTARIZED="Notarized Developer ID"
 
 host=""

@@ -424,14 +424,15 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.launch(
             store: [arrow: 395, wechat: 341],
             agent: [arrow: 395, wechat: 341, fresh: 48000])
-        XCTAssertEqual(result.agent[fresh], 368)
-        XCTAssertEqual(result.store[fresh], 368)
+        XCTAssertEqual(result.agent[fresh], 405)
+        XCTAssertEqual(result.store[fresh], 405)
         XCTAssertEqual(result.agent[wechat], 341)
     }
 
-    // A pin already says always hidden. Recording the icon for the first time
-    // must keep MenuBarAgent's number, not park it on the visible side.
-    func test_launch_keepsANewAlwaysHiddenIconWhereTheAgentPutIt() {
+    // A pin already says always hidden or hidden. A macOS far-drop number is
+    // not a placement: always hidden goes past the separator, hidden goes
+    // beside the arrow.
+    func test_launch_farDropGoesToItsPinnedSection() {
         let arrow = MenuBarPositionSync.arrowKey
         let separator = MenuBarPositionSync.separatorKey
         let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
@@ -442,9 +443,10 @@ final class PinnedDragApplyTests: XCTestCase {
                     fancy: 47000, tucked: 48600],
             sections: ["li.chih.mac.fancytool": .alwaysHidden, "com.telunkey.TelunKey": .hidden,
                        "com.tencent.xinWeChat": .visible])
-        XCTAssertEqual(result.agent[fancy], 47000)
-        XCTAssertEqual(result.store[fancy], 47000)
-        XCTAssertEqual(result.agent[tucked], 48600)
+        XCTAssertEqual(result.agent[fancy], 554)
+        XCTAssertEqual(result.store[fancy], 554)
+        XCTAssertEqual(result.agent[tucked], 338)
+        XCTAssertGreaterThan(result.agent[fancy] ?? 0, 522)
         XCTAssertEqual(result.agent[separator], 522)
     }
 
@@ -665,51 +667,6 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertLessThan(slot, 600)
     }
 
-    func test_agentWritesAfterKeepDrag_writesAdoptedAndControlsOnly() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let moved = "status:com.nssurge.surge-mac::Item-0"
-        let other = "status:com.tencent.xinWeChat::Item-0"
-        let storeBefore = [arrow: 286.0, moved: 320.0, other: 50.0]
-        MenuBarPositionSync.beginDragSession(agent: storeBefore)
-        let agent = [arrow: 324.0, moved: 340.0, other: 55.0]
-        var store = MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [moved])
-        store[arrow] = 286.0
-        let updates = MenuBarPositionSync.agentWritesAfterKeepDrag(
-            store: store, agent: agent, storeBefore: storeBefore, adopted: [moved])
-        XCTAssertEqual(store[moved], 340)
-        XCTAssertNil(updates[moved], "MenuBarAgent already has the drop slot")
-        XCTAssertEqual(updates[arrow], 286)
-        XCTAssertNil(updates[other])
-        XCTAssertNil(updates["status:com.example.unrelated::Item-0"])
-        MenuBarPositionSync.endDragSession()
-    }
-
-    func test_controlDrop_doesNotReslotIcons() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let separator = MenuBarPositionSync.separatorKey
-        let surge = "status:com.nssurge.surge-mac::Item-0"
-        let store = [arrow: 300.0, separator: 520.0, surge: 330.0]
-        let agent = [arrow: 300.0, separator: 580.0, surge: 335.0]
-        let after = MenuBarPositionSync.controlDropStoreForTests(
-            store: store, agent: agent, movedControls: [separator])
-        XCTAssertEqual(after[separator], 580)
-        XCTAssertEqual(after[surge], 330)
-    }
-
-    func test_keysNeedingAgentWrite_ignoresUnrelatedAgentDrift() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let moved = "status:com.nssurge.surge-mac::Item-0"
-        let unrelated = "status:com.example.unrelated::Item-0"
-        MenuBarPositionSync.endDragSession()
-        let storeBefore = [arrow: 286.0, moved: 320.0, unrelated: 100.0]
-        let agent = [arrow: 286.0, moved: 340.0, unrelated: 105.0]
-        let keys = MenuBarPositionSync.keysNeedingAgentWriteAfterDrag(
-            store: MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [moved]),
-            agent: agent, storeBefore: storeBefore, adopted: [moved])
-        XCTAssertTrue(keys.contains(moved))
-        XCTAssertFalse(keys.contains(unrelated))
-    }
-
     func test_adoptKeysForDrag_picksSoleMovedBundle() {
         let arrow = MenuBarPositionSync.arrowKey
         let surge = "status:com.nssurge.surge-mac::Item-0"
@@ -744,6 +701,251 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
     }
 
+    func test_adoptKeysForDrag_whenAgentCommittedBeforeSession_usesPrefsLagOnly() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 359.0, separator: 579.0, corp: 231.0, wechat: 55.0]
+        let agent = [arrow: 359.0, separator: 579.0, corp: 725.0, wechat: 55.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_dragToVisible_whenAgentCommittedBeforeSession() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 380.0, corp: 231.0]
+        let agent = [arrow: 380.0, corp: 348.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_prefsLag_adoptsTheDominantBundle() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let store = [arrow: 380.0, corp: 231.0, omlx: 500.0]
+        let agent = [arrow: 380.0, corp: 571.0, omlx: 414.0]
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent), [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_iconKeysWithPinnedSectionDrift_corplinkPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0]
+        let agent = [arrow: 348.0, separator: 534.0, corp: 714.0, wechat: 55.0]
+        let keys = MenuBarPositionSync.iconKeysWithPinnedSectionDrift(
+            in: agent, store: store,
+            sections: ["com.volcengine.corplink": .hidden, "com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(keys, [corp])
+    }
+
+    func test_adoptKeysForDrag_pinnedSectionDriftWhenSessionEmpty() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0]
+        let agent = [arrow: 348.0, separator: 534.0, corp: 714.0, wechat: 55.0]
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsPinnedSections.key)
+        defaults.set(
+            ["com.volcengine.corplink": MenuBarSection.hidden.rawValue,
+             "com.tencent.xinWeChat": MenuBarSection.visible.rawValue],
+            forKey: UserDefaultsPinnedSections.key)
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsPinnedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPinnedSections.key) }
+        }
+        MenuBarPositionSync.beginDragSession(agent: agent, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_sessionMotionWinsOverStalePrefs() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atStart = [arrow: 300.0, corp: 571.0, omlx: 500.0]
+        let store = [arrow: 300.0, corp: 231.0, omlx: 500.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: store)
+        let agent = [arrow: 300.0, corp: 571.0, omlx: 396.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [omlx])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_storeBaseline_skipsAmbiguousSmallDrifts() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 300.0, surge: 320.0, wechat: 50.0]
+        let agent = [arrow: 300.0, surge: 328.0, wechat: 56.0]
+        MenuBarPositionSync.beginDragSession(agent: agent)
+        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent).isEmpty)
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_adoptKeysForDrag_sessionEmpty_adoptsDominantStoreDrift() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atDrop = [arrow: 348.0, separator: 534.0, corp: 720.0, wechat: 55.0, omlx: 348.0]
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, wechat: 50.0, omlx: 500.0]
+        MenuBarPositionSync.beginDragSession(agent: atDrop, store: store)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: atDrop)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_dragPointerMoved_ignoresAClickThatStaysPut() {
+        let start = CGPoint(x: 400, y: 12)
+        XCTAssertFalse(MenuBarPositionSync.dragPointerMoved(from: start, to: start))
+        XCTAssertFalse(MenuBarPositionSync.dragPointerMoved(from: start, to: CGPoint(x: 400.4, y: 12.2)))
+        XCTAssertTrue(MenuBarPositionSync.dragPointerMoved(from: start, to: CGPoint(x: 430, y: 12)))
+        XCTAssertFalse(MenuBarPositionSync.dragPointerMoved(from: nil, to: start))
+    }
+
+    func test_pressWasDrag_keepsADragTheMonitorSawMove() {
+        let start = CGPoint(x: 400, y: 12)
+        XCTAssertTrue(MenuBarPositionSync.pressWasDrag(monitorMoved: true, start: start, end: start))
+        XCTAssertTrue(MenuBarPositionSync.pressWasDrag(monitorMoved: false, start: start, end: CGPoint(x: 430, y: 12)))
+        XCTAssertFalse(MenuBarPositionSync.pressWasDrag(monitorMoved: false, start: start, end: start))
+    }
+
+    func test_adoptKeysForDrag_doesNotTakeNeighborWhenTheGrabbedIconStayed() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let monocle = "status:dk.heyiam.monocle::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let atStart = [arrow: 317.0, separator: 575.0, monocle: 319.0, wechat: 50.0]
+        let store = atStart
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.tencent.xinWeChat")
+        let agent = [arrow: 317.0, separator: 575.0, monocle: 427.0, wechat: 50.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertTrue(adopted.isEmpty, "a reflow of monocle is not a drag of the icon under the pointer")
+        XCTAssertEqual(store[monocle], 319)
+        MenuBarPositionSync.endDragSession()
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+    }
+
+    func test_adoptKeysForDrag_takesTheMovedIconWhenThePressMoved() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let monocle = "status:dk.heyiam.monocle::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let atStart = [arrow: 317.0, separator: 607.0, monocle: 319.0, wechat: 50.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: atStart)
+        MenuBarPositionSync.setPreferredDragBundle("com.tencent.xinWeChat")
+        MenuBarPositionSync.noteMenuBarPressMoved()
+        let agent = [arrow: 317.0, separator: 607.0, monocle: 427.0, wechat: 50.0]
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: atStart, agent: agent), [monocle])
+        MenuBarPositionSync.menuBarPressDidMove = false
+        MenuBarPositionSync.endDragSession()
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+    }
+
+    func test_adoptKeysForDrag_keepsGrabbedIconWhenANeighborMovesFarther() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let andfiles = "status:com.catchingnow.andfiles::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 543.0, andfiles: 542.5]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.nssurge.surge-mac")
+        MenuBarPositionSync.noteMenuBarPressMoved()
+        MenuBarPositionSync.deferNeighborAdoptUntil = Date().timeIntervalSinceReferenceDate + 10
+        defer {
+            MenuBarPositionSync.deferNeighborAdoptUntil = 0
+            MenuBarPositionSync.menuBarPressDidMove = false
+            MenuBarPositionSync.setPreferredDragBundle(nil)
+            MenuBarPositionSync.endDragSession()
+        }
+        let agent = [arrow: 317.0, separator: 457.0, surge: 391.0, klack: 400.0, andfiles: 535.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [surge])
+        let restore = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: adopted)
+        XCTAssertEqual(restore[separator], 607)
+        XCTAssertEqual(restore[klack], 543)
+        XCTAssertNil(restore[surge])
+    }
+
+    func test_adoptKeysForDrag_doesNotSaveANeighborWhileTheGrabbedSlotIsLanding() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 543.0]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.nssurge.surge-mac")
+        MenuBarPositionSync.noteMenuBarPressMoved()
+        MenuBarPositionSync.deferNeighborAdoptUntil = Date().timeIntervalSinceReferenceDate + 10
+        defer {
+            MenuBarPositionSync.deferNeighborAdoptUntil = 0
+            MenuBarPositionSync.menuBarPressDidMove = false
+            MenuBarPositionSync.setPreferredDragBundle(nil)
+            MenuBarPositionSync.endDragSession()
+        }
+        let neighborOnly = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 400.0]
+        XCTAssertTrue(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: neighborOnly).isEmpty)
+        let landed = [arrow: 317.0, separator: 457.0, surge: 391.0, klack: 400.0]
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: landed), [surge])
+    }
+
+    func test_adoptKeysForDrag_stillTakesTheIconThePointerGrabbed() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let monocle = "status:dk.heyiam.monocle::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let atStart = [arrow: 317.0, monocle: 319.0, wechat: 50.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: atStart)
+        MenuBarPositionSync.setPreferredDragBundle("dk.heyiam.monocle")
+        let agent = [arrow: 317.0, monocle: 427.0, wechat: 50.0]
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: atStart, agent: agent), [monocle])
+        MenuBarPositionSync.endDragSession()
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+    }
+
+    func test_adoptKeysForDrag_prefersAccessibilityGrabBundleOverNeighborMotion() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let atStart = [arrow: 348.0, separator: 534.0, corp: 720.0, omlx: 278.0]
+        let store = [arrow: 348.0, separator: 534.0, corp: 231.0, omlx: 278.0]
+        MenuBarPositionSync.beginDragSession(agent: atStart, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.volcengine.corplink")
+        let agent = [arrow: 348.0, separator: 534.0, corp: 720.0, omlx: 348.0]
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [corp])
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_syncStoreMirroringAgent_keepsADraggedZeroSlot() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let orca = "status:com.stablyai.orca.menu-bar::Item-0"
+        let meso = "status:ac.meso.app::Item-0"
+        let store = [arrow: 386.0, orca: 24.0, meso: 48.0]
+        let agent = [arrow: 386.0, orca: 0, meso: 48.0]
+        let mirrored = MenuBarPositionSync.syncStoreMirroringAgent(store: store, agent: agent)
+        XCTAssertEqual(mirrored[orca], 0)
+        XCTAssertEqual(mirrored[meso], 48.0)
+    }
+
     func test_adoptKeysForDrag_moduleIconOnly() {
         let arrow = MenuBarPositionSync.arrowKey
         let focus = "module:FocusModes"
@@ -764,6 +966,90 @@ final class PinnedDragApplyTests: XCTestCase {
             sections: ["com.nssurge.surge-mac": .visible], ignoringDrags: [])
         XCTAssertEqual(updates.map(\.bundle), ["com.nssurge.surge-mac"])
         XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    func test_sectionUpdatesAfterIconDrag_resolvesOwnerlessKeyThroughInventory() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let ghost = "status:Item-0"
+        defer { MenuBarPositionSync.anonymousBundleResolver = nil }
+        MenuBarPositionSync.anonymousBundleResolver = { _, _, _, _ in "com.example.ghost" }
+        let agent = [arrow: 300.0, ghost: 400.0]
+        let updates = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [ghost],
+            sections: [:], ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.example.ghost"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+        // A resolver miss leaves the key unregioned, as before.
+        MenuBarPositionSync.anonymousBundleResolver = { _, _, _, _ in nil }
+        let missed = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [ghost], sections: [:], ignoringDrags: [])
+        XCTAssertTrue(missed.isEmpty)
+    }
+
+    func test_sectionUpdatesAfterIconDrag_promotesPlacedHiddenWhenAgentPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let agent = [arrow: 386.0, separator: 572.0, corp: 752.0]
+        let defaults = AppDefaults.store
+        let prior = defaults.stringArray(forKey: UserDefaultsPlacedSections.key)
+        defaults.set(["com.volcengine.corplink"], forKey: UserDefaultsPlacedSections.key)
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsPlacedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPlacedSections.key) }
+        }
+        let updates = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [corp],
+            sections: ["com.volcengine.corplink": .hidden], ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.volcengine.corplink"])
+        XCTAssertEqual(updates.first?.section, .alwaysHidden)
+    }
+
+    func test_promotePinnedSectionsFromAgent_corplinkPastSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let agent = [arrow: 348.0, separator: 534.0, corp: 763.0]
+        let defaults = AppDefaults.store
+        let priorPins = defaults.dictionary(forKey: UserDefaultsPinnedSections.key)
+        defaults.set(["com.volcengine.corplink": MenuBarSection.hidden.rawValue],
+                       forKey: UserDefaultsPinnedSections.key)
+        defer {
+            if let priorPins { defaults.set(priorPins, forKey: UserDefaultsPinnedSections.key) }
+            else { defaults.removeObject(forKey: UserDefaultsPinnedSections.key) }
+        }
+        XCTAssertTrue(MenuBarPositionSync.promotePinnedSectionsFromAgent(agent: agent, store: agent))
+        let pinned = UserDefaultsPinnedSections().sections["com.volcengine.corplink"]
+        XCTAssertEqual(pinned, .alwaysHidden)
+    }
+
+    func test_dragPinnedAlignment_movesCorplinkIntoHiddenBand() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let table = [arrow: 386.0, separator: 572.0, corp: 752.0]
+        let aligned = MenuBarPositionSync.dragPinnedAlignment(
+            MenuBarPositionSync.Result(store: table, agent: table),
+            sections: ["com.volcengine.corplink": .hidden])
+        let slot = aligned.agent[corp]!
+        XCTAssertGreaterThan(slot, 386.0)
+        XCTAssertLessThan(slot, 572.0)
+    }
+
+    func test_dragPinnedAlignment_afterControlDropUsesAgentSlots() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 534.0, corp: 251.0]
+        let agent = [arrow: 348.0, separator: 580.0, corp: 752.0]
+        var merged = store
+        merged[separator] = 580.0
+        let aligned = MenuBarPositionSync.dragPinnedAlignment(
+            MenuBarPositionSync.Result(store: merged, agent: agent),
+            sections: ["com.volcengine.corplink": .hidden])
+        let slot = aligned.agent[corp]!
+        XCTAssertGreaterThan(slot, 348.0)
+        XCTAssertLessThan(slot, 580.0)
     }
 
     func test_dragPinnedAlignment_movesOnlyMisplacedPinnedApp() {
@@ -803,6 +1089,24 @@ final class PinnedDragApplyTests: XCTestCase {
         MenuBarPositionSync.endDragSession()
     }
 
+    func test_movedControlKeys_shortIconMoveKeepsTheDropWhenTheSeparatorShifts() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0]
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        let agent = [arrow: 317.0, separator: 457.0, surge: 361.0]
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertEqual(adopted, [surge])
+        let restore = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: adopted)
+        XCTAssertEqual(restore[separator], 607)
+        XCTAssertNil(restore[surge])
+        MenuBarPositionSync.endDragSession()
+    }
+
     func test_movedControlKeys_ignoresArrowNudgeDuringIconDrag() {
         let arrow = MenuBarPositionSync.arrowKey
         let surge = "status:com.nssurge.surge-mac::Item-0"
@@ -813,12 +1117,95 @@ final class PinnedDragApplyTests: XCTestCase {
         MenuBarPositionSync.endDragSession()
     }
 
-    func test_movedControlKeys_withoutSession_iconDriftIsNotAControlDrag() {
+    func test_movedControlKeys_withoutSession_separatorStoreDriftIsNotADrag() {
         let arrow = MenuBarPositionSync.arrowKey
         let separator = MenuBarPositionSync.separatorKey
         let surge = "status:com.nssurge.surge-mac::Item-0"
-        let store = [arrow: 286.0, separator: 520.0, surge: 320.0]
-        let agent = [arrow: 324.0, separator: 580.0, surge: 340.0]
+        let store = [arrow: 348.0, separator: 568.0, surge: 320.0]
+        let agent = [arrow: 348.0, separator: 682.0, surge: 340.0]
+        MenuBarPositionSync.endDragSession()
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+    }
+
+    func test_movedControlKeys_iconDragDoesNotSaveTheSeparator() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, omlx: 395.0]
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        let agent = [arrow: 317.0, separator: 573.0, surge: 461.0, omlx: 535.0]
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+        let adopted = MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent)
+        XCTAssertFalse(adopted.isEmpty)
+        XCTAssertTrue(adopted.isSubset(of: [surge, omlx]))
+        XCTAssertFalse(adopted.contains(separator))
+        let restore = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: adopted)
+        XCTAssertEqual(restore[separator], 607)
+        XCTAssertEqual(restore[arrow], nil)
+        for key in adopted { XCTAssertNil(restore[key]) }
+        if !adopted.contains(surge) { XCTAssertEqual(restore[surge], 351) }
+        if !adopted.contains(omlx) { XCTAssertEqual(restore[omlx], 395) }
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_movedControlKeys_reflowAcrossSeveralAppsIsNotAControlDrag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let andfiles = "status:com.catchingnow.andfiles::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0, klack: 543.0, andfiles: 542.5]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        let agent = [arrow: 277.0, separator: 457.0, surge: 391.0, klack: 527.0, andfiles: 535.0]
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_movedControlKeys_grabbedIconWinsEvenWhenTheSeparatorMovesFarther() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 317.0, separator: 607.0, surge: 351.0]
+        MenuBarPositionSync.beginDragSession(agent: store, store: store)
+        MenuBarPositionSync.setPreferredDragBundle("com.nssurge.surge-mac")
+        let agent = [arrow: 317.0, separator: 520.0, surge: 371.0]
+        XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
+        XCTAssertEqual(MenuBarPositionSync.adoptKeysForDrag(store: store, agent: agent), [surge])
+        MenuBarPositionSync.endDragSession()
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+    }
+
+    func test_syncIconDrift_skipsManyBundles() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let a = "status:com.example.a::Item-0"
+        let b = "status:com.example.b::Item-0"
+        MenuBarPositionSync.endDragSession()
+        UserDefaultsMenuBarPositions().values = [arrow: 300.0, separator: 500.0, a: 10.0, b: 20.0]
+        let agent = [arrow: 300.0, separator: 500.0, a: 15.0, b: 25.0]
+        XCTAssertFalse(MenuBarPositionSync.syncIconDriftFromAgent(agent: agent))
+    }
+
+    func test_controlMirrorStoreForTests_copiesAgentLayout() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, corp: 300.0]
+        let agent = [arrow: 348.0, separator: 682.0, corp: 752.0]
+        let mirrored = MenuBarPositionSync.controlMirrorStoreForTests(store: store, agent: agent)
+        XCTAssertEqual(mirrored[separator], 682.0)
+        XCTAssertEqual(mirrored[corp], 752.0)
+    }
+
+    func test_movedControlKeys_withoutSession_iconDriftOnlyIsNotAControlDrag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, surge: 320.0]
+        let agent = [arrow: 348.0, separator: 568.0, surge: 340.0]
         MenuBarPositionSync.endDragSession()
         XCTAssertTrue(MenuBarPositionSync.movedControlKeys(store: store, agent: agent).isEmpty)
     }
@@ -845,10 +1232,29 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.renumberLaunchResult(launched, sections: [:])
         XCTAssertEqual(result.agent[arrow], 395)
         XCTAssertEqual(result.agent[separator], 580)
-        XCTAssertEqual(result.agent[wechat], 20)
-        XCTAssertEqual(result.agent[surge], 415)
+        XCTAssertEqual(result.agent[wechat], 10)
+        XCTAssertEqual(result.agent[surge], 405)
         XCTAssertEqual(result.agent[jetty], 590)
         XCTAssertEqual(result.store, result.agent)
+    }
+
+    func test_launchHonoringMenuBarAgent_stalePrefsDoNotPinArrowBeforeRenumber() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let omlx = "status:app.omlx::Item-0"
+        let corruptStore = [arrow: 184.0, separator: 520.0, wechat: 50.0, omlx: 200.0]
+        let agent = [arrow: 360.0, separator: 580.0, wechat: 55.0, omlx: 396.0]
+        let storeWins = MenuBarPositionSync.launch(store: corruptStore, agent: agent, sections: [:])
+        let afterStoreWins = MenuBarPositionSync.launchRegionLayout(storeWins, sections: [:])
+        XCTAssertEqual(afterStoreWins.agent[arrow]!, 184.0, accuracy: 0.001)
+
+        let agentWins = MenuBarPositionSync.launchHonoringMenuBarAgent(
+            store: corruptStore, agent: agent, sections: [:])
+        let afterAgentWins = MenuBarPositionSync.launchRegionLayout(agentWins, sections: [:])
+        XCTAssertEqual(afterAgentWins.agent[arrow]!, 360.0, accuracy: 0.001)
+        XCTAssertLessThan(afterAgentWins.agent[wechat]!, afterAgentWins.agent[arrow]!)
+        XCTAssertGreaterThan(afterAgentWins.agent[omlx]!, afterAgentWins.agent[arrow]!)
     }
 
     func test_renumberFromAgentOrder_crowdedHiddenBandStaysBelowSeparator() {
@@ -883,8 +1289,21 @@ final class PinnedDragApplyTests: XCTestCase {
         let result = MenuBarPositionSync.controlRelayoutResult(store: store, agent: agent, sections: pins,
                                                                movedControls: [separator])
         XCTAssertEqual(result.agent[separator], 580)
-        XCTAssertEqual(result.agent[fancy], 330, "hidden-band icon between arrow and separator")
-        XCTAssertEqual(result.agent[jetty], 590, "always-hidden icon past the separator")
+        XCTAssertEqual(result.agent[fancy], 590, "always-hidden pin stays past the separator")
+        XCTAssertEqual(result.agent[jetty], 600, "always-hidden icon after the other always-hidden icon")
+    }
+
+    func test_controlRelayout_pinnedAlwaysHiddenPastSeparatorAfterSeparatorDrag() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let corp = "status:com.volcengine.corplink::Item-0"
+        let store = [arrow: 348.0, separator: 568.0, corp: 682.0]
+        let agent = [arrow: 348.0, separator: 682.0, corp: 650.0]
+        let pins = ["com.volcengine.corplink": MenuBarSection.alwaysHidden]
+        let result = MenuBarPositionSync.controlRelayoutResult(store: store, agent: agent, sections: pins,
+                                                               movedControls: [separator])
+        XCTAssertEqual(result.agent[separator], 682)
+        XCTAssertGreaterThan(result.agent[corp]!, result.agent[separator]!)
     }
 
     func test_controlRelayout_renumbersEveryIconClockSideOfTheArrow() {
@@ -974,39 +1393,439 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(result.store[surge], 303)
     }
 
-    func test_pull_newIconLeftOfTheArrowSitsJustRightOfIt() {
+    func test_pull_newIconSlotsFirstInHiddenBandBesideArrow() {
         let arrow = MenuBarPositionSync.arrowKey
         let neighbor = "status:com.neighbor::Item-0"
         let omlx = "status:app.omlx::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 319.25, neighbor: 318.5],
             agent: [arrow: 319.25, neighbor: 318.5, omlx: 335])
-        XCTAssertEqual(result.agent[omlx], 318.875, "the first spot to the right of the arrow")
-        XCTAssertEqual(result.store[omlx], 318.875)
+        XCTAssertEqual(result.agent[omlx], 329.25, "first hidden-band slot past the arrow")
+        XCTAssertEqual(result.store[omlx], 329.25)
         let pinned = MenuBarPositionSync.roster(positions: result.agent, pins: [:])
-        XCTAssertEqual(pinned["app.omlx"], .visible)
+        XCTAssertEqual(pinned["app.omlx"], .hidden)
     }
 
-    func test_pull_newIconOfAHiddenAppStaysWhereTheAgentPutIt() {
+    func test_pull_newPinnedHiddenIconSlotsBesideArrow() {
         let arrow = MenuBarPositionSync.arrowKey
         let omlx = "status:app.omlx::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 319.25],
             agent: [arrow: 319.25, omlx: 335],
             sections: ["app.omlx": .hidden])
-        XCTAssertEqual(result.agent[omlx], 335)
-        XCTAssertEqual(result.store[omlx], 335)
+        XCTAssertEqual(result.agent[omlx], 329.25)
+        XCTAssertEqual(result.store[omlx], 329.25)
     }
 
-    func test_pull_newIconIsWrittenBackBesideTheArrow() {
+    func test_pull_newIconIsWrittenBackInHiddenBand() {
         let arrow = MenuBarPositionSync.arrowKey
         let wechat = "status:com.tencent.xinWeChat::Item-0"
         let fresh = "status:com.example.new::Item-0"
         let result = MenuBarPositionSync.pull(
             store: [arrow: 395, wechat: 341],
             agent: [arrow: 395, wechat: 341, fresh: 48000])
-        XCTAssertEqual(result.agent[fresh], 368)
-        XCTAssertEqual(result.store[fresh], 368)
+        XCTAssertEqual(result.agent[fresh], 405)
+        XCTAssertEqual(result.store[fresh], 405)
+    }
+
+    func test_launchHonoringMenuBarAgent_keepsSavedArrowWhenAgentParkedOnModules() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let sep = MenuBarPositionSync.separatorKey
+        let result = MenuBarPositionSync.launchHonoringMenuBarAgent(
+            store: [arrow: 348, sep: 551],
+            agent: [arrow: 15, sep: 551, "status:com.example.a::Item-0": 330])
+        XCTAssertEqual(result.store[arrow], 348)
+        XCTAssertEqual(result.agent[arrow], 348)
+        XCTAssertEqual(result.store[sep], 551)
+    }
+
+    func test_pull_missingStoreKeys_keepDistinctAgentSlots() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let a = "status:com.example.a::Item-0"
+        let b = "status:com.example.b::Item-0"
+        let result = MenuBarPositionSync.pull(
+            store: [arrow: 395],
+            agent: [arrow: 395, a: 330, b: 360])
+        XCTAssertEqual(result.store[a], 330)
+        XCTAssertEqual(result.store[b], 360)
+        XCTAssertNotEqual(result.store[a], result.store[b])
+    }
+
+    func test_slotFirstInHiddenBand_usesArrowPlusStepWhenFree() {
+        let slot = MenuBarPositionSync.slotFirstInHiddenBand(
+            arrow: 300, separator: 520,
+            positions: [300, 250, 360, 400])
+        XCTAssertEqual(slot, 310)
+    }
+
+    func test_slotFirstInHiddenBand_sitsInTheGapWhenStepTaken() {
+        let slot = MenuBarPositionSync.slotFirstInHiddenBand(
+            arrow: 300, separator: 520,
+            positions: [300, 310, 360, 400])
+        XCTAssertEqual(slot, 320)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_putsThemBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let fresh = "status:com.openclip.OpenClip::Item-0"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 405, "status:com.example.kept::Item-0": 408, fresh: 7.5])
+        XCTAssertEqual(next[fresh], 418)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 408)
+    }
+
+    func test_pointIsOverMenuBar_onlyTheTopStrip() {
+        let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertTrue(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 100, y: 10), displayBounds: [display]))
+        XCTAssertFalse(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 100, y: 400), displayBounds: [display]))
+        XCTAssertFalse(MenuBarPositionSync.pointIsOverMenuBar(
+            CGPoint(x: 2000, y: 10), displayBounds: [display]))
+    }
+
+    func test_storePinnedSlotsFromAgent_copiesOnlyTheIconInThePinnedSection() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let main = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let extra = "status:com.peetzweg.opensidecar.mac::Screen Sharing"
+        let store = [arrow: 302.0, separator: 524.0, main: 280.0, extra: 60.0]
+        let agent = [arrow: 302.0, separator: 524.0, main: 414.0, extra: 60.9375]
+        let next = MenuBarPositionSync.storePinnedSlotsFromAgent(
+            store, agent: agent,
+            sections: ["com.peetzweg.opensidecar.mac": .visible])
+        XCTAssertEqual(next[extra], 60.9375)
+        XCTAssertEqual(next[main], 280, "the hidden-band sibling is not a visible slot")
+    }
+
+    func test_launchKeepingSavedOrder_leavesExistingSlotsOnTheScreen() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let itsy = "status:com.mowglii.ItsycalApp::ItsycalStatusItem"
+        let miwork = "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0"
+        let open = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let extra = "status:com.peetzweg.opensidecar.mac::Screen Sharing"
+        let store = [arrow: 302.0, separator: 524.0, itsy: 0.0, miwork: 270.0, open: 414.0, extra: 60.9375]
+        let agent = [arrow: 302.0, separator: 524.0, itsy: 0.0, miwork: 346.0, open: 414.0, extra: 60.9375]
+        let result = MenuBarPositionSync.launchKeepingSavedOrder(
+            store: store, agent: agent,
+            sections: [
+                "com.mowglii.ItsycalApp": .visible,
+                "com.larksuite.feishu.ka.saxmsa667.mac.helper": .visible,
+                "com.peetzweg.opensidecar.mac": .visible,
+            ])
+        XCTAssertEqual(result.agent[itsy], 0)
+        XCTAssertEqual(result.store[itsy], 0)
+        XCTAssertEqual(result.agent[miwork], 270)
+        XCTAssertEqual(result.store[miwork], 270)
+        XCTAssertEqual(result.agent[open], 414)
+        XCTAssertEqual(result.store[open], 414)
+        XCTAssertEqual(result.agent[extra], 60.9375)
+        XCTAssertEqual(result.agent[arrow], 302)
+        XCTAssertEqual(result.store[arrow], 302)
+        XCTAssertEqual(result.agent[separator], 524)
+        let updates = MenuBarPositionSync.agentUpdatesForUnsavedKeys(
+            desired: result.agent, current: agent, saved: store)
+        XCTAssertTrue(updates.isEmpty)
+        let restore = MenuBarPositionSync.savedSlotsToRestore(store: result.store, agent: agent)
+        XCTAssertEqual(restore[miwork], 270)
+        XCTAssertNil(restore[itsy])
+        XCTAssertNil(restore[open])
+        XCTAssertNil(restore[arrow])
+    }
+
+    func test_launchKeepingSavedOrder_placesOnlyTheUnsavedIcon() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let known = "status:com.tencent.xinWeChat::Item-0"
+        let fresh = "status:com.example.new::Item-0"
+        let store = [arrow: 302.0, separator: 524.0, known: 250.0]
+        let agent = [arrow: 340.0, separator: 524.0, known: 288.0, fresh: 900.0]
+        let result = MenuBarPositionSync.launchKeepingSavedOrder(
+            store: store, agent: agent, sections: ["com.tencent.xinWeChat": .visible])
+        XCTAssertEqual(result.agent[known], 250)
+        XCTAssertEqual(result.store[known], 250)
+        XCTAssertEqual(result.agent[arrow], 302)
+        XCTAssertEqual(result.agent[fresh], 312)
+        XCTAssertEqual(result.store[fresh], 312)
+        let updates = MenuBarPositionSync.agentUpdatesForUnsavedKeys(
+            desired: result.agent, current: agent, saved: store)
+        XCTAssertEqual(Set(updates.keys), [fresh])
+        XCTAssertEqual(updates[fresh], 312)
+        let restore = MenuBarPositionSync.savedSlotsToRestore(store: result.store, agent: agent)
+        XCTAssertEqual(restore[known], 250)
+        XCTAssertEqual(restore[arrow], 302)
+        XCTAssertEqual(restore[fresh], 312)
+    }
+
+    func test_hiddenPinSlotsOnTheVisibleSide_movesSurgePastTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let miwork = "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0"
+        let downie = "status:com.charliemonroe.Downie-setapp::Item-0"
+        let monocle = "status:dk.heyiam.monocle::Item-0"
+        let open = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let positions = [
+            arrow: 317.0, separator: 467.0,
+            miwork: 270.0, downie: 279.0, surge: 281.0, open: 286.0, wechat: 308.0,
+            monocle: 319.0,
+        ]
+        let moved = MenuBarPositionSync.hiddenPinSlotsOnTheVisibleSide(
+            positions: positions,
+            sections: [
+                "com.nssurge.surge-mac": .hidden,
+                "com.tencent.xinWeChat": .hidden,
+                "com.larksuite.feishu.ka.saxmsa667.mac.helper": .hidden,
+                "com.charliemonroe.Downie-setapp": .visible,
+                "dk.heyiam.monocle": .hidden,
+                "com.peetzweg.opensidecar.mac": .visible,
+            ])
+        XCTAssertEqual(Set(moved.keys), [surge, wechat, miwork])
+        XCTAssertGreaterThan(moved[surge] ?? 0, 317)
+        XCTAssertLessThan(moved[surge] ?? 999, 467)
+        XCTAssertLessThan(moved[miwork] ?? 999, moved[surge] ?? 0)
+        XCTAssertLessThan(moved[surge] ?? 999, moved[wechat] ?? 0)
+        XCTAssertNil(moved[downie])
+        XCTAssertNil(moved[open])
+        XCTAssertNil(moved[monocle])
+        XCTAssertNil(moved[arrow])
+    }
+
+    func test_slotsOutsideTheirSection_movesOnlyIconsOutsideTheirSection() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let miwork = "status:com.larksuite.feishu.ka.saxmsa667.mac.helper::Item-0"
+        let downie = "status:com.charliemonroe.Downie-setapp::Item-0"
+        let monocle = "status:dk.heyiam.monocle::Item-0"
+        let open = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let paper = "status:com.w.paper::pap.er.status-item"
+        let paperMain = "status:com.w.paper::com.w.paper.status-item"
+        let stray = "status:com.example.visible::Item-0"
+        let tucked = "status:com.example.always::Item-0"
+        let stacked = "status:com.example.stacked::Item-0"
+        let stackedPeer = "status:com.example.stackedpeer::Item-0"
+        let positions = [
+            arrow: 317.0, separator: 467.0,
+            miwork: 270.0, downie: 279.0, surge: 281.0, open: 286.0, wechat: 308.0,
+            monocle: 319.0, paper: 528.0, paperMain: 452.0,
+            stray: 400.0, tucked: 200.0, stacked: 60.9375, stackedPeer: 60.9375,
+        ]
+        let moved = MenuBarPositionSync.slotsOutsideTheirSection(
+            positions: positions,
+            sections: [
+                "com.nssurge.surge-mac": .hidden,
+                "com.tencent.xinWeChat": .hidden,
+                "com.larksuite.feishu.ka.saxmsa667.mac.helper": .hidden,
+                "com.charliemonroe.Downie-setapp": .visible,
+                "dk.heyiam.monocle": .hidden,
+                "com.peetzweg.opensidecar.mac": .visible,
+                "com.w.paper": .hidden,
+                "com.example.visible": .visible,
+                "com.example.always": .alwaysHidden,
+                "com.example.stacked": .hidden,
+                "com.example.stackedpeer": .visible,
+            ])
+        XCTAssertEqual(Set(moved.keys), [surge, wechat, miwork, paper, stray, tucked])
+        XCTAssertGreaterThan(moved[surge] ?? 0, 317)
+        XCTAssertLessThan(moved[surge] ?? 999, 467)
+        XCTAssertLessThan(moved[miwork] ?? 999, moved[surge] ?? 0)
+        XCTAssertLessThan(moved[surge] ?? 999, moved[wechat] ?? 0)
+        XCTAssertGreaterThan(moved[paper] ?? 0, 317)
+        XCTAssertLessThan(moved[paper] ?? 999, 467)
+        XCTAssertLessThan(moved[stray] ?? 999, 317)
+        XCTAssertGreaterThan(moved[tucked] ?? 0, 467)
+        XCTAssertNil(moved[downie])
+        XCTAssertNil(moved[open])
+        XCTAssertNil(moved[monocle])
+        XCTAssertNil(moved[paperMain])
+        XCTAssertNil(moved[stacked])
+        XCTAssertNil(moved[stackedPeer])
+        XCTAssertNil(moved[arrow])
+        XCTAssertNil(moved[separator])
+    }
+
+    func test_repairIconsSharingOneCollapsedSlot_spreadsVisiblePile() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let a = "status:com.example.a::Item-0"
+        let b = "status:com.example.b::Item-0"
+        let c = "status:com.example.c::Item-0"
+        let positions = [
+            arrow: 300.0, separator: 500.0,
+            a: 60.9375, b: 60.9375, c: 60.9375,
+        ]
+        let moved = MenuBarPositionSync.repairIconsSharingOneCollapsedSlot(
+            positions: positions,
+            sections: [
+                "com.example.a": .visible,
+                "com.example.b": .visible,
+                "com.example.c": .visible,
+            ])
+        XCTAssertEqual(Set(moved.keys), [a, b, c])
+        XCTAssertTrue(moved.values.allSatisfy { $0 < 300 })
+        XCTAssertEqual(Set(moved.values).count, 3)
+    }
+
+    func test_slotsOutsideTheirSection_movesKlackLeftOfArrowIntoHiddenBand() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let klack = "status:com.henrikruscon.Klack::Klack"
+        let andfiles = "status:com.catchingnow.andfiles::Item-0"
+        let moved = MenuBarPositionSync.slotsOutsideTheirSection(
+            positions: [arrow: 277, separator: 457, klack: 273, andfiles: 279.88],
+            sections: [
+                "com.henrikruscon.Klack": .hidden,
+                "com.catchingnow.andfiles": .hidden,
+            ])
+        XCTAssertEqual(Set(moved.keys), [klack])
+        XCTAssertGreaterThan(moved[klack] ?? 0, 277)
+        XCTAssertLessThan(moved[klack] ?? 999, 457)
+    }
+
+    func test_slotsOutsideTheirSection_leavesIconsAlreadyInTheirSection() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let downie = "status:com.charliemonroe.Downie-setapp::Item-0"
+        let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
+        let moved = MenuBarPositionSync.slotsOutsideTheirSection(
+            positions: [arrow: 317, separator: 467, surge: 340, downie: 279, fancy: 500],
+            sections: [
+                "com.nssurge.surge-mac": .hidden,
+                "com.charliemonroe.Downie-setapp": .visible,
+                "li.chih.mac.fancytool": .alwaysHidden,
+            ])
+        XCTAssertTrue(moved.isEmpty)
+    }
+
+    func test_storeAfterControlMove_keepsOtherIconsAndTheirSections() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let downie = "status:com.charliemonroe.Downie-setapp::Item-0"
+        let open = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let store = [arrow: 317.0, separator: 467.0, downie: 279.0, open: 286.0, surge: 324.0]
+        let agent = [arrow: 280.0, separator: 467.0, downie: 279.0, open: 400.0, surge: 410.0]
+        let next = MenuBarPositionSync.storeAfterControlMove(
+            store: store, agent: agent, movedControls: [arrow],
+            sections: [
+                "com.charliemonroe.Downie-setapp": .visible,
+                "com.peetzweg.opensidecar.mac": .visible,
+                "com.nssurge.surge-mac": .hidden,
+            ])
+        XCTAssertEqual(next[arrow], 280)
+        XCTAssertEqual(next[separator], 467)
+        XCTAssertEqual(next[downie], 279)
+        XCTAssertEqual(next[surge], 324, "a hidden icon still inside its section keeps its slot")
+        XCTAssertLessThan(next[open] ?? 999, 280, "a visible icon left past the new arrow returns to the visible side")
+        XCTAssertNotEqual(next[open], 400, "the other icon does not take MenuBarAgent's drifted slot")
+    }
+
+    func test_sectionUpdatesAfterIconDrag_usesTheDraggedIconNotTheSibling() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let main = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let extra = "status:com.peetzweg.opensidecar.mac::Screen Sharing"
+        let agent = [arrow: 317.0, main: 286.0, extra: 340.0]
+        let updates = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [extra],
+            sections: ["com.peetzweg.opensidecar.mac": .visible], ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.peetzweg.opensidecar.mac"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+    }
+
+    func test_savedSlotsOfUndraggedIcons_skipsTheDraggedIcon() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let store = [arrow: 317.0, surge: 324.0, wechat: 329.0]
+        let agent = [arrow: 330.0, surge: 351.0, wechat: 399.0]
+        let updates = MenuBarPositionSync.savedSlotsOfUndraggedIcons(
+            store: store, agent: agent, except: [surge])
+        XCTAssertEqual(updates[wechat], 329)
+        XCTAssertNil(updates[surge])
+        XCTAssertEqual(updates[arrow], 317, "an icon drag puts the arrow back")
+    }
+
+    func test_hiddenPinSlotsOnTheVisibleSide_leavesAHiddenPinAlreadyPastTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let moved = MenuBarPositionSync.hiddenPinSlotsOnTheVisibleSide(
+            positions: [arrow: 317, separator: 467, surge: 340],
+            sections: ["com.nssurge.surge-mac": .hidden])
+        XCTAssertTrue(moved.isEmpty)
+    }
+
+    func test_launchKeepingSavedOrder_doesNotMoveTheArrowOrAnAlwaysHiddenSlot() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let surge = "status:com.nssurge.surge-mac::Item-0"
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let fancy = "status:li.chih.mac.fancytool::FancyTool_Hidder_Main"
+        let store = [arrow: 343.0, separator: 522.0, surge: 339.0, wechat: 305.0, fancy: 321.734375]
+        let result = MenuBarPositionSync.launchKeepingSavedOrder(
+            store: store, agent: store,
+            sections: [
+                "com.nssurge.surge-mac": .hidden,
+                "com.tencent.xinWeChat": .visible,
+                "li.chih.mac.fancytool": .alwaysHidden,
+            ])
+        XCTAssertEqual(result.agent[arrow], 343)
+        XCTAssertEqual(result.store[arrow], 343)
+        XCTAssertEqual(result.agent[surge], 339)
+        XCTAssertEqual(result.agent[wechat], 305)
+        XCTAssertEqual(result.agent[fancy], 321.734375)
+        XCTAssertEqual(result.agent[separator], 522)
+    }
+
+    func test_launch_visiblePinPullsTheHiddenSiblingBackBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let main = "status:com.peetzweg.opensidecar.mac::Item-0"
+        let extra = "status:com.peetzweg.opensidecar.mac::Screen Sharing"
+        let rawAgent = [arrow: 302.0, separator: 524.0, main: 414.0, extra: 60.9375]
+        let result = MenuBarPositionSync.launchHonoringMenuBarAgent(
+            store: rawAgent, agent: rawAgent,
+            sections: ["com.peetzweg.opensidecar.mac": .visible])
+        XCTAssertLessThan(result.agent[main] ?? 302, 302)
+        XCTAssertEqual(result.agent[extra], 60.9375)
+        let saved = MenuBarPositionSync.storePinnedSlotsFromAgent(
+            result.store, agent: rawAgent,
+            sections: ["com.peetzweg.opensidecar.mac": .visible])
+        XCTAssertEqual(saved[main], result.store[main])
+        XCTAssertLessThan(saved[main] ?? 302, 302)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_keepsADraggedZeroSlot() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let itsy = "status:com.mowglii.ItsycalApp::ItsycalStatusItem"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 340, "status:com.example.kept::Item-0": 308, itsy: 0],
+            sections: ["com.mowglii.ItsycalApp": .visible])
+        XCTAssertEqual(next[itsy], 0)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 308)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_firstAppearanceAtZeroGoesBesideTheArrow() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let fresh = "status:com.example.new::Item-0"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot([arrow: 340, fresh: 0])
+        XCTAssertEqual(next[fresh], 350)
+    }
+
+    func test_rehomeIconsWithoutARealSlot_keepsAVisiblePinOnTheClockSide() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let itsy = "status:com.mowglii.ItsycalApp::ItsycalStatusItem"
+        let next = MenuBarPositionSync.rehomeIconsWithoutARealSlot(
+            [arrow: 340, "status:com.example.kept::Item-0": 300, itsy: 7.5],
+            sections: ["com.mowglii.ItsycalApp": .visible])
+        XCTAssertEqual(next[itsy], 320)
+        XCTAssertLessThan(next[itsy] ?? 340, 340)
+        XCTAssertEqual(next["status:com.example.kept::Item-0"], 300)
     }
 
     func test_fromPinsAndAgent_buildsSectionsWithoutAccessibility() {
@@ -1119,6 +1938,8 @@ final class PinnedDragApplyTests: XCTestCase {
     }
 
     func test_watch_pullsWhenThePlistFileChanges() throws {
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -1139,9 +1960,7 @@ final class PinnedDragApplyTests: XCTestCase {
         wait(for: [placed], timeout: 2)
         let freshKey = fresh
         let slot = UserDefaultsMenuBarPositions().values[freshKey]
-        let expected = MenuBarPositionSync.renumberFromAgentOrder(
-            agent: [arrow: 395, known: 341, freshKey: 200], sections: [:]).agent[freshKey]
-        XCTAssertEqual(slot, expected, "new icon renumbered from MenuBarAgent drop order")
+        XCTAssertEqual(slot, 405, "new icon slotted in hidden band beside the arrow")
         _ = watch
     }
 
@@ -1219,5 +2038,70 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual((cached?["module:Clock"] as? NSNumber)?.intValue, 12)
         XCTAssertEqual(MenuBarTrailingPositions.load(from: url)?.values["module:Clock"], 1)
         XCTAssertEqual(MenuBarTrailingPositions.loadAgent(from: url)?.values["module:Clock"], 12)
+    }
+
+    func test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let fresh = "status:com.example.fresh::Item-0"
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsMenuBarPositions.key)
+        let store = [arrow: 343.0, separator: 570.0, wechat: 339.0]
+        UserDefaultsMenuBarPositions().values = store
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsMenuBarPositions.key) }
+            else { defaults.removeObject(forKey: UserDefaultsMenuBarPositions.key) }
+        }
+        // The separator moves (a control drag); MenuBarAgent pushed wechat
+        // past the boundary and parked a brand-new icon on a huge number.
+        // preferredDragBundle is cleared so the app-host drag monitor does not
+        // name a bundle between the two calls (a control drag names none).
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        MenuBarPositionSync.beginDragSession(agent: store)
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        let agent = [arrow: 343.0, separator: 600.0, wechat: 640.0, fresh: 49600.0]
+        let (_, changed) = MenuBarPositionSync.applyMirrorFromAgent(agent: agent)
+        let saved = UserDefaultsMenuBarPositions().values
+        XCTAssertTrue(changed, "the restored row changed")
+        XCTAssertEqual(saved[arrow], 343.0)
+        XCTAssertEqual(saved[separator], 600.0, "the control drop is the drop")
+        XCTAssertEqual(saved[wechat], 339.0, "the pushed icon returns to its saved slot")
+        let freshSlot = saved[fresh]
+        XCTAssertNotNil(freshSlot)
+        guard let freshSlot else { return }
+        XCTAssertGreaterThan(freshSlot, 343.0, "the new icon sits past the arrow")
+        XCTAssertLessThan(freshSlot, 600.0, "and inside the hidden band, not parked at 49600")
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_applyMirrorFromAgent_newIconSlottedWhenNoControlMoved() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let fresh = "status:com.example.fresh::Item-0"
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsMenuBarPositions.key)
+        let store = [arrow: 343.0, separator: 570.0]
+        UserDefaultsMenuBarPositions().values = store
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsMenuBarPositions.key) }
+            else { defaults.removeObject(forKey: UserDefaultsMenuBarPositions.key) }
+        }
+        // No control moved: a plain icon drag. The new icon still needs a slot.
+        MenuBarPositionSync.beginDragSession(agent: store)
+        let agent = [arrow: 343.0, separator: 570.0, fresh: 49600.0]
+        let (_, changed) = MenuBarPositionSync.applyMirrorFromAgent(agent: agent)
+        let saved = UserDefaultsMenuBarPositions().values
+        XCTAssertTrue(changed)
+        let freshSlot = saved[fresh]
+        XCTAssertNotNil(freshSlot)
+        guard let freshSlot else { return }
+        XCTAssertLessThan(freshSlot, 570.0, "slotted inside the hidden band")
+        XCTAssertGreaterThan(freshSlot, 343.0)
+        MenuBarPositionSync.endDragSession()
     }
 }

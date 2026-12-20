@@ -89,7 +89,7 @@ final class PresentationController {
         let popover = makePopover(view)
         note?.close()
         note = popover
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        StatusPopoverAnchor.show(popover, from: button)
         noteTimer?.invalidate()
         noteTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak popover] _ in popover?.close() }
     }
@@ -172,7 +172,7 @@ final class PresentationController {
         let popover = makePopover(view)
         tip = popover
         PresentationTip.markShown()
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        StatusPopoverAnchor.show(popover, from: button)
     }
 
     // MARK: Panel
@@ -194,7 +194,7 @@ final class PresentationController {
         panel?.close()
         let popover = makePopover(view)
         panel = popover
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        StatusPopoverAnchor.show(popover, from: button)
     }
 
     private func makePopover(_ view: NSView) -> NSPopover {
@@ -207,7 +207,7 @@ final class PresentationController {
         let popover = NSPopover()
         popover.contentViewController = controller
         popover.behavior = .transient
-        popover.animates = true
+        popover.animates = false
         return popover
     }
 

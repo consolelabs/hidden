@@ -35,6 +35,9 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
     private static let appsCacheLock = NSLock()
     private static var cachedStatusCandidates: (uptime: TimeInterval, apps: [App])?
     private static let appsCacheTTL: TimeInterval = 0.5
+    /// Apps that expose no Accessibility tree stay that way for this process.
+    /// The next walk keeps them visible without another round trip.
+    private static var refusedByPID: [pid_t: String] = [:]
 
     var isAuthorized: Bool {
         return AXIsProcessTrusted()
@@ -406,6 +409,12 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
     }
 
     private static func read(_ app: App, timeout: Float) -> AppRead {
+        if let bundle = app.bundleIdentifier {
+            appsCacheLock.lock()
+            let refused = refusedByPID[app.pid] == bundle
+            appsCacheLock.unlock()
+            if refused { return .refused }
+        }
         let element = AXUIElementCreateApplication(app.pid)
         // The default timeout is several seconds per app, and one busy or hung
         // app then stalls the collapse (measured: ~18s on a normal session).
@@ -416,7 +425,14 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         guard barError == .success, let bar = barValue else {
             var names: CFArray?
             let namesError = AXUIElementCopyAttributeNames(element, &names)
-            return refusesAccessibility(attributeNames: namesError == .success ? names as? [String] : nil) ? .refused : .items([])
+            let refused = refusesAccessibility(attributeNames: namesError == .success ? names as? [String] : nil)
+            if refused, let bundle = app.bundleIdentifier {
+                appsCacheLock.lock()
+                if refusedByPID.count > 400 { refusedByPID.removeAll() }
+                refusedByPID[app.pid] = bundle
+                appsCacheLock.unlock()
+            }
+            return refused ? .refused : .items([])
         }
         var childrenValue: CFTypeRef?
         let childrenError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &childrenValue)

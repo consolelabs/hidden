@@ -14,6 +14,10 @@ import AppKit
 protocol MenuBarEngine: AnyObject {
     var state: MenuBarEngineState { get }
 
+    // True once macOS refused the restriction for good. The engine then answers
+    // every collapse at once, so the controller stops its auto-collapse retries.
+    var isHidingBlockedByOS: Bool { get }
+
     func collapse(completion: @escaping (CollapseResult) -> Void)
     func expand()
 
@@ -98,6 +102,7 @@ protocol MenuBarEngine: AnyObject {
 }
 
 extension MenuBarEngine {
+    var isHidingBlockedByOS: Bool { return false }
     var isArrangementKnown: Bool { return true }
     func realignCollapsedBarToArrow() -> Bool { return true }
     func hideBeforeArrowExists(completion: @escaping (Bool) -> Void) { completion(false) }
@@ -134,10 +139,12 @@ enum NoHideReason: Equatable {
     case accessibilityNeeded
     // Every icon sits right of the arrow, so the hidden sections are empty.
     case everythingRightOfArrow
+    // This macOS version refuses the restriction hiding needs; nothing the user does changes it.
+    case macOSBlocksHiding
 
     // What "once per reason" counts: the names may differ between attempts.
     enum Kind: Hashable {
-        case outsideApplications, unkeepableIcons, accessibilityNeeded, everythingRightOfArrow
+        case outsideApplications, unkeepableIcons, accessibilityNeeded, everythingRightOfArrow, macOSBlocksHiding
     }
 
     var kind: Kind {
@@ -146,6 +153,7 @@ enum NoHideReason: Equatable {
         case .unkeepableIcons: return .unkeepableIcons
         case .accessibilityNeeded: return .accessibilityNeeded
         case .everythingRightOfArrow: return .everythingRightOfArrow
+        case .macOSBlocksHiding: return .macOSBlocksHiding
         }
     }
 }

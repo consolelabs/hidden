@@ -43,14 +43,22 @@ final class SettingsModelTests: XCTestCase {
 
     // MARK: status card
 
-    // Given build, install location and permission
+    // Given build, install location, permission and a refusal macOS already gave
     // When picking the status card
-    // Then the App Store build warns, and the direct build asks for the move
-    // before the permission
+    // Then the App Store build warns, a refusal outranks the green card, and the
+    //      direct build asks for the move before the permission
     func test_statusCard_picksTheMostBlockingState() {
-        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false) -> SettingsStatus {
-            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications, accessibilityMissing: axMissing)
+        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false,
+                    blocked: Bool = false) -> SettingsStatus {
+            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications,
+                                   accessibilityMissing: axMissing, hidingBlockedByOS: blocked)
         }
+        XCTAssertEqual(status(.direct, 27, blocked: true), .macOSBlocksHiding, "a refusal macOS already gave beats the green card")
+        XCTAssertEqual(status(.direct, 27, axMissing: true, blocked: true), .macOSBlocksHiding)
+        XCTAssertEqual(status(.direct, 26, blocked: true), .macOSBlocksHiding, "the OS gate is gone; the deployment target is 27+")
+        XCTAssertEqual(status(.appStore, 27, blocked: true), .appStoreOnMacOS27)
+        XCTAssertEqual(status(.direct, 26, inApplications: false, axMissing: true), .outsideApplications)
+        XCTAssertEqual(status(.appStore, 26), .appStoreOnMacOS27)
         XCTAssertEqual(status(.appStore, 27), .appStoreOnMacOS27)
         XCTAssertEqual(status(.appStore, 27, inApplications: false, axMissing: true), .appStoreOnMacOS27)
         XCTAssertEqual(status(.direct, 27), .working)
@@ -58,7 +66,7 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(status(.direct, 27, inApplications: false), .outsideApplications)
         XCTAssertEqual(status(.direct, 27, inApplications: false, axMissing: true), .outsideApplications)
         XCTAssertFalse(SettingsStatus.working.isWarning)
-        XCTAssertTrue([SettingsStatus.needsAccessibility, .outsideApplications, .appStoreOnMacOS27].allSatisfy(\.isWarning))
+        XCTAssertTrue([SettingsStatus.needsAccessibility, .outsideApplications, .appStoreOnMacOS27, .macOSBlocksHiding].allSatisfy(\.isWarning))
     }
 
     // Given Hidden Bar opened from a translocated or temporary path
@@ -115,5 +123,33 @@ final class SettingsModelTests: XCTestCase {
             XCTAssertEqual(AutoHideChoice(isAutoHide: true, seconds: seconds ?? -1), choice, "round trip for \(choice)")
             XCTAssertEqual(AutoHideChoice.all[choice.index], choice)
         }
+    }
+}
+
+// Settings › General › "Wait before showing".
+final class HoverDelayChoiceTests: XCTestCase {
+    func testTheDefaultAndZeroAreOffered() {
+        XCTAssertTrue(HoverDelayChoice.delays.contains(0))
+        XCTAssertTrue(HoverDelayChoice.delays.contains(HoverDelayChoice.defaultDelay))
+        XCTAssertLessThan(HoverDelayChoice.defaultDelay, 0.5, "the old dwell was 0.5 s")
+    }
+
+    func testAStoredValueSelectsItsRow() {
+        for (index, seconds) in HoverDelayChoice.delays.enumerated() {
+            XCTAssertEqual(HoverDelayChoice.index(for: seconds), index)
+        }
+    }
+
+    func testAValueOffTheListSelectsTheNearest() {
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.04)], 0)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 0.27)], 0.3)
+        XCTAssertEqual(HoverDelayChoice.delays[HoverDelayChoice.index(for: 4)], 1)
+    }
+
+    func testTitles() {
+        XCTAssertEqual(HoverDelayChoice.title(for: 0), "Instantly")
+        let english = Locale(identifier: "en_US")
+        XCTAssertTrue(HoverDelayChoice.title(for: 0.3, locale: english).hasPrefix("0.3"))
+        XCTAssertTrue(HoverDelayChoice.title(for: 1, locale: english).hasPrefix("1"))
     }
 }
