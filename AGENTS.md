@@ -4,20 +4,20 @@ Single home of rules (BLD-01). Why: `docs/team/TEAM-WORKFLOW.md`; guide: `CONTRI
 
 ## Commands
 
-Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit-only` on macOS for Swift/Xcode edits (`HiddenBarTests` only). Enable hooks once: `bash scripts/doctor.sh --fix` (BLD-07).
+Once per clone: `bash scripts/doctor.sh --fix` turns on git hooks (BLD-07), and `brew install consolelabs/tap/repokit && repokit sync` adds the skills and command guard, which are not in git. Without repokit, these rules and `bash scripts/check.sh` still apply.
 
 | Area | Run | When |
 |---|---|---|
-| Unit tests | `scripts/test.sh --unit-only` | Before pushing Swift/Xcode edits; no app launch |
+| Unit tests | `scripts/test.sh --unit-only` | macOS, before pushing Swift/Xcode edits; `HiddenBarTests` only |
 | One scheme | `scripts/test.sh --unit-only --scheme direct\|appstore` | Iterating on one scheme |
 | App tests | `scripts/test.sh --allow-app-host` | Lume VM (`hb-macos2721`/`hb-macos274`) or CI |
-| Repo gates | `bash scripts/check.sh` | Before every push |
+| Repo gates | `bash scripts/check.sh` | Before every push (VER-01) |
 
 ## Branch, commit, and PR shape
 
 - Default branch is `develop`. Never commit/push on `develop` (BLD-03); use `<type>/<short-slug>`.
 - PR title: `type(scope): subject`, <=72 chars (MRG-02). `.github/pull_request_template.md`: What, Demo, Proof, Bookkeeping (MRG-01).
-- No em/en dashes (U+2014/U+2013) in added lines. Keep rule IDs mirrored with `docs/team/TEAM-WORKFLOW.md`.
+- No em/en dashes (U+2014/U+2013) in added lines. No AI `Co-Authored-By` trailers. Keep rule IDs mirrored with `docs/team/TEAM-WORKFLOW.md`.
 - Issues use `.github/ISSUE_TEMPLATE/task.yml` (PLAN-01). Link work (PLAN-04): `Closes #<n>` or `no-board-row: <reason, 10+ chars>`.
 - Behavior edits need `docs/verification/<slug>.md` (VER-02, VER-03) with `Exit:`, non-empty `Output:`, `Verdict: RED`, `"negative control"` (`bash scripts/negative-control.sh`), or `no-proof: <reason, 10+ chars>` (VER-05). Keep evidence in PR (VER-04).
 - UI edits must pass `scripts/pr-proof-check.sh` (light/dark shots, non-English locale if text changed) or tick "This PR changes nothing users see". Add new strings to all locales (`LocaleCoverageTests`).
@@ -39,11 +39,11 @@ Run `bash scripts/check.sh` before pushing (VER-01), and `scripts/test.sh --unit
 
 - `.github/workflows/repokit.yml` runs `pr-checks` on `pull_request_target` (CI-01) using base scripts only. `.github/workflows/ci.yml` runs both schemes on GitHub-hosted runners only (CI-03, CI-09).
 - Every script and workflow needs an owner in `docs/team/OWNERS.md` (`bash scripts/check-owners.sh`, CI-05).
-- Skills in `.claude/skills/`: `ship-pr`, `write-proof`, `ui-change`, `repokit-adopt`, `repokit-check` (BLD-05).
+- Skills, local: `ship-pr`, `write-proof`, `ui-change`, `repokit-adopt`, `repokit-check` (BLD-05).
 - Lessons: local `.claude/memory/MEMORY.md` via `scripts/agent-lessons.sh` (BLD-04). Docs: `docs/SYSTEM-DESIGN.md` (DSN-01), `docs/ARCHITECTURE.md`, `docs/product/design/guideline.md` (DSN-02), `docs/team/release.md` (REL-04), `docs/RUNBOOK.md`.
 
 ## Never
 
 - Never commit secrets, keys, certs, or local paths; ask a maintainer before touching access.
-- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host such as the Mini (VER-01): it starts a second Hidden Bar on the desktop. Only `HiddenBarTests` may run there (`scripts/test.sh --unit-only`). UI checks and `HiddenTests` run in a Lume VM (`hb-macos2721`/`hb-macos274`) with `--allow-app-host`, or in CI. Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Detail: `docs/team/host-tests.md`.
+- Never run app-hosted `HiddenTests` or launch `Hidden Bar.app` on a live host (VER-01): it starts a second Hidden Bar on the desktop. Only `HiddenBarTests` may run there. UI checks and `HiddenTests` run in a Lume VM or CI (see Commands). Never pass `CI=true` or `HIDDEN_ALLOW_APP_HOST_TESTS=1` on a live host. Detail: `docs/team/host-tests.md`.
 - Never add a `.github/workflows/repokit.yml` step running PR-head files.
