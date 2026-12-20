@@ -55,11 +55,11 @@ jobs:
           persist-credentials: false
       - name: Install pinned repokit
         env:
-          REPOKIT_VERSION: "0.11.0"
-          REPOKIT_SHA256_LINUX_AMD64: "sha256:d6dd2c11c65a2efe40cf32f95d622c38178cfddcf056929d740c9b927043158c"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_LINUX_ARM64: "sha256:86b788cfd4c74c6a766390db448af2255cbbf5aaba5297b98ba85c9508acf4ca"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_DARWIN_AMD64: "sha256:4c6e29638308a7a96088a002e8b3f5582ab7b64f341ff82963e5513e6cef09a5"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
-          REPOKIT_SHA256_DARWIN_ARM64: "sha256:6ced87133b031717e7f6f27468f599ef704dbfc81f6c2759f8aaaa64c5e267d8"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_VERSION: "0.12.1"
+          REPOKIT_SHA256_LINUX_AMD64: "sha256:98c36e8db094b58b42939d7bc9c6bc66ed268115c5a5a163ede80bd7a053d226"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_LINUX_ARM64: "sha256:5226c71e4db1897b840bcf52bb222922b0b5de135f360949935d6f71bf03b105"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_AMD64: "sha256:111520cc0bc2631b640f4c09d286f38684a57d0426b2fd8da02e72338efbde6c"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
+          REPOKIT_SHA256_DARWIN_ARM64: "sha256:da14766204de3cab1d7cb2a8ffd803a13cd6ad6b0c3677f4689be4cc9e9b6b76"  # secret-guard: allow: public upstream release checksum, not a secret, owner approved
         run: |
           set -euo pipefail
           if [ ! -f kit.toml ]; then
