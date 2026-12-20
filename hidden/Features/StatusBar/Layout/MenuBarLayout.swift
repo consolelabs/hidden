@@ -1883,10 +1883,23 @@ enum MenuBarPositionSync {
         let separator = positions[separatorKey]
         var updates: [(section: MenuBarSection, bundle: String)] = []
         let placed = UserDefaultsPlacedSections().bundles
-        for bundle in Set(adopted.compactMap({ appBundle(of: $0) })).sorted() {
+        // A key with no `bundle::` in it still owns the icon at its position:
+        // the controller's resolver names the bundle from the last inventory
+        // read. A key nothing resolves stays unregioned, as an agent ghost.
+        var bundleByKey: [String: String] = [:]
+        for key in adopted.sorted() {
+            if let bundle = appBundle(of: key) {
+                bundleByKey[key] = bundle
+            } else if let position = positions[key],
+                      let bundle = anonymousBundleResolver?(key, position, arrow, separator) {
+                bundleByKey[key] = bundle
+            }
+        }
+        for bundle in Set(bundleByKey.values).sorted() {
             // The dragged icon decides the section. A sibling closer to the
             // clock must not keep the app in the sibling's band.
-            let dragged = adopted.filter { appBundle(of: $0) == bundle }.compactMap { positions[$0] }
+            let dragged = bundleByKey.filter { $0.value == bundle }.keys
+                .compactMap { positions[$0] }
             let position = dragged.min()
             guard let position else { continue }
             let newSection = section(of: position, arrow: arrow, separator: separator)
@@ -2038,6 +2051,13 @@ enum MenuBarPositionSync {
     /// region from MenuBarAgent's new numbers and the saved pins, so the band
     /// an icon belongs to follows the drag without waiting for a plist tick.
     static var onMirrorCommitted: (() -> Void)?
+
+    /// Names the bundle of a MenuBarAgent key with no `bundle::` in it (the
+    /// agent lost the owner): the inventory item at the key's position, or nil
+    /// when nothing draws there. Arguments: key, position, arrow number,
+    /// separator number. Set by the controller, which holds the arrow, the
+    /// separator and the last inventory read.
+    static var anonymousBundleResolver: ((String, Double, Double, Double?) -> String?)?
 
     /// MenuBarAgent often records the drop after the mouse goes up.
     /// Until this instant, a plist change is the drop and is kept.

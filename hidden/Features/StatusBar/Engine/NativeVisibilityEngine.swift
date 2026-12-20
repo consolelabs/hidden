@@ -800,6 +800,17 @@ final class NativeVisibilityEngine: MenuBarEngine {
         return universe
     }
 
+    /// The bundle of the inventory item whose Accessibility frame centre is
+    /// nearest `x`, within `tolerance`. MenuBarAgent keys that lost their
+    /// owner name their bundle this way; a miss means nothing draws there (an
+    /// agent ghost), and the key stays unregioned.
+    func inventoryBundle(nearAXCenter x: CGFloat, tolerance: CGFloat) -> String? {
+        let drawn = lastInventorySnapshot.filter { $0.bundleIdentifier != nil }
+        guard let hit = drawn.min(by: { abs($0.frame.midX - x) < abs($1.frame.midX - x) }),
+              abs(hit.frame.midX - x) <= tolerance else { return nil }
+        return hit.bundleIdentifier
+    }
+
     /// Section per bundle in the universe. Pinned wins when beta is on; else layout,
     /// then last remembered; unknown defaults to visible so expand+force-hide never
     /// activates with an empty app list.

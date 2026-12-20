@@ -461,6 +461,21 @@ class StatusBarController: MenuBarItemProvider {
             MenuBarPositionSync.onMirrorCommitted = { [weak native] in
                 native?.refreshHeldLayout()
             }
+            // MenuBarAgent keys with no `bundle::` in it (the agent lost the
+            // owner) still draw an icon: map the key's number through the arrow
+            // and separator frames to a screen x, then ask the last inventory
+            // read which bundle draws there. One display: AppKit and
+            // Accessibility share the x axis.
+            MenuBarPositionSync.anonymousBundleResolver = { [weak self, weak native] _, position, arrowAgent, separatorAgent in
+                guard let self, let native, let separatorAgent,
+                      separatorAgent > arrowAgent,
+                      let arrow = self.btnExpandCollapse.button?.window?.frame,
+                      let sep = self.btnAlwaysHidden?.button?.window?.frame,
+                      sep.midX != arrow.midX else { return nil }
+                let unit = (sep.midX - arrow.midX) / (separatorAgent - arrowAgent)
+                let x = arrow.midX + (position - arrowAgent) * unit
+                return native.inventoryBundle(nearAXCenter: x, tolerance: abs(unit) * 4)
+            }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] note in
                 guard let native = native, note.object as AnyObject? !== native else { return }
                 native.pinnedSectionsDidChange()

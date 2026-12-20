@@ -1023,6 +1023,24 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(updates.first?.section, .hidden)
     }
 
+    func test_sectionUpdatesAfterIconDrag_resolvesOwnerlessKeyThroughInventory() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let ghost = "status:Item-0"
+        defer { MenuBarPositionSync.anonymousBundleResolver = nil }
+        MenuBarPositionSync.anonymousBundleResolver = { _, _, _, _ in "com.example.ghost" }
+        let agent = [arrow: 300.0, ghost: 400.0]
+        let updates = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [ghost],
+            sections: [:], ignoringDrags: [])
+        XCTAssertEqual(updates.map(\.bundle), ["com.example.ghost"])
+        XCTAssertEqual(updates.first?.section, .hidden)
+        // A resolver miss leaves the key unregioned, as before.
+        MenuBarPositionSync.anonymousBundleResolver = { _, _, _, _ in nil }
+        let missed = MenuBarPositionSync.sectionUpdatesAfterIconDrag(
+            positions: agent, adopted: [ghost], sections: [:], ignoringDrags: [])
+        XCTAssertTrue(missed.isEmpty)
+    }
+
     func test_sectionUpdatesAfterIconDrag_promotesPlacedHiddenWhenAgentPastSeparator() {
         let arrow = MenuBarPositionSync.arrowKey
         let separator = MenuBarPositionSync.separatorKey
