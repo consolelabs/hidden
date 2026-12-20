@@ -126,6 +126,45 @@ Output:
 Verdict: RED before 9156293, a control drag kept MenuBarAgent's push; GREEN needs the first separator drag on the new build, which the observation window follows. Negative control: the 12:38:51 named icon drag takes the as-is path, so the restore branch fires only when no icon is named.
 ```
 
+## A brand-new icon gets a hidden-band slot
+
+`916de37` on the app-host suite. macOS often parks a brand-new icon on a huge
+trailing number (about 49600). The control-drag restore loop only fixes keys
+with a saved slot, so such a key stayed parked past the separator. The mirror
+now re-slots it into the hidden band on every drag, not only a control drag,
+because a plain icon drag can park one too.
+
+```
+Command: xcodebuild test-without-building -project "Hidden Bar.xcodeproj" -scheme "Hidden Bar" -configuration Debug-Direct -derivedDataPath "$HOME/.cache/hidden-bar/dd/direct" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO -only-testing:HiddenTests/PinnedDragApplyTests/test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons -only-testing:HiddenTests/PinnedDragApplyTests/test_applyMirrorFromAgent_newIconSlottedWhenNoControlMoved
+Exit: 0
+Output:
+Test Case '-[HiddenTests.PinnedDragApplyTests test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons]' passed (0.005 seconds).
+Test Case '-[HiddenTests.PinnedDragApplyTests test_applyMirrorFromAgent_newIconSlottedWhenNoControlMoved]' passed (0.003 seconds).
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.008 (0.010) seconds
+Verdict: PASS
+```
+
+Negative control: `bash scripts/negctl.sh` replaces
+`let slot = slotFirstInHiddenBand(arrow: arrow, separator: separator, positions: occupied)`
+with `let slot = value`, so the new icon keeps its parked number. The first
+mirror test goes red, then green again after the restore.
+
+```
+Command: bash scripts/negctl.sh "xcodebuild build-for-testing -project 'Hidden Bar.xcodeproj' -scheme 'Hidden Bar' -configuration Debug-Direct -derivedDataPath \"\$HOME/.cache/hidden-bar/dd/direct\" CODE_SIGNING_ALLOWED=NO >/dev/null 2>&1 && xcodebuild test-without-building -project 'Hidden Bar.xcodeproj' -scheme 'Hidden Bar' -configuration Debug-Direct -derivedDataPath \"\$HOME/.cache/hidden-bar/dd/direct\" -testLanguage en -testRegion US CODE_SIGNING_ALLOWED=NO -only-testing:HiddenTests/PinnedDragApplyTests/test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons" "perl -pi -e 's/let slot = slotFirstInHiddenBand\(arrow: arrow, separator: separator, positions: occupied\)/let slot = value/' hidden/Features/StatusBar/Layout/MenuBarLayout.swift"
+Exit: 0
+Output:
+Exit: 65
+Output:
+Failing tests:
+	PinnedDragApplyTests.test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons()
+Verdict: RED, as expected
+Broke: perl -pi -e 's/let slot = slotFirstInHiddenBand.../let slot = value/' hidden/Features/StatusBar/Layout/MenuBarLayout.swift. Restored with git checkout; the tree is clean and the test is green again (exit 0).
+Verdict: RED, as expected
+```
+
+The outer `Exit: 0` is negctl.sh itself (green, red, green). The pasted
+`Exit: 65` is the red run inside it.
+
 ## Not proven
 
 - A live drag on a running macOS 27 menu bar: the proof runs the adoption math
