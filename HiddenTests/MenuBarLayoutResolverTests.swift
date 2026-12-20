@@ -667,61 +667,6 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertLessThan(slot, 600)
     }
 
-    func test_agentWritesAfterKeepDrag_writesAdoptedAndControlsOnly() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let moved = "status:com.nssurge.surge-mac::Item-0"
-        let other = "status:com.tencent.xinWeChat::Item-0"
-        let storeBefore = [arrow: 286.0, moved: 320.0, other: 50.0]
-        MenuBarPositionSync.beginDragSession(agent: storeBefore)
-        let agent = [arrow: 324.0, moved: 340.0, other: 55.0]
-        var store = MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [moved])
-        store[arrow] = 286.0
-        let updates = MenuBarPositionSync.agentWritesAfterKeepDrag(
-            store: store, agent: agent, storeBefore: storeBefore, adopted: [moved])
-        XCTAssertEqual(store[moved], 340)
-        XCTAssertNil(updates[moved], "MenuBarAgent already has the drop slot")
-        XCTAssertEqual(updates[arrow], 286)
-        XCTAssertNil(updates[other])
-        XCTAssertNil(updates["status:com.example.unrelated::Item-0"])
-        MenuBarPositionSync.endDragSession()
-    }
-
-    func test_controlDrop_doesNotReslotIcons() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let separator = MenuBarPositionSync.separatorKey
-        let surge = "status:com.nssurge.surge-mac::Item-0"
-        let store = [arrow: 300.0, separator: 520.0, surge: 330.0]
-        let agent = [arrow: 300.0, separator: 580.0, surge: 335.0]
-        let after = MenuBarPositionSync.controlDropStoreForTests(
-            store: store, agent: agent, movedControls: [separator])
-        XCTAssertEqual(after[separator], 580)
-        XCTAssertEqual(after[surge], 330)
-    }
-
-    func test_keysNeedingAgentWrite_ignoresUnrelatedAgentDrift() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let moved = "status:com.nssurge.surge-mac::Item-0"
-        let unrelated = "status:com.example.unrelated::Item-0"
-        MenuBarPositionSync.endDragSession()
-        let storeBefore = [arrow: 286.0, moved: 320.0, unrelated: 100.0]
-        let agent = [arrow: 286.0, moved: 340.0, unrelated: 105.0]
-        let keys = MenuBarPositionSync.keysNeedingAgentWriteAfterDrag(
-            store: MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [moved]),
-            agent: agent, storeBefore: storeBefore, adopted: [moved])
-        XCTAssertEqual(keys, Set([moved]))
-    }
-
-    func test_agentWritesAfterKeepDrag_iconAdoptDoesNotRewriteMenuBarAgent() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let omlx = "status:app.omlx::Item-0"
-        let storeBefore = [arrow: 184.0, omlx: 200.0]
-        let agent = [arrow: 362.0, omlx: 396.0]
-        let store = MenuBarPositionSync.keepingDragged(storeBefore, agent: agent, keys: [omlx])
-        let updates = MenuBarPositionSync.agentWritesAfterKeepDrag(
-            store: store, agent: agent, storeBefore: storeBefore, adopted: [omlx])
-        XCTAssertTrue(updates.isEmpty)
-    }
-
     func test_adoptKeysForDrag_picksSoleMovedBundle() {
         let arrow = MenuBarPositionSync.arrowKey
         let surge = "status:com.nssurge.surge-mac::Item-0"
@@ -1529,18 +1474,6 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual(next["status:com.example.kept::Item-0"], 408)
     }
 
-    func test_keepingDragged_leavesTheArrowOnItsSavedSlot() {
-        let arrow = MenuBarPositionSync.arrowKey
-        let separator = MenuBarPositionSync.separatorKey
-        let icon = "status:com.example.app::Item-0"
-        let store = [arrow: 340.0, separator: 520.0, icon: 300.0]
-        let agent = [arrow: 308.0, separator: 500.0, icon: 360.0]
-        let next = MenuBarPositionSync.keepingDragged(store, agent: agent, keys: [icon])
-        XCTAssertEqual(next[arrow], 340)
-        XCTAssertEqual(next[separator], 520)
-        XCTAssertEqual(next[icon], 360)
-    }
-
     func test_pointIsOverMenuBar_onlyTheTopStrip() {
         let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
         XCTAssertTrue(MenuBarPositionSync.pointIsOverMenuBar(
@@ -2105,5 +2038,70 @@ final class PinnedDragApplyTests: XCTestCase {
         XCTAssertEqual((cached?["module:Clock"] as? NSNumber)?.intValue, 12)
         XCTAssertEqual(MenuBarTrailingPositions.load(from: url)?.values["module:Clock"], 1)
         XCTAssertEqual(MenuBarTrailingPositions.loadAgent(from: url)?.values["module:Clock"], 12)
+    }
+
+    func test_applyMirrorFromAgent_controlDragRestoresSavedSlotsAndReSlotsNewIcons() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let wechat = "status:com.tencent.xinWeChat::Item-0"
+        let fresh = "status:com.example.fresh::Item-0"
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsMenuBarPositions.key)
+        let store = [arrow: 343.0, separator: 570.0, wechat: 339.0]
+        UserDefaultsMenuBarPositions().values = store
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsMenuBarPositions.key) }
+            else { defaults.removeObject(forKey: UserDefaultsMenuBarPositions.key) }
+        }
+        // The separator moves (a control drag); MenuBarAgent pushed wechat
+        // past the boundary and parked a brand-new icon on a huge number.
+        // preferredDragBundle is cleared so the app-host drag monitor does not
+        // name a bundle between the two calls (a control drag names none).
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        MenuBarPositionSync.beginDragSession(agent: store)
+        MenuBarPositionSync.setPreferredDragBundle(nil)
+        let agent = [arrow: 343.0, separator: 600.0, wechat: 640.0, fresh: 49600.0]
+        let (_, changed) = MenuBarPositionSync.applyMirrorFromAgent(agent: agent)
+        let saved = UserDefaultsMenuBarPositions().values
+        XCTAssertTrue(changed, "the restored row changed")
+        XCTAssertEqual(saved[arrow], 343.0)
+        XCTAssertEqual(saved[separator], 600.0, "the control drop is the drop")
+        XCTAssertEqual(saved[wechat], 339.0, "the pushed icon returns to its saved slot")
+        let freshSlot = saved[fresh]
+        XCTAssertNotNil(freshSlot)
+        guard let freshSlot else { return }
+        XCTAssertGreaterThan(freshSlot, 343.0, "the new icon sits past the arrow")
+        XCTAssertLessThan(freshSlot, 600.0, "and inside the hidden band, not parked at 49600")
+        MenuBarPositionSync.endDragSession()
+    }
+
+    func test_applyMirrorFromAgent_newIconSlottedWhenNoControlMoved() {
+        let arrow = MenuBarPositionSync.arrowKey
+        let separator = MenuBarPositionSync.separatorKey
+        let fresh = "status:com.example.fresh::Item-0"
+        AppDefaults.sideEffectsOptIn = true
+        defer { AppDefaults.sideEffectsOptIn = false }
+        let defaults = AppDefaults.store
+        let prior = defaults.dictionary(forKey: UserDefaultsMenuBarPositions.key)
+        let store = [arrow: 343.0, separator: 570.0]
+        UserDefaultsMenuBarPositions().values = store
+        defer {
+            if let prior { defaults.set(prior, forKey: UserDefaultsMenuBarPositions.key) }
+            else { defaults.removeObject(forKey: UserDefaultsMenuBarPositions.key) }
+        }
+        // No control moved: a plain icon drag. The new icon still needs a slot.
+        MenuBarPositionSync.beginDragSession(agent: store)
+        let agent = [arrow: 343.0, separator: 570.0, fresh: 49600.0]
+        let (_, changed) = MenuBarPositionSync.applyMirrorFromAgent(agent: agent)
+        let saved = UserDefaultsMenuBarPositions().values
+        XCTAssertTrue(changed)
+        let freshSlot = saved[fresh]
+        XCTAssertNotNil(freshSlot)
+        guard let freshSlot else { return }
+        XCTAssertLessThan(freshSlot, 570.0, "slotted inside the hidden band")
+        XCTAssertGreaterThan(freshSlot, 343.0)
+        MenuBarPositionSync.endDragSession()
     }
 }

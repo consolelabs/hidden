@@ -3,3 +3,4 @@
 - status-bar: an icon dropped outside its band moves back into that band, and a new icon appears beside the arrow in the hidden band instead of stacking on the bar.
 - status-bar: launch keeps the saved order, the saved arrow and separator slots, and every icon that already has a slot, instead of renumbering the whole bar from MenuBarAgent.
 - status-bar: a drop that saves regions but does not move positions still refreshes the held layout, and an ownerless MenuBarAgent key takes the region of the icon the inventory draws at its position.
+- status-bar: a brand-new menu-bar icon parked on a huge trailing number gets its own slot inside the hidden band instead of staying parked past the separator.

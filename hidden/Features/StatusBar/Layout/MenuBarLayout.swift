@@ -1161,7 +1161,6 @@ enum MenuBarPositionSync {
         }
         return result
     }
-
     /// Saved numbers MenuBarAgent is not showing. Launch writes these back so a
     /// relaunch cannot leave icons on the slots MenuBarAgent chose by itself.
     static func savedSlotsToRestore(store: [String: Double], agent: [String: Double]) -> [String: Double] {
@@ -1268,6 +1267,7 @@ enum MenuBarPositionSync {
         }
         return next
     }
+
 
     /// Pinned always-hidden icons keep MenuBarAgent's slot; launch renumber must not drag them inward.
     static func restorePinnedAlwaysHiddenFromRawAgent(_ result: Result,
@@ -1411,9 +1411,9 @@ enum MenuBarPositionSync {
 
     /// MenuBarAgent at mouse-down. Drag sync only adopts the sole moved app.
     static var dragSessionAgentSnapshot: [String: Double]?
-
     /// Prefs at mouse-down. MenuBarAgent may already show the drop before this snapshot runs.
     static var dragSessionStoreSnapshot: [String: Double]?
+
 
     /// Quartz pointer at mouse-down. A click that leaves the pointer here is not a drag,
     /// even when MenuBarAgent rewrites the position file while the bar hides or shows.
@@ -1439,7 +1439,6 @@ enum MenuBarPositionSync {
 
     /// Accessibility: which app's icon was under the pointer at mouse-down.
     static var preferredDragBundle: String?
-
     /// Until this instant, do not save a neighbor as the drop. Accessibility may
     /// still be naming the grabbed icon, or MenuBarAgent may still be writing its slot.
     static var deferNeighborAdoptUntil: TimeInterval = 0
@@ -1494,6 +1493,7 @@ enum MenuBarPositionSync {
         soloDragAdoptCommitted = false
         sessionExpectsControlBoundaryAdopt = false
         deferNeighborAdoptUntil = 0
+        mirrorCommittedSession = false
     }
 
     static func noteMenuBarPressBegan() {
@@ -1691,6 +1691,7 @@ enum MenuBarPositionSync {
                                    snapshot: dragSessionAgentSnapshot, store: store)
     }
 
+
     static func keysMovedSinceDragSession(in agent: [String: Double]) -> Set<String> {
         guard let start = dragSessionAgentSnapshot else { return [] }
         var keys: Set<String> = []
@@ -1768,13 +1769,6 @@ enum MenuBarPositionSync {
         return adopted
     }
 
-    /// Arrow or separator motion at or under this is a nudge, not a control drag.
-    private static let controlNudgeLimit = 64.0
-
-    /// One icon shifting by at most this, beside a control move, is MenuBarAgent's
-    /// nudge. A farther move is the icon the user dropped.
-    private static let iconNudgeBesideControlDrag = 2.0
-
     /// Write only keys that need adjustment: the dropped icon, saved controls,
     /// and pinned placement for that bundle.
     static func agentWritesAfterKeepDrag(store: [String: Double], agent: [String: Double],
@@ -1806,6 +1800,13 @@ enum MenuBarPositionSync {
         }
         return updates
     }
+
+    /// One icon shifting by at most this, beside a control move, is MenuBarAgent's
+    /// nudge. A farther move is the icon the user dropped.
+    private static let iconNudgeBesideControlDrag = 2.0
+
+    /// Arrow or separator motion at or under this is a nudge, not a control drag.
+    private static let controlNudgeLimit = 64.0
 
     /// True while a pointer-moved drop should not guess a neighbor.
     private static func shouldWaitToNameTheDraggedIcon(sessionIcons: Set<String>) -> Bool {
@@ -1869,7 +1870,6 @@ enum MenuBarPositionSync {
         }
         return []
     }
-
     private static var pinnedSectionsFeatureEnabled: Bool {
         AppDefaults.store.object(forKey: "pinnedSectionsEnabled") as? Bool ?? true
     }
@@ -1963,7 +1963,6 @@ enum MenuBarPositionSync {
                                pinnedBundles: Set<String>) -> [String: Double] {
         pruneStore(store, agent: agent, pinnedBundles: pinnedBundles, catalogFirstSeen: [:])
     }
-
     /// Thirty-day grace for cataloged apps that left the bar before dropping
     /// their saved numbers. Unpinned keys with no catalog entry go immediately.
     static let storeRetention: TimeInterval = 30 * 24 * 3600
@@ -2011,7 +2010,6 @@ enum MenuBarPositionSync {
         }
         return next
     }
-
     /// The spot a section setting gives one app: clock side of the arrow when
     /// shown, just past the arrow when hidden, just past the separator when
     /// always hidden.
@@ -2305,6 +2303,22 @@ enum MenuBarPositionSync {
                 }
             }
         }
+        // A brand-new icon parked on a huge trailing number has no saved slot
+        // to restore. Give it its own hidden-band slot before the region
+        // re-save, or it stays parked past the separator. This runs for every
+        // drag, not only a control drag: a plain icon drag can park one too.
+        let arrow = table[arrowKey] ?? agent[arrowKey] ?? storeBefore[arrowKey] ?? 0
+        let separator = table[separatorKey] ?? agent[separatorKey] ?? storeBefore[separatorKey]
+        var occupied = Array(table.values)
+        for key in table.keys where isDragCandidateIconKey(key) {
+            guard storeBefore[key] == nil,
+                  let value = table[key],
+                  looksLikeMacOSNewIconDrop(value) else { continue }
+            occupied.removeAll { $0 == value }
+            let slot = slotFirstInHiddenBand(arrow: arrow, separator: separator, positions: occupied)
+            table[key] = slot
+            occupied.append(slot)
+        }
         var result = Result(store: table, agent: table)
         // Re-save the regions from MenuBarAgent's positions: an icon whose
         // number now sits in another band belongs to that band.
@@ -2556,7 +2570,6 @@ enum MenuBarPositionSync {
         return commitPositionLayout(result: result, agentBaseline: agent, storeBefore: storeBefore,
                                     successLog: "MenuBarOrder: renumbered from MenuBarAgent after drag")
     }
-
     /// When solo adopt could not run, keep the one icon this drag moved.
     /// A slot that did not move in this session is not a drag, and a second
     /// icon that moved less stays where it was saved.
@@ -2775,6 +2788,7 @@ enum MenuBarPositionSync {
         }
         return result
     }
+
   #endif
 
     /// After the arrow or separator moved: keep the drop, reslot each band, write.
@@ -2797,6 +2811,7 @@ enum MenuBarPositionSync {
         return commitPositionLayout(result: result, agentBaseline: agent, storeBefore: storeBefore,
                                     successLog: "MenuBarOrder: relayout controls from MenuBarAgent after drag")
     }
+
 
     @discardableResult
     private static func commitPositionLayout(result: Result, agentBaseline: [String: Double],
@@ -2994,6 +3009,7 @@ enum MenuBarPositionSync {
             slot += clockSideSlotStep
         }
     }
+
 
     @discardableResult
     static func relayoutAfterControlBoundaryMove(agent: [String: Double],
@@ -3305,7 +3321,7 @@ enum MenuBarPositionSync {
                 let old = positions[key].map { String(format: "%.1f", $0) } ?? "?"
                 let next = String(format: "%.1f", updates[key] ?? 0)
                 return "\(positionLogLabel(key)) \(old)->\(next)"
-            }.joined(separator: ", ")
+            }.joined(separator: ",")
             AppLog.publicDiagnostic("MenuBarOrder: section corrections \(updates.count): \(detail)")
         }
         return updates
