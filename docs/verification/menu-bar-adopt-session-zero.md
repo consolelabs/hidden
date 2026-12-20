@@ -107,6 +107,25 @@ Output: Hidden Bar App Store 683 0 ok. test_sectionUpdatesAfterIconDrag_resolves
 Verdict: RED before de5c223, GREEN after. Negative control: the same test's resolver miss leaves the key unregioned, as an agent ghost.
 ```
 
+## A control drag restores the icons it pushed
+
+`9156293` on the live Mini. The 11:20:24 session is the red case: the
+always-hidden separator dropped at 393 while omlx sat at 393, MenuBarAgent
+pushed omlx to 425 and BetterDisplay to 463, and the as-is copy kept the
+push. The 12:38:51 session on the new build is the control that the restore
+branch does not leak into icon drags.
+
+```
+Command: /usr/bin/log show --predicate 'process == "Hidden Bar" AND category == "events"' --info | grep -E "route controls|mirror drop"
+Exit: 0
+Output:
+11:20:24.104 route controls=hiddenbar_terminate expects=false bundle=nil icons=2 bundles=2 delta=32.0   (agent pushed omlx 393->425)
+12:38:51.175 route controls=hiddenbar_expandcollapse expects=false bundle=app.omlx icons=3 bundles=3     (named icon drag: as-is path)
+12:38:51.177 mirror drop keys=107 regions=2 pins=true bundle=app.omlx
+12:38:51.180 region refresh after drop bundle=app.omlx
+Verdict: RED before 9156293, a control drag kept MenuBarAgent's push; GREEN needs the first separator drag on the new build, which the observation window follows. Negative control: the 12:38:51 named icon drag takes the as-is path, so the restore branch fires only when no icon is named.
+```
+
 ## Not proven
 
 - A live drag on a running macOS 27 menu bar: the proof runs the adoption math
