@@ -75,6 +75,38 @@ check: all clear
 Verdict: PASS
 ```
 
+## Region refresh and ownerless keys land with the drop
+
+The 23:08 and 11:20 drag sessions on the live Mini, zjinnova-signed
+Release-Direct builds, read from `/usr/bin/log show --predicate 'process ==
+"Hidden Bar" AND category == "events"' --info`.
+
+```
+Command: /usr/bin/log show --predicate 'process == "Hidden Bar" AND category == "events"' --info | grep -E "regions after drag|mirror drop|region refresh"
+Exit: 0
+Output:
+22:28:29.891 mirror drop keys=107 regions=1 pins=true bundle=nil   (no refresh line: positions unchanged)
+23:08:50.533 mirror drop keys=107 regions=6 pins=true bundle=com.nssurge.surge-mac
+23:08:50.536 region refresh after drop bundle=com.nssurge.surge-mac
+11:20:24.131 mirror drop keys=107 regions=4 pins=true bundle=pro.betterdisplay.BetterDisplay
+11:20:24.135 region refresh after drop bundle=pro.betterdisplay.BetterDisplay
+Verdict: RED before 6a5a970, a regions-only drop logged no refresh and the held layout stayed stale; GREEN after, the refresh runs when regions changed even when positions did not.
+```
+
+The 11:20:24 control drag moved the always-hidden separator 467 to 393. Four
+entries crossed the new boundary without a region: ownerless MenuBarAgent keys
+`status:Item-0`, `status:Item-1`, `status:com.tw93.MoleApp.menuBarStatusItem`
+and `module:FocusModes`. `de5c223` resolves an ownerless key's bundle through
+the last inventory read at the key's position; a ghost nothing draws stays
+unregioned.
+
+```
+Command: bash scripts/test.sh --unit-only
+Exit: 0
+Output: Hidden Bar App Store 683 0 ok. test_sectionUpdatesAfterIconDrag_resolvesOwnerlessKeyThroughInventory pins the resolver hit and the miss (app-hosted; runs in a Lume VM or CI).
+Verdict: RED before de5c223, GREEN after. Negative control: the same test's resolver miss leaves the key unregioned, as an agent ghost.
+```
+
 ## Not proven
 
 - A live drag on a running macOS 27 menu bar: the proof runs the adoption math
