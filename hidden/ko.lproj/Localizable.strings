@@ -334,3 +334,7 @@
 "Settings restored: %d" = "복원한 설정: %d개";
 "macOS blocks hiding on this version" = "이 macOS 버전에서는 숨기기가 차단됩니다";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "이 macOS 버전은 Hidden Bar가 메뉴 막대 아이콘을 숨기지 못하게 막으므로 모든 아이콘이 계속 표시됩니다. 설정은 그대로 유지됩니다.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "«시스템 및 앱 보호» 아이콘 숨기기";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "이 권한이 허용된 앱에 대해 macOS가 메뉴 막대에 항상 유지하는 아이콘을 제거합니다. 시스템 설정에는 이를 위한 스위스가 없습니다.";

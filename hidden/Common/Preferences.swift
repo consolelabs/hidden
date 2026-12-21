@@ -368,6 +368,21 @@ enum Preferences {
         }
     }
 
+    // macOS 27, direct build: the menu bar icon macOS keeps for the Protection
+    // Override agent. Off by default, because the icon is the only visible sign
+    // that permission was granted.
+    static var agentFallbackIconHidden: Bool {
+        get {
+            AppDefaults.store.object(forKey: UserDefaults.Key.agentFallbackIconHidden) as? Bool ?? false
+        }
+
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.agentFallbackIconHidden)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+            AgentIconHider.shared.apply()
+        }
+    }
+
     // macOS 27, direct build: what happens to an app that adds its first icon.
     // Show It (the 1.12 behavior) unless the user picks otherwise.
     static var newAppDefaultSection: NewAppDefault {

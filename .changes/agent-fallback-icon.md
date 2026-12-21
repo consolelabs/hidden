@@ -1,0 +1,1 @@
+- app: macOS 27 keeps a permanent menu bar icon for any app granted System & App Protection Override. Settings > Advanced now offers "Hide the System & App Protection icon", which removes it at once and puts it back when switched off.

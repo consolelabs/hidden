@@ -336,3 +336,7 @@ Các bước xem biểu tượng luôn ẩn:
 "Loading…" = "Đang tải…";
 "macOS blocks hiding on this version" = "Phiên bản macOS này chặn việc ẩn";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Phiên bản macOS này không cho Hidden Bar ẩn các biểu tượng trên thanh menu, nên mọi biểu tượng vẫn hiển thị. Cài đặt của bạn được giữ nguyên.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Ẩn biểu tượng «Hệ thống và bảo vệ ứng dụng»";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Bỏ biểu tượng cố định trên thanh menu mà macOS giữ cho các ứng dụng được cấp quyền đó. Trong Cài đặt hệ thống không có công tắc cho việc này.";

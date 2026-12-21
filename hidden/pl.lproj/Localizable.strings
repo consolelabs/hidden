@@ -336,3 +336,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Loading…" = "Wczytywanie…";
 "macOS blocks hiding on this version" = "Ta wersja macOS blokuje ukrywanie";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ta wersja macOS nie pozwala Hidden Bar ukrywać ikon na pasku menu, więc wszystkie ikony pozostają widoczne. Twoje ustawienia zostają zachowane.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Ukryj ikonę «System i ochrona aplikacji»";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Usuwa stałą ikonę na pasku menu, którą macOS zachowuje dla aplikacji z tym uprawnieniem. W ustawieniach systemowych nie ma przełącznika na to.";

@@ -338,3 +338,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Loading…" = "Chargement…";
 "macOS blocks hiding on this version" = "Cette version de macOS bloque le masquage";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Cette version de macOS empêche Hidden Bar de masquer les icônes de la barre des menus : toutes les icônes restent visibles. Vos réglages sont conservés.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Masquer l'icône « System & App Protection »";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Retire l'icône permanente de la barre de menus que macOS garde pour les apps autorisées. Les Réglages système n'offrent pas d'interrupteur pour cela.";

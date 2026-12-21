@@ -31,6 +31,7 @@
 		0FA07C7FF3319D072E4017DF /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A559ED44CB2BAC9DAE646EE7 /* SettingsModel.swift */; };
 		0FF20288AAD480F3643AF82C /* NativeVisibilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F248811CF183BD0A4D71C4C6 /* NativeVisibilityEngine.swift */; };
 		7852B5DD155D41939365A94C /* PinnedDragMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DD42FB94904DF4B9B72DE0 /* PinnedDragMonitor.swift */; };
+		A0C0F1E5D3B2470A9C1E6011 /* AgentIconHider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E6001 /* AgentIconHider.swift */; };
 		10AB14DC8B398A9BF70FCD60 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 92C5057E21FEC24C0084719A /* ServiceManagement.framework */; };
 		10F6CA2D8F27FDC7E13E6415 /* NSView+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C97B8C220058740007559C /* NSView+Extension.swift */; };
 		113F8FD2BB8FFDADA7FA311D /* GlobalKeybindingPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0842CDFA23A9FDD000D14BD4 /* GlobalKeybindingPreferences.swift */; };
@@ -75,6 +76,9 @@
 		86075364F9653E69AD4329D6 /* StealthExpandIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE499C5269FD00BE62A0AC2 /* StealthExpandIconTests.swift */; };
 		869644DE3B6CBE7AE976E88A /* NativeVisibilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F248811CF183BD0A4D71C4C6 /* NativeVisibilityEngine.swift */; };
 		D7C6BCBBCAE942D4B96AD2A1 /* PinnedDragMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DD42FB94904DF4B9B72DE0 /* PinnedDragMonitor.swift */; };
+		A0C0F1E5D3B2470A9C1E6015 /* UserDefault+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */; };
+		A0C0F1E5D3B2470A9C1E6013 /* AgentIconHider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E6001 /* AgentIconHider.swift */; };
+		A0C0F1E5D3B2470A9C1E6012 /* AgentIconHiderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E6002 /* AgentIconHiderTests.swift */; };
 		8835DF2D3C3ECAE4C7766945 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDBB306F3907BFB2D9E6DCF /* MenuBarEngine.swift */; };
 		89A9BC36A604066EDD4B28F0 /* AccessibilityPermission.swift in Sources */ = {isa = PBXBuildFile; fileRef = F51314A736131BE28182E378 /* AccessibilityPermission.swift */; };
 		9204C564CF3BA5A6CC1563FB /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929113F421F9D04100173149 /* AppDelegate.swift */; };
@@ -131,6 +135,7 @@
 		A778421DAF4C2939BBFE33D6 /* MenuBarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B82DD0CF10297DD6BF91E5 /* MenuBarClock.swift */; };
 		A8B03FA8D4CF2DDD0EBB3056 /* NativeVisibilityEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F248811CF183BD0A4D71C4C6 /* NativeVisibilityEngine.swift */; };
 		4E8FAA05F21A48088EDD10AA /* PinnedDragMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DD42FB94904DF4B9B72DE0 /* PinnedDragMonitor.swift */; };
+		A0C0F1E5D3B2470A9C1E6014 /* AgentIconHider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C0F1E5D3B2470A9C1E6001 /* AgentIconHider.swift */; };
 		AA70E1CED8DB702BA56AEF46 /* PreferencesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A5F85923AA007A00981CA5 /* PreferencesViewController.swift */; };
 		AFF0E4924C046CE3BEA62474 /* MenuBarClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03B82DD0CF10297DD6BF91E5 /* MenuBarClock.swift */; };
 		B0934CB18EB875D05B3EF781 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDBB306F3907BFB2D9E6DCF /* MenuBarEngine.swift */; };
@@ -408,6 +413,8 @@
 		A9D0DE00000000000000E001 /* AppLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogTests.swift; sourceTree = "<group>"; };
 		F248811CF183BD0A4D71C4C6 /* NativeVisibilityEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeVisibilityEngine.swift; sourceTree = "<group>"; };
 		80DD42FB94904DF4B9B72DE0 /* PinnedDragMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedDragMonitor.swift; sourceTree = "<group>"; };
+		A0C0F1E5D3B2470A9C1E6001 /* AgentIconHider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIconHider.swift; sourceTree = "<group>"; };
+		A0C0F1E5D3B2470A9C1E6002 /* AgentIconHiderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIconHiderTests.swift; sourceTree = "<group>"; };
 		F51314A736131BE28182E378 /* AccessibilityPermission.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccessibilityPermission.swift; sourceTree = "<group>"; };
 		FB0B14538BC3AE95D43DE899 /* AccessibilityMenuBarInventory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityMenuBarInventory.swift; sourceTree = "<group>"; };
 		FC98759656F725079F792372 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
@@ -522,6 +529,7 @@
 		0842CDFC23A9FF6D00D14BD4 /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				A0C0F1E5D3B2470A9C1E6007 /* AgentIcon */,
 				08C20FDC23AABC440035D978 /* About */,
 				A27C0DE00000000000000007 /* MacOS27Notice */,
 				7E420BF745FD82A32C220494 /* SystemOverflow */,
@@ -607,6 +615,7 @@
 				A0C0F1E5D3B2470A9C1E5002 /* StatusMenuAnchorTests.swift */,
 				F013C3E5499B4EA7B816F7A8 /* AutoStartTests.swift */,
 				A9D0DE00000000000000E001 /* AppLogTests.swift */,
+				A0C0F1E5D3B2470A9C1E6002 /* AgentIconHiderTests.swift */,
 				A27C0DE00000000000000004 /* MacOS27NoticeTests.swift */,
 				CC5FC25336EC320548CF4C87 /* AccessibilityPermissionTests.swift */,
 				60AFBE8D4C25548192E7D135 /* SettingsModelTests.swift */,
@@ -780,6 +789,14 @@
 				08C20FDD23AABDD10035D978 /* HyperlinkTextField.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		A0C0F1E5D3B2470A9C1E6007 /* AgentIcon */ = {
+			isa = PBXGroup;
+			children = (
+				A0C0F1E5D3B2470A9C1E6001 /* AgentIconHider.swift */,
+			);
+			path = AgentIcon;
 			sourceTree = "<group>";
 		};
 		A27C0DE00000000000000007 /* MacOS27Notice */ = {
@@ -1065,6 +1082,7 @@
 				D3F13FAFD4676A6D14884887 /* SelectedSecond.swift in Sources */,
 				4D17E02F0721705433D85B2A /* Preferences.swift in Sources */,
 				EC07CF0F0A4B2AA2A420B7B9 /* StatusBarController.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E6011 /* AgentIconHider.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E4011 /* StatusBarGlassMenu.swift in Sources */,
 				121C4AE8ED80A49E75101000 /* ExpandCollapseAction.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E2011 /* AutoCollapsePopupGuard.swift in Sources */,
@@ -1188,6 +1206,7 @@
 				08A5F85C23AA013100981CA5 /* SelectedSecond.swift in Sources */,
 				08A5F86123AA085B00981CA5 /* Preferences.swift in Sources */,
 				92C97B9122018C1F0007559C /* StatusBarController.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E6014 /* AgentIconHider.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E4012 /* StatusBarGlassMenu.swift in Sources */,
 				62C8B44F0D264D96B75FF0FC /* ExpandCollapseAction.swift in Sources */,
 				A0C0F1E5D3B2470A9C1E2012 /* AutoCollapsePopupGuard.swift in Sources */,
@@ -1299,6 +1318,9 @@
 				89A9BC36A604066EDD4B28F0 /* AccessibilityPermission.swift in Sources */,
 				3CD487062A87E743441FE10D /* AccessibilityPermissionTests.swift in Sources */,
 				E191D3FECED22D5FF5B8AD46 /* SettingsModel.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E6015 /* UserDefault+Extension.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E6013 /* AgentIconHider.swift in Sources */,
+				A0C0F1E5D3B2470A9C1E6012 /* AgentIconHiderTests.swift in Sources */,
 				D62C67552025B67BCCE48642 /* SettingsModelTests.swift in Sources */,
 				8225CDBF7071B4EF739D59EE /* RevealGestures.swift in Sources */,
 				D733A008882CF592FC92E323 /* RevealController.swift in Sources */,

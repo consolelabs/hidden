@@ -337,3 +337,7 @@
 "Loading…" = "جارٍ التحميل…";
 "macOS blocks hiding on this version" = "هذا الإصدار من macOS يمنع الإخفاء";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "يمنع هذا الإصدار من macOS تطبيق Hidden Bar من إخفاء أيقونات شريط القوائم، لذا تظل كل الأيقونات ظاهرة. إعداداتك محفوظة.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "إخفاء أيقونة «النظام وحماية التطبيقات»";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "تزيل الأيقونة الدائمة في شريط القوائم التي يحتفظ بها macOS للتطبيقات التي مُنح هذا الإذن. لا يوجد مفتاح لذلك في إعدادات النظام.";

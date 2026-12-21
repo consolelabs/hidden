@@ -336,3 +336,7 @@
 "Loading…" = "Učitavanje…";
 "macOS blocks hiding on this version" = "Ova verzija macOS-a blokira skrivanje";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ova verzija macOS-a ne dopušta Hidden Baru da sakrije ikone u traci izbornika, pa sve ikone ostaju vidljive. Tvoje postavke su sačuvane.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Sakrij ikonu « Sustav i zaštita aplikacija »";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Uklanja stalnu ikonu na traci izbornika koju macOS zadržava za aplikacije s tom dopuštenjem. Postavke sustava nemaju prekidač za to.";

@@ -336,3 +336,7 @@
 "Loading…" = "Завантаження…";
 "macOS blocks hiding on this version" = "Ця версія macOS блокує приховування";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ця версія macOS не дозволяє Hidden Bar приховувати значки в рядку меню, тому всі значки залишаються видимими. Ваші налаштування збережено.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Приховати значок «Система та захист застосунків»";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Прибирає постійний значок на панелі меню, який macOS залишає для застосунків із цим дозволом. У системних налаштуваннях немає перемикача для цього.";

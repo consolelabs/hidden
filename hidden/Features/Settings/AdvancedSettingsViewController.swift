@@ -61,6 +61,13 @@ final class AdvancedSettingsViewController: SettingsPaneController {
             rows.append(SettingsForm.row("Pinned sections (beta)".localized,
                                          caption: "Keeps each app in the section you pick in Icons, also after it restarts. Applies at the next collapse.".localized,
                                          control: pinned))
+
+            let agentIcon = boundSwitch(UserDefaults.Key.agentFallbackIconHidden,
+                                        read: { Preferences.agentFallbackIconHidden },
+                                        write: { Preferences.agentFallbackIconHidden = $0 })
+            rows.append(SettingsForm.row("Hide the System & App Protection icon".localized,
+                                         caption: "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it.".localized,
+                                         control: agentIcon))
         }
 
         let method = NSTextField(labelWithString: (context.usesNativeEngine ? "macOS 27 visibility" : "Separator").localized)

@@ -116,6 +116,8 @@ class StatusBarController: MenuBarItemProvider {
         PreferencesWindowController.shared.select(.menuBarApps)
     })
     private var arrivalsObserver: NSObjectProtocol?
+    // The macOS 27 fallback-icon switch, applied at launch and on every change.
+    private var agentIconObserver: NSObjectProtocol?
     // The type-to-find palette (direct build, native engine). Built on first use.
     private var paletteSession: PaletteRevealSession?
     private lazy var palette: PaletteController = makePalette()
@@ -244,6 +246,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.addObserver(self, selector: #selector(adoptHeldPresentationOnActivation), name: NSApplication.didBecomeActiveNotification, object: nil)
         watchAccessibilityPermission()
         startArrivals()
+        watchAgentIcon()
         #if DEBUG
         installDebugHooks()
         #endif
@@ -266,6 +269,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.removeObserver(self)
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
         pauseHidingObserver.map(NotificationCenter.default.removeObserver)
+        agentIconObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
         pointerLeftTimer?.invalidate()
         if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
@@ -1966,6 +1970,23 @@ extension StatusBarController {
         return arrivalsPresenter.isShown
         #else
         return false
+        #endif
+    }
+}
+
+//MARK: - Agent fallback icon
+// macOS 27.3+ keeps a menu bar icon for the Protection Override agent, and the
+// Settings switch is the only way to remove it. Applied here, with the arrow,
+// so the write lands once the menu bar exists; the switch's own setter applies
+// it every time the user flips it.
+extension StatusBarController {
+    fileprivate func watchAgentIcon() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        AgentIconHider.shared.apply()
+        agentIconObserver = NotificationCenter.default.addObserver(
+            forName: .prefsChanged, object: nil, queue: .main) { _ in
+            AgentIconHider.shared.apply()
+        }
         #endif
     }
 }

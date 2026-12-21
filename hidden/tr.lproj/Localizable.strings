@@ -337,3 +337,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Loading…" = "Yükleniyor…";
 "macOS blocks hiding on this version" = "Bu macOS sürümü gizlemeyi engelliyor";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Bu macOS sürümü Hidden Bar'ın menü çubuğu simgelerini gizlemesini engelliyor, bu yüzden tüm simgeler görünür kalıyor. Ayarların korunuyor.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "„Sistem ve Uygulama Koruması” simgesini gizle";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "macOS'un bu izni verilen uygulamalar için menu bar'da tuttuğu kalıcı simgeyi kaldırır. Sistem Ayarları'nda bunun için bir anahtar yok.";

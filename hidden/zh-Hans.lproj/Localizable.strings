@@ -337,3 +337,7 @@
 "Settings restored: %d" = "已恢复的设置数：%d";
 "macOS blocks hiding on this version" = "此版本的 macOS 阻止了隐藏功能";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "此版本的 macOS 不允许 Hidden Bar 隐藏菜单栏图标，因此所有图标都会保持可见。你的设置会保留。";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "隐藏“系统与应用保护”图标";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "移除 macOS 为获得该权限的 App 常驻在菜单栏的图标。系统设置里没有对应的开关。";

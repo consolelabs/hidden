@@ -336,3 +336,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Loading…" = "Wird geladen…";
 "macOS blocks hiding on this version" = "Dieses macOS verhindert das Ausblenden";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Diese macOS-Version hindert Hidden Bar daran, Symbole in der Menüleiste auszublenden, daher bleiben alle Symbole sichtbar. Deine Einstellungen bleiben erhalten.";
+
+/* macOS 27: the System & App Protection menu bar icon */
+"Hide the System & App Protection icon" = "Das Symbol für „System- und App-Schutz“ ausblenden";
+"Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Entfernt das dauerhafte Menübar-Symbol, das macOS für Apps mit dieser Berechtigung behält. In den Systemeinstellungen gibt es keinen Schalter dafür.";
