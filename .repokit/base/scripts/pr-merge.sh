@@ -124,7 +124,7 @@ doc_only_paths() {
 git_diff_names_z() {
     local outfile="$1" raw_file
     shift
-    raw_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-names.XXXXXX")" || return 1
+    raw_file="$(mktemp "$PR_MERGE_TMP/names.XXXXXX")" || return 1
     if ! git -c core.quotePath=false diff -z --no-renames --name-only "$@" >"$raw_file" 2>/dev/null; then
         rm -f "$raw_file"
         return 1
@@ -141,8 +141,8 @@ git_diff_names_z() {
 # paths (both old and new on renames and copies) from `git -c core.quotePath=false diff -z --name-status`.
 git_diff_status_paths_z() {
     local outfile="$1" rev1="$2" rev2="$3" raw_file flat_file st p1 p2
-    raw_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-status.XXXXXX")" || return 1
-    flat_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-status-flat.XXXXXX")" || {
+    raw_file="$(mktemp "$PR_MERGE_TMP/status.XXXXXX")" || return 1
+    flat_file="$(mktemp "$PR_MERGE_TMP/status-flat.XXXXXX")" || {
         rm -f "$raw_file"
         return 1
     }
@@ -174,7 +174,7 @@ git_diff_status_paths_z() {
 # paths present in both sorted, unique NUL-delimited files.
 intersect_nul_files() {
     local file_a="$1" file_b="$2" out_file="$3" merged_file cur prev="" has_prev=0
-    merged_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-inter.XXXXXX")" || return 1
+    merged_file="$(mktemp "$PR_MERGE_TMP/inter.XXXXXX")" || return 1
     if ! LC_ALL=C sort -z "$file_a" "$file_b" >"$merged_file" 2>/dev/null; then
         rm -f "$merged_file"
         return 1
@@ -198,7 +198,7 @@ intersect_nul_files() {
 # or empty if diff is empty. Exits non-zero if git diff fails.
 diff_binary_sha256() {
     local base_spec="$1" head_spec="$2" tmp_bytes sum
-    tmp_bytes="$(mktemp "${TMPDIR:-/tmp}/pr-merge-diff.XXXXXX")" || return 1
+    tmp_bytes="$(mktemp "$PR_MERGE_TMP/diff.XXXXXX")" || return 1
     if ! git diff --binary --no-renames "$base_spec" "$head_spec" >"$tmp_bytes" 2>/dev/null; then
         rm -f "$tmp_bytes"
         return 1
@@ -258,11 +258,11 @@ stack_plain_merge_drift() {
     STACK_DRIFT_SHARED=()
     STACK_DRIFT_DIFF=()
     STACK_DRIFT_STATE="ok"
-    lower_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-lower.XXXXXX")" || {
+    lower_file="$(mktemp "$PR_MERGE_TMP/lower.XXXXXX")" || {
         STACK_DRIFT_STATE="err"
         return 1
     }
-    shared_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-shared.XXXXXX")" || {
+    shared_file="$(mktemp "$PR_MERGE_TMP/shared.XXXXXX")" || {
         rm -f "$lower_file"
         STACK_DRIFT_STATE="err"
         return 1
@@ -297,7 +297,7 @@ stack_plain_merge_drift() {
         STACK_DRIFT_STATE="plain_failed"
         return 1
     fi
-    diff_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-drift.XXXXXX")" || {
+    diff_file="$(mktemp "$PR_MERGE_TMP/drift.XXXXXX")" || {
         STACK_DRIFT_STATE="err"
         return 1
     }
@@ -386,21 +386,21 @@ behind_base_check() {
             echo "the PR head is $behind commit(s) behind $base (stacked on squashed base $(short_oid "$stack_base")), but headRefName (\"$head_ref\") is missing or unsafe to push. Fix: gh pr update-branch $pr"
             return 1
         fi
-        owned_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-owned.XXXXXX")" || {
+        owned_file="$(mktemp "$PR_MERGE_TMP/owned.XXXXXX")" || {
             echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
             return 1
         }
-        main_since_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-mainsince.XXXXXX")" || {
+        main_since_file="$(mktemp "$PR_MERGE_TMP/mainsince.XXXXXX")" || {
             rm -f "$owned_file"
             echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
             return 1
         }
-        owned_status_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-ownedst.XXXXXX")" || {
+        owned_status_file="$(mktemp "$PR_MERGE_TMP/ownedst.XXXXXX")" || {
             rm -f "$owned_file" "$main_since_file"
             echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
             return 1
         }
-        overlap_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-overlap.XXXXXX")" || {
+        overlap_file="$(mktemp "$PR_MERGE_TMP/overlap.XXXXXX")" || {
             rm -f "$owned_file" "$main_since_file" "$owned_status_file"
             echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
             return 1
@@ -499,16 +499,16 @@ behind_base_check() {
         return 1
     fi
 
-    main_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-main.XXXXXX")" || {
+    main_file="$(mktemp "$PR_MERGE_TMP/main.XXXXXX")" || {
         echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
         return 1
     }
-    pr_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-pr.XXXXXX")" || {
+    pr_file="$(mktemp "$PR_MERGE_TMP/pr.XXXXXX")" || {
         rm -f "$main_file"
         echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
         return 1
     }
-    overlap_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-overlap.XXXXXX")" || {
+    overlap_file="$(mktemp "$PR_MERGE_TMP/overlap.XXXXXX")" || {
         rm -f "$main_file" "$pr_file"
         echo "the PR head is $behind commit(s) behind $base and the merge base or changed files could not be computed (a shallow clone?), so the overlap check fails closed. Fix: git fetch --unshallow $remote, then run again, or gh pr update-branch $pr"
         return 1
@@ -578,7 +578,7 @@ diff_identical_carry_over() {
     [ -n "$prev_mb" ] || return 1
     prev_s="$(detect_squashed_stack "$prev_mb" "$base_oid" "$prev_sha")"
     if [ -n "$prev_s" ]; then
-        prev_owned_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-prev-owned.XXXXXX")" || return 1
+        prev_owned_file="$(mktemp "$PR_MERGE_TMP/prev-owned.XXXXXX")" || return 1
         if ! git_diff_names_z "$prev_owned_file" "$prev_s" "$prev_sha" ||
             ! stack_plain_merge_drift "$prev_mb" "$prev_s" "$base_oid" "$prev_sha" "" "$prev_owned_file"; then
             rm -f "$prev_owned_file"
@@ -597,7 +597,7 @@ diff_identical_carry_over() {
         [ -n "$head_mb" ] || return 1
         head_s="$(detect_squashed_stack "$head_mb" "$base_oid" "$head_sha")"
         if [ -n "$head_s" ]; then
-            head_owned_file="$(mktemp "${TMPDIR:-/tmp}/pr-merge-head-owned.XXXXXX")" || return 1
+            head_owned_file="$(mktemp "$PR_MERGE_TMP/head-owned.XXXXXX")" || return 1
             if ! git_diff_names_z "$head_owned_file" "$head_s" "$head_sha" ||
                 ! stack_plain_merge_drift "$head_mb" "$head_s" "$base_oid" "$head_sha" "" "$head_owned_file"; then
                 rm -f "$head_owned_file"
@@ -627,6 +627,19 @@ if [ "${REPOKIT_FORCE_BASH:-0}" != "1" ] && rk="$(command -v repokit 2>/dev/null
 fi
 
 set -euo pipefail
+
+# Every scratch file lives in one folder that the EXIT trap removes, so a refusal,
+# a failed command under set -e, Ctrl-C or a kill leaves nothing in TMPDIR.
+PR_MERGE_TMP=""
+pr_merge_cleanup() { [ -z "$PR_MERGE_TMP" ] || rm -rf "$PR_MERGE_TMP"; }
+trap pr_merge_cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+PR_MERGE_TMP="$(mktemp -d "${TMPDIR:-/tmp}/pr-merge.XXXXXX")" || {
+    echo "pr-merge: cannot create a scratch folder in ${TMPDIR:-/tmp}" >&2
+    exit 2
+}
 
 dry=0
 all_prs=0
@@ -1186,7 +1199,7 @@ refuse() { refusals="${refusals}  refused: $1
 # matching preset/doors so stacked PRs match against PR-owned paths only.
 if [ -n "$base" ] && [ -n "$head" ]; then
     behind="$(gh api "repos/{owner}/{repo}/compare/$base...$head" --jq '.behind_by // 0' 2>/dev/null || true)"
-    behind_tmp="$(mktemp "${TMPDIR:-/tmp}/pr-merge-behind.XXXXXX")"
+    behind_tmp="$(mktemp "$PR_MERGE_TMP/behind.XXXXXX")"
     behind_rc=0
     behind_base_check "$behind" "$mergeable" "$base" "$head" "$number" "$ci_mode" "$head_ref" "$is_cross_repo" >"$behind_tmp" || behind_rc=$?
     behind_msg="$(cat "$behind_tmp")"
