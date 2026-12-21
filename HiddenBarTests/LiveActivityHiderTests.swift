@@ -129,6 +129,15 @@ final class LiveActivityHiderTests: XCTestCase {
         XCTAssertFalse(plan.changes)
     }
 
+    // Given the pill shown and a client hidden before Hidden Bar ever ran
+    // When the mode is applied
+    // Then only the clients macOS still lists are lifted, and that one stays hidden
+    func test_planShownLeavesAClientItDidNotHide() {
+        let plan = LiveActivityTracker.plan(mode: .shown, detected: [first, second], hidden: [second, "com.apple.finder"])
+        XCTAssertEqual(plan.ids, [second])
+        XCTAssertTrue(plan.changes)
+    }
+
     // Given a domain that could not be read
     // When a plan is made for either mode
     // Then nothing is written, so the unreadable state is not erased
