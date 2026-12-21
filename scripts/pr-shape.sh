@@ -90,6 +90,14 @@ if ! name_status="$(git -c core.quotePath=false diff --name-status -M "$BASE_SHA
 fi
 
 fails=0
+# work holds the shellcheck copies. The EXIT trap removes it on every exit, and
+# the signal traps turn Ctrl-C, a kill and a hangup into an exit so it runs then too.
+work=""
+cleanup_work() { [ -z "$work" ] || rm -rf "$work"; }
+trap cleanup_work EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 # safe_log: text from the PR (file names, shellcheck lines) can carry control
 # bytes or a line that starts "::", which the Actions runner reads as a workflow
 # command. Turn control bytes (but not newline or tab) into spaces and break "::".

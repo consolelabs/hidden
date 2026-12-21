@@ -11,8 +11,10 @@
 # rest needs a tool installed or a sign-in, so the fix line names the command.
 # --fix keeps a previous core.hooksPath (a global hooks folder, say) in the
 # repo-local repokit.chainedHooksPath: the repokit hooks call it first, so a
-# global hook is never silently dropped. Exit 0 all clear, 1 at least one
-# failure, 2 bad usage.
+# global hook is never silently dropped. When kit.toml resolves to
+# agent_files = "local" and the local agent files are absent, it prints one
+# "warn" line with the fix; a warning never changes the exit code. Exit 0 all
+# clear, 1 at least one failure, 2 bad usage.
 #
 # --test-host is a read-only preflight before a verification run. It reports a
 # blocked host as an "environment" problem, never as a product test failure, so a
@@ -135,6 +137,31 @@ hooks_is_ours() {
 $(git -C "$root" worktree list --porcelain 2>/dev/null)
 WTEOF
     return 1
+}
+
+# toml_str <file> <key> - a string key at the top level or in the [repo] table.
+toml_str() {
+    [ -f "$1" ] || return 0
+    awk -v key="$2" '
+        /^[[:space:]]*\[/ { table = $0; sub(/#.*/, "", table); gsub(/[^A-Za-z0-9_.-]/, "", table); next }
+        (table == "" || table == "repo") && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+            sub(/^[^=]*=[[:space:]]*["\047]/, ""); sub(/["\047].*/, ""); print; exit
+        }
+    ' "$1"
+}
+# agent_files_mode <root> - "local" or "committed", resolved as repokit does:
+# the key in kit.toml (or repokit.toml), else the profile default. A preset
+# cannot set it.
+agent_files_mode() {
+    local cfg="$1/kit.toml" mode
+    if [ -f "$1/repokit.toml" ] && ! grep -Eqs '^[[:space:]]*\[\[?repo[].]' "$cfg"; then
+        cfg="$1/repokit.toml"
+    fi
+    mode="$(toml_str "$cfg" agent_files)"
+    if [ -z "$mode" ]; then
+        if [ "$(toml_str "$cfg" profile)" = "public-app" ]; then mode=local; else mode=committed; fi
+    fi
+    echo "$mode"
 }
 
 # --- --test-host: environment preflight (read-only) ---------------------------
@@ -330,6 +357,14 @@ else
             bad "hook $(basename "$hook") is not executable, so git skips it (BLD-07)" "bash scripts/doctor.sh --fix   (or: chmod +x .githooks/$(basename "$hook"))"
         fi
     done
+fi
+
+# A clone of a local-mode repo has no skills or command guard until repokit
+# writes them. A warning only: a contributor without repokit still passes.
+if [ -n "${root:-}" ] && [ ! -e "$root/.claude/settings.json" ] &&
+    [ ! -e "$root/.claude/skills/ship-pr/SKILL.md" ] && [ ! -e "$root/.gemini/settings.json" ] &&
+    [ "$(agent_files_mode "$root")" = "local" ]; then
+    printf 'warn  %s\n      Fix: %s\n' "the local agent files (skills, command guard, Gemini settings) are absent: git does not carry them" "brew install consolelabs/tap/repokit && repokit sync"
 fi
 
 if [ "$fails" -ne 0 ]; then
