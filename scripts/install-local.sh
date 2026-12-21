@@ -274,7 +274,7 @@ if [ "$restore" -eq 1 ]; then
   old="$rd/$APP_NAME"
   [ -d "$old" ] || die "refused: $rd holds no $APP_NAME to restore (that run had no installed app, or it was already restored)"
 
-  IFS='|' read -r R_VER R_CD R_TEAM R_ID R_GK R_GKOK <<EOF
+  IFS='|' read -r R_VER R_CD R_TEAM R_ID R_GK <<EOF
 $(probe "$old")
 EOF
   codesign --verify --deep --strict "$old" 2>/dev/null || die "refused: backed-up app fails codesign --verify --deep --strict"
@@ -290,7 +290,7 @@ EOF
   fi
   [ "$expect_cd" = "$R_CD" ] || die "refused: backed-up app CDHash $R_CD differs from the $expect_cd recorded at backup time; the backup was altered"
 
-  IFS='|' read -r B_VER B_CD B_TEAM B_ID B_GK B_GKOK <<EOF
+  IFS='|' read -r B_VER B_CD B_TEAM B_GK <<EOF
 $(probe "$app")
 EOF
   B_RUN="$(running_text)"
@@ -331,7 +331,7 @@ EOF
   fi
 
   relaunch_wait
-  IFS='|' read -r A_VER A_CD A_TEAM A_ID A_GK A_GKOK <<EOF
+  IFS='|' read -r A_VER A_CD A_TEAM A_GK <<EOF
 $(probe "$app")
 EOF
   A_RUN="$(running_text)"
@@ -375,10 +375,10 @@ fi
 n_top=0; bad_top=0
 for e in "$stage"/* "$stage"/.[!.]*; do
   [ -e "$e" ] || continue
-  b="${e##*/}"
-  [ "$b" != "__MACOSX" ] || continue
+  entry=${e##*/}
+  [ "$entry" != "__MACOSX" ] || continue
   n_top=$((n_top + 1))
-  [ "$b" = "$APP_NAME" ] || bad_top=1
+  [ "$entry" = "$APP_NAME" ] || bad_top=1
 done
 [ "$n_top" -eq 1 ] && [ "$bad_top" -eq 0 ] || die "zip must hold exactly '$APP_NAME' at the top level (plus __MACOSX)"
 staged="$stage/$APP_NAME"
@@ -399,7 +399,7 @@ elif [ "$S_GKOK" -ne 1 ]; then
   exit 1
 fi
 
-IFS='|' read -r B_VER B_CD B_TEAM B_ID B_GK B_GKOK <<EOF
+IFS='|' read -r B_VER B_CD B_TEAM B_GK <<EOF
 $(probe "$app")
 EOF
 B_RUN="$(running_text)"
@@ -466,7 +466,7 @@ xattr -dr com.apple.quarantine "$app" 2>/dev/null
 
 relaunch_wait
 
-IFS='|' read -r A_VER A_CD A_TEAM A_ID A_GK A_GKOK <<EOF
+IFS='|' read -r A_VER A_CD A_TEAM A_GK A_GKOK <<EOF
 $(probe "$app")
 EOF
 A_RUN="$(running_text)"
