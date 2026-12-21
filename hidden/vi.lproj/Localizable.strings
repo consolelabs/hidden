@@ -340,3 +340,7 @@ Các bước xem biểu tượng luôn ẩn:
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Ẩn biểu tượng «Hệ thống và bảo vệ ứng dụng»";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Bỏ biểu tượng cố định trên thanh menu mà macOS giữ cho các ứng dụng được cấp quyền đó. Trong Cài đặt hệ thống không có công tắc cho việc này.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Ẩn pill Live Activity";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Bỏ pill trên thanh menu mà macOS hiển thị khi một ứng dụng dùng Protection Override. Trong Cài đặt hệ thống không có công tắc cho việc này.";

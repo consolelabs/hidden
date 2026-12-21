@@ -63,6 +63,7 @@ enum AppStoreSettingsImport {
         UserDefaults.Key.pauseHidingForUnkeepableItems: .number,
         UserDefaults.Key.pinnedSectionsEnabled: .number,
         UserDefaults.Key.agentFallbackIconHidden: .number,
+        UserDefaults.Key.liveActivityPillHidden: .number,
         UserDefaults.Key.newAppDefaultSection: .number,
         UserDefaultsPinnedSections.key: .dictionary,
         UserDefaultsSystemSections.key: .dictionary,

@@ -341,3 +341,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "„Sistem ve Uygulama Koruması” simgesini gizle";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "macOS'un bu izni verilen uygulamalar için menu bar'da tuttuğu kalıcı simgeyi kaldırır. Sistem Ayarları'nda bunun için bir anahtar yok.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Live Activity pill'ını gizle";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "macOS'un bir uygulama Protection Override kullanırken menu bar'da gösterdiği pill'i kaldırır. Sistem Ayarları'nda bunun için bir anahtar yok.";

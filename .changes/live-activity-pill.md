@@ -1,0 +1,1 @@
+- app: macOS shows a Live Activity pill in the menu bar for every app that uses Protection Override, and nothing hides it. Settings > Advanced now offers "Hide the Live Activity pill", on by default, which removes the pill for every app macOS has seen and puts the pills back when switched off.

@@ -342,3 +342,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Masquer l'icône « System & App Protection »";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Retire l'icône permanente de la barre de menus que macOS garde pour les apps autorisées. Les Réglages système n'offrent pas d'interrupteur pour cela.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Masquer la pilule Live Activity";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Retire la pilule de la barre de menus que macOS affiche tant qu'une app utilise Protection Override. Les Réglages système n'offrent pas d'interrupteur pour cela.";

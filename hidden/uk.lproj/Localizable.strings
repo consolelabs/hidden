@@ -340,3 +340,7 @@
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Приховати значок «Система та захист застосунків»";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Прибирає постійний значок на панелі меню, який macOS залишає для застосунків із цим дозволом. У системних налаштуваннях немає перемикача для цього.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Приховати пілюлю Live Activity";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Прибирає пілюлю на панелі меню, яку macOS показує, доки застосунок використовує Protection Override. У системних налаштуваннях немає перемикача для цього.";

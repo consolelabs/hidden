@@ -340,3 +340,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Das Symbol für „System- und App-Schutz“ ausblenden";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Entfernt das dauerhafte Menübar-Symbol, das macOS für Apps mit dieser Berechtigung behält. In den Systemeinstellungen gibt es keinen Schalter dafür.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Das Live Activity-Pill ausblenden";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Entfernt das Pill auf der Menübar, das macOS anzeigt, solange eine app Protection Override nutzt. In den Systemeinstellungen gibt es keinen Schalter dafür.";

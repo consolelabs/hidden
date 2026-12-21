@@ -118,6 +118,8 @@ class StatusBarController: MenuBarItemProvider {
     private var arrivalsObserver: NSObjectProtocol?
     // The macOS 27 fallback-icon switch, applied at launch and on every change.
     private var agentIconObserver: NSObjectProtocol?
+    // The Live Activity pill switch, applied at launch and on every change.
+    private var liveActivityObserver: NSObjectProtocol?
     // The type-to-find palette (direct build, native engine). Built on first use.
     private var paletteSession: PaletteRevealSession?
     private lazy var palette: PaletteController = makePalette()
@@ -247,6 +249,7 @@ class StatusBarController: MenuBarItemProvider {
         watchAccessibilityPermission()
         startArrivals()
         watchAgentIcon()
+        watchLiveActivity()
         #if DEBUG
         installDebugHooks()
         #endif
@@ -270,6 +273,7 @@ class StatusBarController: MenuBarItemProvider {
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
         pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         agentIconObserver.map(NotificationCenter.default.removeObserver)
+        liveActivityObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
         pointerLeftTimer?.invalidate()
         if let monitor = hoverLocalMonitor { NSEvent.removeMonitor(monitor) }
@@ -1986,6 +1990,18 @@ extension StatusBarController {
         agentIconObserver = NotificationCenter.default.addObserver(
             forName: .prefsChanged, object: nil, queue: .main) { _ in
             AgentIconHider.shared.apply()
+        }
+        #endif
+    }
+
+    // The Live Activity pill is the other macOS 27 leftover the arrow cannot
+    // hide (#610), so the same switch-and-observer shape covers it.
+    fileprivate func watchLiveActivity() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        LiveActivityHider.shared.apply()
+        liveActivityObserver = NotificationCenter.default.addObserver(
+            forName: .prefsChanged, object: nil, queue: .main) { _ in
+            LiveActivityHider.shared.apply()
         }
         #endif
     }

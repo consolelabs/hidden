@@ -383,6 +383,21 @@ enum Preferences {
         }
     }
 
+    // macOS 27, direct build: the Live Activity pill macOS shows for an app that
+    // uses Protection Override. On by default, because the pill sits left of the
+    // arrow where no icon can be dragged out (#610).
+    static var liveActivityPillHidden: Bool {
+        get {
+            AppDefaults.store.object(forKey: UserDefaults.Key.liveActivityPillHidden) as? Bool ?? true
+        }
+
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.liveActivityPillHidden)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+            LiveActivityHider.shared.apply()
+        }
+    }
+
     // macOS 27, direct build: what happens to an app that adds its first icon.
     // Show It (the 1.12 behavior) unless the user picks otherwise.
     static var newAppDefaultSection: NewAppDefault {

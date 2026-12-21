@@ -338,3 +338,7 @@ Passos para ver os ícones sempre ocultos:
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Ocultar o ícone «Sistema e proteção de apps»";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Remove o ícone permanente na barra de menus que o macOS mantém para apps com essa permissão. Nos Ajustes não há uma opção para isso.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Ocultar o pill do Live Activity";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Remove o pill na barra de menus que o macOS mostra enquanto um app usa o Protection Override. Nos Ajustes não há uma opção para isso.";

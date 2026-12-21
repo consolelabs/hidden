@@ -68,6 +68,13 @@ final class AdvancedSettingsViewController: SettingsPaneController {
             rows.append(SettingsForm.row("Hide the System & App Protection icon".localized,
                                          caption: "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it.".localized,
                                          control: agentIcon))
+
+            let pill = boundSwitch(UserDefaults.Key.liveActivityPillHidden,
+                                   read: { Preferences.liveActivityPillHidden },
+                                   write: { Preferences.liveActivityPillHidden = $0 })
+            rows.append(SettingsForm.row("Hide the Live Activity pill".localized,
+                                         caption: "Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it.".localized,
+                                         control: pill))
         }
 
         let method = NSTextField(labelWithString: (context.usesNativeEngine ? "macOS 27 visibility" : "Separator").localized)

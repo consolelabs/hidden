@@ -340,3 +340,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Ukryj ikonę «System i ochrona aplikacji»";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Usuwa stałą ikonę na pasku menu, którą macOS zachowuje dla aplikacji z tym uprawnieniem. W ustawieniach systemowych nie ma przełącznika na to.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Ukryj pigułkę Live Activity";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Usuwa pigułkę na pasku menu, którą macOS pokazuje, gdy aplikacja używa Protection Override. W ustawieniach systemowych nie ma przełącznika na to.";

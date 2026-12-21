@@ -34,6 +34,7 @@ extension UserDefaults {
         static let doublePressRevealsSystemOverflow = "doublePressRevealsSystemOverflow"
         static let pinnedSectionsEnabled = "pinnedSectionsEnabled"
         static let agentFallbackIconHidden = "agentFallbackIconHidden"
+        static let liveActivityPillHidden = "liveActivityPillHidden"
         static let newAppDefaultSection = "newAppDefaultSection"
         static let presentationAutoMirrorEnabled = "presentationAutoMirrorEnabled"
         static let presentationSensitiveApps = "presentationSensitiveApps"

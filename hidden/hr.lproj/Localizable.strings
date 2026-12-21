@@ -340,3 +340,7 @@
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "Sakrij ikonu « Sustav i zaštita aplikacija »";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "Uklanja stalnu ikonu na traci izbornika koju macOS zadržava za aplikacije s tom dopuštenjem. Postavke sustava nemaju prekidač za to.";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "Sakrij Live Activity pill";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "Uklanja pill na traci izbornika koji macOS pokazuje dok aplikacija koristi Protection Override. Postavke sustava nemaju prekidač za to.";

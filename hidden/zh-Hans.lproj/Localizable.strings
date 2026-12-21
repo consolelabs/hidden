@@ -341,3 +341,7 @@
 /* macOS 27: the System & App Protection menu bar icon */
 "Hide the System & App Protection icon" = "隐藏“系统与应用保护”图标";
 "Removes the permanent menu bar icon macOS keeps for apps granted that permission. System Settings has no switch for it." = "移除 macOS 为获得该权限的 App 常驻在菜单栏的图标。系统设置里没有对应的开关。";
+
+/* macOS 27: the Live Activity pill */
+"Hide the Live Activity pill" = "隐藏 Live Activity 胶囊";
+"Removes the menu bar pill macOS shows while an app uses Protection Override. System Settings has no switch for it." = "移除 App 使用 Protection Override 时 macOS 在菜单栏显示的胶囊。系统设置里没有对应的开关。";
