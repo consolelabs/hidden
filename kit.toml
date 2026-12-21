@@ -33,3 +33,8 @@ changelog_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
 # Warn when a pull request workflow runs without path filters or a change-classification job.
 [repo.ci]
 affected_only = "warn"
+
+# Living docs the doc engine keeps in step with the code.
+[docs.engine]
+living_docs = ["docs/SYSTEM-DESIGN.md", "docs/ARCHITECTURE.md"]
+surface_severity = "warn"
