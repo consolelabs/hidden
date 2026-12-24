@@ -335,3 +335,4 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Settings restored: %d" = "Geri yüklenen ayarlar: %d";
 "macOS blocks hiding on this version" = "Bu macOS sürümü gizlemeyi engelliyor";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Bu macOS sürümü Hidden Bar'ın menü çubuğu simgelerini gizlemesini engelliyor, bu yüzden tüm simgeler görünür kalıyor. Ayarların korunuyor.";
+"New icons hidden: %d" = "Gizlenen yeni simgeler: %d";

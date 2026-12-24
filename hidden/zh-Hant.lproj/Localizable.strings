@@ -349,3 +349,4 @@
 "Settings restored: %d" = "已回復的設定數：%d";
 "macOS blocks hiding on this version" = "此版本的 macOS 封鎖了隱藏功能";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "此版本的 macOS 不允許 Hidden Bar 隱藏選單列圖示，因此所有圖示都會保持顯示。你的設定會保留。";
+"New icons hidden: %d" = "已隱藏的新圖示：%d 個";

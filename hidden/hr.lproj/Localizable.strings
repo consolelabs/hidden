@@ -334,3 +334,4 @@
 "Settings restored: %d" = "Vraćene postavke: %d";
 "macOS blocks hiding on this version" = "Ova verzija macOS-a blokira skrivanje";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ova verzija macOS-a ne dopušta Hidden Baru da sakrije ikone u traci izbornika, pa sve ikone ostaju vidljive. Tvoje postavke su sačuvane.";
+"New icons hidden: %d" = "Skrivene nove ikone: %d";
