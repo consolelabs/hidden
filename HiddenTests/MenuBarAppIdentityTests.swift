@@ -185,14 +185,18 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
         var isEnabled = true
         var table: [String: MenuBarSection]
         var iconLoads = 0
+        /// This many apps from the top have a name that wraps to several lines.
+        var longNames = 0
 
         init(count: Int) {
             table = Dictionary(uniqueKeysWithValues: (0..<count).map { (String(format: "com.test.app%02d", $0), MenuBarSection.visible) })
         }
 
         func entries() -> [PinnedSectionsList.Entry] {
-            table.map { PinnedSectionsList.Entry(bundle: $0.key, name: "App " + $0.key.suffix(2), section: $0.value) }
-                .sorted { $0.bundle < $1.bundle }
+            table.sorted { $0.key < $1.key }.enumerated().map { index, app in
+                let name = index < longNames ? "com.example.averylongcompanyname.averylongproductname.menubarhelper " : "App "
+                return PinnedSectionsList.Entry(bundle: app.key, name: name + app.key.suffix(2), section: app.value)
+            }
         }
         func identity(for bundle: String) -> MenuBarAppIdentity.Resolved {
             MenuBarAppIdentity.Resolved(name: "App " + bundle.suffix(2), icon: .generic, caption: nil)
@@ -236,22 +240,94 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
         XCTAssertFalse(firstRow === popup("com.test.app05", in: pane))
     }
 
-    // Given 77 apps, as on the Mac where opening the tab took 0.9 s
-    // When the Icons tab is clicked, left, and clicked again
-    // Then only the rows near the visible part of the list are built, once
-    func test_longList_buildsOnlyTheRowsNearTheVisiblePart() {
-        let store = CountingStore(count: 77)
+    /// The Settings window on the Icons tab, showing `store`.
+    private func openIcons(_ store: MenuBarAppsStore) -> PreferencesWindowController {
         var context = SettingsContext.live
         context.menuBarAppsAvailable = true
         context.build = .direct
         context.osMajorVersion = 27
         let registered = MenuBarAppsPane.makeViewController
-        defer { MenuBarAppsPane.makeViewController = registered }
+        addTeardownBlock { MenuBarAppsPane.makeViewController = registered }
         MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
         let controller = PreferencesWindowController(context: context)
-        defer { controller.close() }
-
+        addTeardownBlock { controller.close() }
         controller.select(.menuBarApps, animate: false)
+        controller.window?.layoutIfNeeded()
+        return controller
+    }
+
+    private func scrollCard(_ view: NSView) -> SettingsScrollCard? {
+        (view as? SettingsScrollCard) ?? view.subviews.lazy.compactMap(scrollCard).first
+    }
+
+    /// Puts the focus on the Reset button, below the list.
+    private func focusReset(_ controller: PreferencesWindowController) throws -> NSWindow {
+        func search(_ view: NSView) -> NSView? {
+            view.identifier?.rawValue == "pinnedSectionsReset" ? view : view.subviews.lazy.compactMap(search).first
+        }
+        let window = try XCTUnwrap(controller.window)
+        window.recalculateKeyViewLoop()
+        XCTAssertTrue(window.makeFirstResponder(try XCTUnwrap(search(controller.currentPane.view))))
+        return window
+    }
+
+    /// What Tab or Shift+Tab does with keyboard navigation on: focuses the next button of the
+    /// window's key view loop. Followed by hand, because CI has keyboard navigation off.
+    private func tab(back: Bool, in window: NSWindow) throws -> String {
+        var view = try XCTUnwrap(window.firstResponder as? NSView)
+        repeat { view = try XCTUnwrap(back ? view.previousKeyView : view.nextKeyView) } while !(view is NSButton)
+        XCTAssertTrue(window.makeFirstResponder(view))
+        window.layoutIfNeeded()
+        return try XCTUnwrap(view.identifier?.rawValue)
+    }
+
+    // Given a list of 77 apps, just opened
+    // When pressing Shift+Tab from the Reset button up to the first row, then Tab back down
+    // Then both walk through every row's controls, in order: rows that are not built yet are not skipped
+    func test_longList_tabAndShiftTabReachEveryRowInOrder() throws {
+        let store = CountingStore(count: 77)
+        let window = try focusReset(openIcons(store))
+        let down = store.entries().flatMap {
+            [MenuBarAppsSettingsViewController.lockIdentifier(for: $0.bundle), MenuBarAppsSettingsViewController.popupIdentifier(for: $0.bundle)]
+        }
+        XCTAssertEqual(try down.map { _ in try tab(back: true, in: window) }, down.reversed())
+        XCTAssertEqual(try tab(back: true, in: window), MenuBarAppsSettingsViewController.newAppDefaultIdentifier)
+        XCTAssertEqual(try down.map { _ in try tab(back: false, in: window) }, down)
+        XCTAssertEqual(try tab(back: false, in: window), "pinnedSectionsReset")
+    }
+
+    // Given 77 apps of which the first 20, or all, have a name that wraps, so their rows are taller than estimated
+    // When scrolling down 400 pt, focusing Reset and pressing Shift+Tab once
+    // Then the last row has the focus, and it and the rows above it are in view
+    func test_longList_shiftTabWithWrappedNamesKeepsTheFocusedRowInView() throws {
+        for longNames in [20, 77] {
+            let store = CountingStore(count: 77)
+            store.longNames = longNames
+            let controller = openIcons(store)
+            let scroll = try XCTUnwrap(scrollCard(controller.currentPane.view)).scroll
+            for y in stride(from: 100, through: 400, by: 100) {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                controller.window?.layoutIfNeeded()
+            }
+            let window = try focusReset(controller)
+
+            let last = MenuBarAppsSettingsViewController.popupIdentifier(for: "com.test.app76")
+            XCTAssertEqual(try tab(back: true, in: window), last)
+            XCTAssertEqual((window.firstResponder as? NSView)?.identifier?.rawValue, last, "the focus fell out of the list")
+            for bundle in ["com.test.app76", "com.test.app75", "com.test.app74"] {
+                let row = try XCTUnwrap(popup(bundle, in: controller.currentPane), "\(bundle) is not built")
+                XCTAssertTrue(scroll.contentView.bounds.contains(row.convert(row.bounds, to: scroll.documentView)),
+                              "\(longNames) long names: \(bundle) is out of view")
+            }
+        }
+    }
+
+    // Given 77 apps, as on the Mac where opening the tab took 0.9 s
+    // When the Icons tab is clicked, left, and clicked again
+    // Then only the rows near the visible part of the list are built, once
+    func test_longList_buildsOnlyTheRowsNearTheVisiblePart() {
+        let store = CountingStore(count: 77)
+        let controller = openIcons(store)
         XCTAssertGreaterThan(store.iconLoads, 7, "the visible rows are there")
         XCTAssertLessThan(store.iconLoads, 25, "a click builds the rows near the visible part, not all 77")
 
@@ -265,9 +341,6 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
     // When scrolling through it, and when jumping to its end
     // Then every app has its row, in the store's order, and the list is as tall as all its rows
     func test_longList_scrollingReachesEveryRowInOrder() throws {
-        func scrollCard(_ view: NSView) -> SettingsScrollCard? {
-            (view as? SettingsScrollCard) ?? view.subviews.lazy.compactMap(scrollCard).first
-        }
         func apps(_ view: NSView) -> [String] {
             let prefix = MenuBarAppsSettingsViewController.popupIdentifier(for: "")
             if let id = view.identifier?.rawValue, id.hasPrefix(prefix) { return [String(id.dropFirst(prefix.count))] }
