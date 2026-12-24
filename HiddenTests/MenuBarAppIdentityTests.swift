@@ -216,22 +216,85 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
 
     // Given a pane built on 40 entries
     // When the tab appears twice more with nothing changed, then once after one entry changed
-    // Then the first build loads 40 icons, the repeats load none and keep the same rows, and the change rebuilds
+    // Then the first build loads icons, the repeats load none and keep the same rows, and the change rebuilds
     func test_secondAppearance_reloadsNothingAndKeepsTheRows() throws {
         let store = CountingStore(count: 40)
         let pane = MenuBarAppsSettingsViewController(context: .live, store: store)
         _ = pane.view
-        XCTAssertEqual(store.iconLoads, 40)
+        let firstLoads = store.iconLoads
+        XCTAssertGreaterThan(firstLoads, 0)
         let firstRow = try XCTUnwrap(popup("com.test.app05", in: pane))
 
         pane.viewWillAppear()
         pane.viewWillAppear()
-        XCTAssertEqual(store.iconLoads, 40, "icons are not reloaded on a repeat visit")
+        XCTAssertEqual(store.iconLoads, firstLoads, "icons are not reloaded on a repeat visit")
         XCTAssertTrue(firstRow === popup("com.test.app05", in: pane), "rows are not rebuilt on a repeat visit")
 
         store.table["com.test.app05"] = .hidden
         pane.viewWillAppear()
-        XCTAssertEqual(store.iconLoads, 80, "a changed entry rebuilds the rows")
+        XCTAssertEqual(store.iconLoads, 2 * firstLoads, "a changed entry rebuilds the rows")
         XCTAssertFalse(firstRow === popup("com.test.app05", in: pane))
+    }
+
+    // Given 77 apps, as on the Mac where opening the tab took 0.9 s
+    // When the Icons tab is clicked, left, and clicked again
+    // Then only the rows near the visible part of the list are built, once
+    func test_longList_buildsOnlyTheRowsNearTheVisiblePart() {
+        let store = CountingStore(count: 77)
+        var context = SettingsContext.live
+        context.menuBarAppsAvailable = true
+        context.build = .direct
+        context.osMajorVersion = 27
+        let registered = MenuBarAppsPane.makeViewController
+        defer { MenuBarAppsPane.makeViewController = registered }
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
+        let controller = PreferencesWindowController(context: context)
+        defer { controller.close() }
+
+        controller.select(.menuBarApps, animate: false)
+        XCTAssertGreaterThan(store.iconLoads, 7, "the visible rows are there")
+        XCTAssertLessThan(store.iconLoads, 25, "a click builds the rows near the visible part, not all 77")
+
+        let loads = store.iconLoads
+        controller.select(.general, animate: false)
+        controller.select(.menuBarApps, animate: false)
+        XCTAssertEqual(store.iconLoads, loads, "the second visit builds nothing")
+    }
+
+    // Given a list of 77 apps whose rows are built as they scroll into view
+    // When scrolling through it, and when jumping to its end
+    // Then every app has its row, in the store's order, and the list is as tall as all its rows
+    func test_longList_scrollingReachesEveryRowInOrder() throws {
+        func scrollCard(_ view: NSView) -> SettingsScrollCard? {
+            (view as? SettingsScrollCard) ?? view.subviews.lazy.compactMap(scrollCard).first
+        }
+        func apps(_ view: NSView) -> [String] {
+            let prefix = MenuBarAppsSettingsViewController.popupIdentifier(for: "")
+            if let id = view.identifier?.rawValue, id.hasPrefix(prefix) { return [String(id.dropFirst(prefix.count))] }
+            return view.subviews.flatMap(apps)
+        }
+        for jumps in [false, true] {
+            let store = CountingStore(count: 77)
+            let pane = MenuBarAppsSettingsViewController(context: .live, store: store)
+            let host = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 900))
+            host.addSubview(pane.view)
+            pane.view.frame = host.bounds
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(scrollCard(pane.view)).scroll
+            let height = try XCTUnwrap(scroll.documentView).frame.height
+            let end = height - scroll.contentView.bounds.height
+            let firstRow = try XCTUnwrap(popup("com.test.app00", in: pane))
+            for y in jumps ? [end] : Array(stride(from: 0, through: end, by: 200)) + [end] {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                host.layoutSubtreeIfNeeded()
+            }
+            let all = store.entries().map(\.bundle)
+            let shown = apps(scroll)
+            XCTAssertEqual(shown, jumps ? Array(all.suffix(shown.count)) : all)
+            XCTAssertGreaterThan(shown.count, 7)
+            XCTAssertEqual(scroll.documentView?.frame.height ?? 0, height, accuracy: 0.5, "building rows does not change the list's height")
+            scroll.contentView.scroll(to: .zero)
+            XCTAssertTrue(firstRow === popup("com.test.app00", in: pane), "a row comes back as the user left it")
+        }
     }
 }
