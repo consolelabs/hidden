@@ -772,7 +772,7 @@ final class SettingsWindowTests: XCTestCase {
         forceAlwaysVisibleScrollers(in: pane.view)
         host.layoutSubtreeIfNeeded()
         // Every frame the pane draws: a group that draws its own, or a scrolling card.
-        let drawn = Self.subviews(of: pane.view).filter { ($0 as? SettingsGroupView)?.drawsFrame == true || $0 is SettingsScrollCard }
+        let drawn = Self.subviews(of: pane.view).filter { $0 is SettingsGroupView || $0 is SettingsScrollCard }
         let frames = drawn.map { $0.convert($0.bounds, to: host) }
         XCTAssertEqual(frames.count, 3, "the new-icon card, the list card and the reset card")
         for frame in frames {
