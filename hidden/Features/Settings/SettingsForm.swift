@@ -128,7 +128,7 @@ final class SettingsScrollCard: NSView {
     }
 
     @objc private func scrolled() {
-        rows.scrolled(to: scroll.contentView.bounds.minY)
+        rows.update()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -137,20 +137,21 @@ final class SettingsScrollCard: NSView {
 }
 
 /// The rows of a `SettingsScrollCard`, laid out like a `SettingsGroupView`'s, but
-/// only the ones near the visible part are in place; a spacer above and one below stand
-/// in for the rest. A row costs several ms to build and lay out, so a card with
-/// every app in it held the window for most of a second. Plain views, no
+/// only these are in place, with gaps for the rest: the rows near the visible part,
+/// the rows around the one with the keyboard focus, and the first and the last, where
+/// Tab and Shift+Tab come in. A row costs several ms to build and lay out, so a card
+/// with every app in it held the window for most of a second. Plain views, no
 /// NSTableView: Tab skips the controls inside a table's rows.
 final class SettingsLazyRows: NSView {
-    private let stack = NSStackView()
-    private let above = NSView(), below = NSView()
-    private let aboveHeight: NSLayoutConstraint, belowHeight: NSLayoutConstraint
-    /// Where each row starts, from the estimated heights; one more for the end.
-    private let tops: [CGFloat]
+    /// The height of each row with its hairline: an estimate until it was laid out.
+    private var heights: [CGFloat]
     private let viewport: CGFloat
     private let makeRow: (Int) -> NSView
-    /// The rows in place now: `stack` holds `above`, these, then `below`.
-    private(set) var built = 0..<0
+    /// The rows near the visible part; grows while scrolling, so nothing shifts.
+    private var near = 0..<0
+    /// The rows in place now, in order. The subviews are their slots, in the same order.
+    private(set) var placed: [Int] = []
+    private var chain: [NSLayoutConstraint] = []
     /// Every row made so far. One that scrolled away comes back as the user left it.
     private var slots: [Int: NSView] = [:]
     private var focus: NSKeyValueObservation?
@@ -159,75 +160,81 @@ final class SettingsLazyRows: NSView {
 
     init(heights: [CGFloat], viewport: CGFloat, makeRow: @escaping (Int) -> NSView) {
         // Every row but the first has a 1 pt hairline on top.
-        tops = heights.indices.reduce(into: [0]) { $0.append($0[$1] + heights[$1] + ($1 > 0 ? 1 : 0)) }
+        self.heights = heights.enumerated().map { $0 > 0 ? $1 + 1 : $1 }
         self.viewport = viewport
         self.makeRow = makeRow
-        aboveHeight = above.heightAnchor.constraint(equalToConstant: 0)
-        belowHeight = below.heightAnchor.constraint(equalToConstant: 0)
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 0
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.addArrangedSubview(above)
-        stack.addArrangedSubview(below)
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            aboveHeight, belowHeight,
-        ])
-        build(rows(at: 0))
+        update()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Builds what the scroll position needs, half a viewport ahead both ways.
-    func scrolled(to y: CGFloat) {
-        let needed = rows(at: y)
-        guard needed.lowerBound < built.lowerBound || needed.upperBound > built.upperBound else { return }
-        let joined = min(needed.lowerBound, built.lowerBound)..<max(needed.upperBound, built.upperBound)
-        build(needed.overlaps(built) ? joined : needed)
-        window?.recalculateKeyViewLoop()
-    }
-
-    // Away from the window, take out the rows scrolled past: each one left in costs time on the way back in.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        // Tab moves on from the last row built only if the next one exists.
         focus = window?.observe(\.firstResponder) { [weak self] window, _ in
-            guard let self, let view = window.firstResponder as? NSView, view.isDescendant(of: self) else { return }
-            self.scrolled(to: self.convert(view.bounds, from: view).minY)
+            // Tab moves on from a row only if the next one exists.
+            guard let self, self.focusedRow != nil, self.update(), let view = window.firstResponder as? NSView else { return }
+            // Rows placed above can be taller than estimated and push the focused one
+            // away; scrolling back to it can place more of them.
+            for _ in 0..<5 {
+                self.layoutSubtreeIfNeeded()
+                guard view.scrollToVisible(view.bounds) else { return }
+            }
         }
-        guard window == nil, let clip = enclosingScrollView?.contentView else { return }
-        build(rows(at: clip.bounds.minY))
+        // Away from the window, take out the rows scrolled past: each one left in costs time on the way back in.
+        if window == nil { update(trims: true) }
     }
 
-    private func rows(at y: CGFloat) -> Range<Int> {
-        let count = tops.count - 1
-        let first = tops.lastIndex { $0 <= y - viewport / 2 } ?? 0
-        let end = tops.firstIndex { $0 >= y + viewport * 1.5 } ?? count
-        return min(first, count)..<max(min(first, count), end)
+    private var focusedRow: Int? {
+        guard let view = window?.firstResponder as? NSView, view.isDescendant(of: self) else { return nil }
+        return placed.first { slots[$0].map(view.isDescendant(of:)) == true }
     }
 
-    private func build(_ range: Range<Int>) {
-        guard range != built else { return }
-        for index in built.reversed() where !range.contains(index) {
-            stack.arrangedSubviews[1 + index - built.lowerBound].removeFromSuperview()
+    /// Puts the rows in place that the scroll position and the focus need now. True when that changed any.
+    @discardableResult
+    func update(trims: Bool = false) -> Bool {
+        guard !heights.isEmpty else { return false }
+        for index in placed {
+            if let height = slots[index]?.frame.height, height > 0 { heights[index] = height }
         }
-        let kept = range.clamped(to: built)
-        for index in range where !kept.contains(index) {
-            let row = slots[index] ?? slot(index)
-            slots[index] = row
-            stack.insertArrangedSubview(row, at: 1 + index - range.lowerBound)
-            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        let tops = heights.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1) }
+        /// Half a viewport more than what shows at `y`, both ways.
+        func rows(at y: CGFloat) -> Range<Int> {
+            let first = min(tops.lastIndex { $0 <= y - viewport / 2 } ?? 0, heights.count - 1)
+            return first..<max(first + 1, tops.firstIndex { $0 >= y + viewport * 1.5 } ?? heights.count)
         }
-        built = range
-        aboveHeight.constant = tops[range.lowerBound]
-        belowHeight.constant = tops[tops.count - 1] - tops[range.upperBound]
+        let needed = rows(at: enclosingScrollView?.contentView.bounds.minY ?? 0)
+        near = !trims && needed.overlaps(near)
+            ? min(needed.lowerBound, near.lowerBound)..<max(needed.upperBound, near.upperBound) : needed
+        var wanted = Set(near).union([0, heights.count - 1])
+        if let row = focusedRow { wanted.formUnion(rows(at: tops[row])) }
+        guard wanted != Set(placed) else { return false }
+        place(wanted.sorted(), tops: tops)
+        window?.recalculateKeyViewLoop()
+        return true
+    }
+
+    private func place(_ rows: [Int], tops: [CGFloat]) {
+        NSLayoutConstraint.deactivate(chain)
+        placed = rows
+        let views = rows.map { index -> NSView in
+            let view = slots[index] ?? slot(index)
+            slots[index] = view
+            return view
+        }
+        subviews = views
+        chain = []
+        for (position, view) in views.enumerated() {
+            let gap = position == 0 ? 2 : tops[rows[position]] - tops[rows[position - 1] + 1]
+            chain += [
+                view.topAnchor.constraint(equalTo: position == 0 ? topAnchor : views[position - 1].bottomAnchor, constant: gap),
+                view.leadingAnchor.constraint(equalTo: leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            ]
+        }
+        chain.append(views[views.count - 1].bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2))
+        NSLayoutConstraint.activate(chain)
     }
 
     private func slot(_ index: Int) -> NSView {

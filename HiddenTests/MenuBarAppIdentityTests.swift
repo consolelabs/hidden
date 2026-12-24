@@ -363,7 +363,8 @@ final class MenuBarAppsPaneTimingTests: XCTestCase {
             }
             let all = store.entries().map(\.bundle)
             let shown = apps(scroll)
-            XCTAssertEqual(shown, jumps ? Array(all.suffix(shown.count)) : all)
+            // A jump leaves the first row in place too, for Tab to come in at.
+            XCTAssertEqual(shown, jumps ? all.prefix(1) + all.suffix(shown.count - 1) : all)
             XCTAssertGreaterThan(shown.count, 7)
             XCTAssertEqual(scroll.documentView?.frame.height ?? 0, height, accuracy: 0.5, "building rows does not change the list's height")
             scroll.contentView.scroll(to: .zero)
