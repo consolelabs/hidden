@@ -48,11 +48,9 @@ enum SettingsCardFrame {
     }
 }
 
-/// A rounded group of rows with hairlines between them. A group inside a
-/// `SettingsScrollCard` draws no frame: the card draws it once, around the scroller.
+/// A rounded group of rows with hairlines between them.
 final class SettingsGroupView: NSView {
     private let stack = NSStackView()
-    var drawsFrame = true
 
     init(rows: [NSView]) {
         super.init(frame: .zero)
@@ -86,7 +84,6 @@ final class SettingsGroupView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard drawsFrame else { return }
         SettingsCardFrame.draw(in: bounds)
     }
 }
@@ -96,21 +93,19 @@ final class SettingsGroupView: NSView {
 /// same left and right edges as every other card whatever the scroller style.
 final class SettingsScrollCard: NSView {
     let scroll = NSScrollView()
+    private let rows: SettingsLazyRows
 
-    init(group: SettingsGroupView, height: CGFloat) {
+    init(rows: SettingsLazyRows, height: CGFloat) {
+        self.rows = rows
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        group.drawsFrame = false
-        let document = SettingsFlippedView()
-        document.translatesAutoresizingMaskIntoConstraints = false
-        document.addSubview(group)
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
-        scroll.documentView = document
+        scroll.documentView = rows
         addSubview(scroll)
         // One point in from the frame, so the scroller never covers the stroke.
         NSLayoutConstraint.activate([
@@ -118,25 +113,141 @@ final class SettingsScrollCard: NSView {
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -1),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1),
-            group.topAnchor.constraint(equalTo: document.topAnchor),
-            group.leadingAnchor.constraint(equalTo: document.leadingAnchor),
-            group.trailingAnchor.constraint(equalTo: document.trailingAnchor),
-            group.bottomAnchor.constraint(equalTo: document.bottomAnchor),
-            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+            rows.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
             heightAnchor.constraint(equalToConstant: height),
         ])
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification,
+                                               object: scroll.contentView)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func scrolled() {
+        rows.scrolled(to: scroll.contentView.bounds.minY)
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         SettingsCardFrame.draw(in: bounds)
     }
 }
 
-/// A scroll view's document grows downward only when flipped.
-final class SettingsFlippedView: NSView {
+/// The rows of a `SettingsScrollCard`, laid out like a `SettingsGroupView`'s, but
+/// only the ones near the visible part are in place; a spacer above and one below stand
+/// in for the rest. A row costs several ms to build and lay out, so a card with
+/// every app in it held the window for most of a second. Plain views, no
+/// NSTableView: Tab skips the controls inside a table's rows.
+final class SettingsLazyRows: NSView {
+    private let stack = NSStackView()
+    private let above = NSView(), below = NSView()
+    private let aboveHeight: NSLayoutConstraint, belowHeight: NSLayoutConstraint
+    /// Where each row starts, from the estimated heights; one more for the end.
+    private let tops: [CGFloat]
+    private let viewport: CGFloat
+    private let makeRow: (Int) -> NSView
+    /// The rows in place now: `stack` holds `above`, these, then `below`.
+    private(set) var built = 0..<0
+    /// Every row made so far. One that scrolled away comes back as the user left it.
+    private var slots: [Int: NSView] = [:]
+    private var focus: NSKeyValueObservation?
+
     override var isFlipped: Bool { true }
+
+    init(heights: [CGFloat], viewport: CGFloat, makeRow: @escaping (Int) -> NSView) {
+        // Every row but the first has a 1 pt hairline on top.
+        tops = heights.indices.reduce(into: [0]) { $0.append($0[$1] + heights[$1] + ($1 > 0 ? 1 : 0)) }
+        self.viewport = viewport
+        self.makeRow = makeRow
+        aboveHeight = above.heightAnchor.constraint(equalToConstant: 0)
+        belowHeight = below.heightAnchor.constraint(equalToConstant: 0)
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        stack.addArrangedSubview(above)
+        stack.addArrangedSubview(below)
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            aboveHeight, belowHeight,
+        ])
+        build(rows(at: 0))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Builds what the scroll position needs, half a viewport ahead both ways.
+    func scrolled(to y: CGFloat) {
+        let needed = rows(at: y)
+        guard needed.lowerBound < built.lowerBound || needed.upperBound > built.upperBound else { return }
+        let joined = min(needed.lowerBound, built.lowerBound)..<max(needed.upperBound, built.upperBound)
+        build(needed.overlaps(built) ? joined : needed)
+        window?.recalculateKeyViewLoop()
+    }
+
+    // Away from the window, take out the rows scrolled past: each one left in costs time on the way back in.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Tab moves on from the last row built only if the next one exists.
+        focus = window?.observe(\.firstResponder) { [weak self] window, _ in
+            guard let self, let view = window.firstResponder as? NSView, view.isDescendant(of: self) else { return }
+            self.scrolled(to: self.convert(view.bounds, from: view).minY)
+        }
+        guard window == nil, let clip = enclosingScrollView?.contentView else { return }
+        build(rows(at: clip.bounds.minY))
+    }
+
+    private func rows(at y: CGFloat) -> Range<Int> {
+        let count = tops.count - 1
+        let first = tops.lastIndex { $0 <= y - viewport / 2 } ?? 0
+        let end = tops.firstIndex { $0 >= y + viewport * 1.5 } ?? count
+        return min(first, count)..<max(min(first, count), end)
+    }
+
+    private func build(_ range: Range<Int>) {
+        guard range != built else { return }
+        for index in built.reversed() where !range.contains(index) {
+            stack.arrangedSubviews[1 + index - built.lowerBound].removeFromSuperview()
+        }
+        let kept = range.clamped(to: built)
+        for index in range where !kept.contains(index) {
+            let row = slots[index] ?? slot(index)
+            slots[index] = row
+            stack.insertArrangedSubview(row, at: 1 + index - range.lowerBound)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
+        built = range
+        aboveHeight.constant = tops[range.lowerBound]
+        belowHeight.constant = tops[tops.count - 1] - tops[range.upperBound]
+    }
+
+    private func slot(_ index: Int) -> NSView {
+        let row = makeRow(index)
+        guard index > 0 else { return row }
+        let slot = NSView(), line = SettingsHairline()
+        slot.translatesAutoresizingMaskIntoConstraints = false
+        slot.addSubview(line)
+        slot.addSubview(row)
+        NSLayoutConstraint.activate([
+            line.topAnchor.constraint(equalTo: slot.topAnchor),
+            line.leadingAnchor.constraint(equalTo: slot.leadingAnchor, constant: SettingsMetrics.rowInset),
+            line.trailingAnchor.constraint(equalTo: slot.trailingAnchor, constant: -SettingsMetrics.rowInset),
+            row.topAnchor.constraint(equalTo: line.bottomAnchor),
+            row.bottomAnchor.constraint(equalTo: slot.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: slot.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: slot.trailingAnchor),
+        ])
+        return slot
+    }
 }
 
 final class SettingsHairline: NSView {
