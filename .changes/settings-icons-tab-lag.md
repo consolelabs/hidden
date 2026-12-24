@@ -1,0 +1,1 @@
+- app: the Icons tab in Settings opens at once with a long list of apps.
