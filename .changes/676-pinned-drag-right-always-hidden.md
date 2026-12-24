@@ -1,0 +1,1 @@
+- native: on macOS 27 (direct build), with Pinned sections and the Always Hidden section both on, ⌘-dragging an icon left of the arrow and then back right of it restores the app to Visible ([#676](https://github.com/consolelabs/hidden/issues/676)).

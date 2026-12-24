@@ -627,13 +627,16 @@ final class NativeVisibilityEngine: MenuBarEngine {
             var tableChanged = false
             if self.pinsSections() {
                 var observed = self.sectionMemory.sections
+                var leftOfArrow = self.sectionMemory.leftOfArrow
                 var table = self.pinnedSections.sections
                 let tableBefore = table
                 layout.sections = PinnedSectionResolver.resolve(read: layout.sections,
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 knowsAlwaysHidden: alwaysHiddenBoundaryKnown,
-                                                                observed: &observed, table: &table)
+                                                                observed: &observed,
+                                                                observedLeftOfArrow: &leftOfArrow,
+                                                                table: &table)
                 let edited = table.filter { tableBefore[$0.key] != nil && tableBefore[$0.key] != $0.value }
                 if !edited.isEmpty {
                     NSLog("NativeVisibility: the read moved pinned sections: \(edited.keys.sorted().map { "\($0) \(tableBefore[$0]!) to \(table[$0]!)" })")
@@ -644,10 +647,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
                     layout.countSystemExtrasAsVisible()
                 }
                 self.sectionMemory.sections = observed
+                self.sectionMemory.leftOfArrow = leftOfArrow
                 self.pinnedSections.sections = table
                 tableChanged = table != tableBefore
             } else {
                 self.sectionMemory.sections.merge(layout.sections) { _, read in read }
+                self.sectionMemory.leftOfArrow.subtract(layout.sections.keys)
             }
             self.launchedSinceRead.subtract(layout.sections.keys)
             // What the read listed, before apps that only started are filled in:
@@ -1263,6 +1268,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             let positions = read.sections.filter { shown.contains($0.key) }
             guard !positions.isEmpty else { return }
             var observed = self.sectionMemory.sections
+            var leftOfArrow = self.sectionMemory.leftOfArrow
             var table = self.pinnedSections.sections
             let before = table
             // Read with the always-hidden separator out of the bar.
@@ -1270,8 +1276,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
                                               launchedSinceRead: self.launchedSinceRead,
                                               ignoringDrags: self.ignoredDrags(),
                                               knowsAlwaysHidden: !self.alwaysHiddenEnabled,
-                                              observed: &observed, table: &table)
+                                              observed: &observed,
+                                              observedLeftOfArrow: &leftOfArrow,
+                                              table: &table)
             self.sectionMemory.sections = observed
+            self.sectionMemory.leftOfArrow = leftOfArrow
             self.launchedSinceRead.subtract(positions.keys)
             let changed = table.filter { before[$0.key] != $0.value }
             guard !changed.isEmpty else { return }
@@ -1378,14 +1387,18 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 read = resolved.sections.isEmpty ? read : resolved.sections
             }
             var observed = sectionMemory.sections
+            var leftOfArrow = sectionMemory.leftOfArrow
             var table = pinnedSections.sections
             let before = table
             // Read with the always-hidden separator out of the bar.
             section = PinnedSectionResolver.resolve(read: read, launchedSinceRead: launchedSinceRead,
                                                     ignoringDrags: ignoredDrags(),
                                                     knowsAlwaysHidden: !alwaysHiddenEnabled,
-                                                    observed: &observed, table: &table)[bundle] ?? section
+                                                    observed: &observed,
+                                                    observedLeftOfArrow: &leftOfArrow,
+                                                    table: &table)[bundle] ?? section
             sectionMemory.sections = observed
+            sectionMemory.leftOfArrow = leftOfArrow
             pinnedSections.sections = table
             tableChanged = table != before
         }
