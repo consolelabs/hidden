@@ -61,7 +61,7 @@ On macOS 27, Settings > Icons shows every app. Set each one to Visible, Hidden o
 
 ## Find a hidden icon
 
-Press your shortcut, type a few letters, press Return. Set the shortcut in Settings > General.
+On macOS 27, press your shortcut, type a few letters, press Return. Set the shortcut in Settings > General.
 
 <img src="img/readme/macos27-find.png" width="560" alt="A search panel under the arrow that lists four hidden apps: Itsycal, KeepingYouAwake, Maccy and Stats">
 
