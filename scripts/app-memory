@@ -21,6 +21,7 @@ sleep 5
 kill -0 "$PID" 2>/dev/null || { echo "app-memory: the app exited early" >&2; exit 1; }
 start="$(cpu_seconds)"
 sleep 30
+kill -0 "$PID" 2>/dev/null || { echo "app-memory: the app exited during the measurement" >&2; exit 1; }
 end="$(cpu_seconds)"
 footprint "$PID" | grep -E 'Footprint:|phys_footprint'
 awk -v a="$start" -v b="$end" 'BEGIN { printf "CPU over 30 s: %.2f percent of a core\n", (b - a) / 30 * 100 }'
