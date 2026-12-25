@@ -11,7 +11,9 @@ set -euo pipefail
 
 APP_BUDGET="${APP_BUDGET_BYTES:-7700000}"
 APP="${1:-}"
-[[ -d "$APP" ]] || { echo "usage: size-budget <Hidden Bar.app>" >&2; exit 64; }
+[[ -d "$APP/Contents/MacOS" ]] || { echo "usage: size-budget <Hidden Bar.app>" >&2; exit 64; }
+[[ "$APP_BUDGET" =~ ^[0-9]+$ ]] || { echo "size-budget: APP_BUDGET_BYTES must be digits only: $APP_BUDGET" >&2; exit 64; }
+APP_BUDGET=$((10#$APP_BUDGET))
 
 FILES="$(find "$APP" -type f -exec stat -f '%z %N' {} + | sort -rn)"
 APP_BYTES="$(printf '%s\n' "$FILES" | awk '{s += $1} END {print s + 0}')"
@@ -19,7 +21,7 @@ APP_BYTES="$(printf '%s\n' "$FILES" | awk '{s += $1} END {print s + 0}')"
 echo "size-budget: app $APP_BYTES bytes (budget $APP_BUDGET)"
 if [[ "$APP_BYTES" -gt "$APP_BUDGET" ]]; then
   echo "size-budget: FAIL app is $((APP_BYTES - APP_BUDGET)) bytes over budget; largest files:" >&2
-  printf '%s\n' "$FILES" | awk -v app="$APP/" 'NR <= 8 {n = $1; sub(/^[0-9]+ /, ""); sub(app, ""); printf "  %9d  %s\n", n, $0}' >&2
+  printf '%s\n' "$FILES" | APP_PREFIX="$APP/" awk 'NR <= 8 {n = $1; sub(/^[0-9]+ /, ""); p = ENVIRON["APP_PREFIX"]; if (index($0, p) == 1) $0 = substr($0, length(p) + 1); printf "  %9d  %s\n", n, $0}' >&2
   exit 1
 fi
 echo "size-budget: ok"

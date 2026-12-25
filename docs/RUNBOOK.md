@@ -119,8 +119,9 @@ the real `/Applications`). Never judge arrow or hiding behaviour on a copy outsi
    scripts/release.sh --notes notes.html     # <ul>...</ul> for the appcast item
    ```
 
-   It runs the tests, checks the size budget (`scripts/size-budget`), archives the **Hidden Bar** scheme (`Release-Direct`;
-   builds the **Hidden Bar Direct** target), checks the app, notarizes,
+   It runs the tests, archives the **Hidden Bar** scheme (`Release-Direct`;
+   builds the **Hidden Bar Direct** target), exports, checks the size budget
+   (`scripts/size-budget`), checks the app, notarizes,
    staples, zips, EdDSA-signs, builds `appcast.xml`, smoke-tests the zip with
    a host restore, and writes `build/release-<version>/checks.md` with one row
    per check. It never tags, uploads or publishes; `scripts/publish-release.sh`
