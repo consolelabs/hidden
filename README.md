@@ -1,101 +1,76 @@
-<div align="center">
-
-<img src="img/icon_512@2x.png" alt="Hidden Bar icon" width="128">
-
 # Hidden Bar
 
-Hide the menu bar icons you do not need, and show them again with one click. Free, for macOS.
+Too many icons in your menu bar? Hidden Bar puts one arrow there. Click it, and every icon on its left is gone. Click again, and they are back. Free and open source, with no ads and no account, and it collects no data.
 
-[![Release](https://img.shields.io/github/v/release/consolelabs/hidden?label=release)](https://github.com/consolelabs/hidden/releases/latest)
-[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple)](#install)
-[![CI](https://github.com/consolelabs/hidden/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/consolelabs/hidden/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p>
+<img src="img/readme/macos27-shown.png" width="100%" alt="A menu bar with two system monitors, a calendar, a coffee cup and a clipboard icon left of the Hidden Bar arrow">
+<br><br>
+<img src="img/readme/macos27-hidden.png" width="100%" alt="The same menu bar after a click: those icons are gone, the arrow and everything right of it stay">
+</p>
 
-<img src="img/hero.gif" alt="The menu bar: a click on the arrow shows the hidden icons, another click hides them" width="960">
+<p>
+<a href="https://github.com/consolelabs/hidden/releases/latest/download/Hidden-Bar-macos.zip"><img src="img/readme/get-github.svg" height="40" align="absmiddle" alt="Download from GitHub"></a>
+<a href="#homebrew"><img src="img/readme/get-homebrew.svg" height="40" align="absmiddle" alt="Install with Homebrew"></a>
+<a href="https://apps.apple.com/app/hidden-bar/id1452453066"><img src="img/readme/appstore.svg" height="40" align="absmiddle" alt="Download on the Mac App Store"></a>
+<b>macOS&nbsp;13&nbsp;to&nbsp;26&nbsp;only</b>
+</p>
 
-</div>
+**On macOS 27, take the download or Homebrew.** The App Store version hides nothing there.
 
-## Why Hidden Bar
+- **Download** (3 MB, notarized by Apple): unzip it, drag it to Applications, open it.
+- <a name="homebrew"></a>**Homebrew:** run this.
 
-- **One arrow, and nothing new to learn.** Put icons left of it, click, and they are gone.
-- **Small.** The download is about 3 MB.
-- **Free and open source.** No ads, no account, and it collects no data.
-- **Works on macOS 27.** Apple changed the menu bar there; the Homebrew and GitHub build hides icons the new way.
-- **In 15 languages**, from Arabic to Vietnamese.
+  ```sh
+  brew install --cask hiddenbar
+  ```
 
-## Install
+Then follow the part for your Mac: **[macOS 27](#macos-27)**, **[macOS 13 to 26](#macos-13-to-26)** or **[macOS 10.13 to 12](#macos-1013-to-12)**.
 
-```sh
-brew install --cask hiddenbar
-```
+## macOS 27
 
-Or [download the latest release](https://github.com/consolelabs/hidden/releases/latest), drag Hidden Bar to Applications and open it. The app is notarized by Apple.
+**Did it stop hiding icons?** You may have the App Store version. Quit it, move it to the Trash, and install the download or Homebrew version. It offers to [import your settings](docs/MANUAL.md#switching-from-the-app-store-version).
 
-It is also on the [Mac App Store](https://apps.apple.com/app/hidden-bar/id1452453066), for macOS 13 to 26. **On macOS 27, use Homebrew or the download:** the App Store sandbox does not let the app hide icons there.
+1. Allow Accessibility when Hidden Bar asks. Without it, nothing hides.
+2. Hold <kbd>⌘</kbd> and drag icons to the left of the arrow. The clock, Wi-Fi and other macOS icons always stay.
+3. Click the arrow to hide them, and again to show them.
 
-| Your Mac | Get it from |
-|---|---|
-| macOS 27 | Homebrew or GitHub |
-| macOS 13 to 26 | Homebrew, GitHub or the App Store |
-| macOS 10.13 to 12 | [Version 1.10](https://github.com/consolelabs/hidden/releases/tag/v1.10), the last one for these systems |
+**Rather pick from a list?** Open Settings > Icons. To see an Always hidden app, Option-click the arrow.
 
-Coming from the App Store version? Quit it and move it to the Trash first. The new copy offers to import your settings: [how to switch](docs/MANUAL.md#switching-from-the-app-store-version).
+<img src="img/readme/macos27-icons.png" width="680" alt="The Icons tab in Settings: a list of apps, each set to Visible or Hidden, with the menu for Maccy open on Visible, Hidden and Always hidden">
 
-> [!IMPORTANT]
-> Console Labs publishes Hidden Bar only through [hidden.console.so](https://hidden.console.so), GitHub Releases, the Homebrew cask `hiddenbar` and the Mac App Store. Any other site, for example `hiddenbar.app`, is not ours.
+**Need one hidden icon?** Set a shortcut in Settings > General > Find a hidden icon. Press it, type a few letters, press Return.
 
-## Use it
+<img src="img/readme/macos27-find.png" width="560" alt="A search panel under the arrow that lists four hidden apps: Itsycal, KeepingYouAwake, Maccy and Stats">
 
-1. Hold `⌘` and drag an icon to the left of the separator `|`. On macOS 27 there is no separator: drag it to the left of the arrow.
-2. Click the arrow to hide those icons. Click it again to show them.
-3. Option-click the arrow for the always-hidden section, a second group that stays hidden when the others show. Turn it on in Settings first.
+**Where is the `|` separator?** Gone on purpose. The arrow is the border now.
 
-On macOS 27, Hidden Bar asks for the Accessibility permission. It needs it to see where your icons are.
+**Icons right of the arrow vanish too?** macOS 27 does that to Focus, Now Playing, Live Activities and apps outside Applications, such as the menu bar part of iStat Menus. [A pause switch](docs/macos27-known-limits.md) keeps them, but then nothing hides while they show.
 
-## What it does
+**On the macOS 27.4 beta?** Hiding does not work, because Apple blocks it. Every icon stays visible. Follow [#646](https://github.com/consolelabs/hidden/issues/646).
 
-| You want to | How |
-|---|---|
-| Hide icons again by themselves | After 5 seconds to 1 minute, or never |
-| Show icons without the arrow | A keyboard shortcut, or rest the pointer, scroll or shake it on the menu bar |
-| Change the look | Arrow, chevron, dot or line, and a faded arrow while icons are hidden |
-| Start with your Mac | Open Hidden Bar at login |
+## macOS 13 to 26
 
-With the Homebrew or GitHub build on macOS 27 you can also:
+1. Hold <kbd>⌘</kbd> and drag icons to the left of the separator, `|`.
+2. Click the arrow to hide them, and again to show them.
 
-- **Choose for each app** if it is visible, hidden or always hidden, in a list.
-- **Find a hidden icon** by name and open its menu from the keyboard.
-- **Decide about new apps:** show, hide, or ask you once.
-- **Present:** hide every app icon while you share your screen, and keep sensitive apps hidden.
+<img src="img/readme/macos26-shown.png" width="100%" alt="The menu bar on macOS 26: two system monitors, a clipboard icon and a coffee cup, then the separator, then the arrow">
 
-<p align="center"><img src="img/store/3-settings.png" alt="The General tab of the Settings window, with a drawing of the three sections of the menu bar" width="640"></p>
+**A new app's icon is missing?** Click the arrow, then <kbd>⌘</kbd>-drag the icon to the right of the separator, once per app.
 
-## Known limits
+**Still missing, on a MacBook with a notch?** Right-click the arrow and choose Show Notch Items. The App Store version does not have this.
 
-- macOS 27 hides some items whenever any app hides icons: Focus, Now Playing, Live Activities, and apps that run from outside `/Applications`. A pause switch helps: [what stays hidden and why](docs/macos27-known-limits.md).
-- On the macOS 27.4 beta, macOS can refuse to hide icons. Hidden Bar then says so and keeps every icon visible ([#646](https://github.com/consolelabs/hidden/issues/646)).
-- On a MacBook with a notch, macOS does not draw icons that do not fit. The [manual](docs/MANUAL.md#troubleshooting) says how to reach them.
+## macOS 10.13 to 12
 
-Every setting, the Terminal-only options and more fixes: [the manual](docs/MANUAL.md).
+Get [version 1.10](https://github.com/consolelabs/hidden/releases/tag/v1.10), the last one for these systems.
 
-## For developers
+## On every Mac
 
-Hidden Bar is a Swift app. Open `Hidden Bar.xcodeproj` in Xcode, and run the unit tests with:
+Icons hide again after 10 seconds. Settings > General changes that, adds a keyboard shortcut, and can show icons when you rest, scroll or shake the pointer on the menu bar.
 
-```sh
-scripts/test.sh --unit-only
-```
+Every setting is in [the manual](docs/MANUAL.md). Something wrong? Try [the fixes](docs/MANUAL.md#troubleshooting), then [open an issue](https://github.com/consolelabs/hidden/issues).
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md): how to send a change. The default branch is `develop`.
-- [Architecture](docs/ARCHITECTURE.md): how hiding works on each macOS.
-- [Runbook](docs/RUNBOOK.md): build, check and release.
+**Get it only from us:** this repository, [hidden.console.so](https://hidden.console.so), the Homebrew cask `hiddenbar` or the Mac App Store. `hiddenbar.app` is not our site.
 
-Thank you to [everyone who has contributed](https://github.com/consolelabs/hidden/graphs/contributors), and to the people who translate Hidden Bar.
+To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and [how hiding works on each macOS](docs/ARCHITECTURE.md).
 
-## More small Mac apps
-
-[Blurred](https://blurred.console.so) dims the windows you are not using. [VimMotion](https://github.com/consolelabs/VimMotionApp) presses any button from the keyboard. [Hacker Bar](https://hackerbar.console.so) puts Hacker News in the menu bar. [Spacedown](https://spacedown.console.so) shows Markdown in Quick Look.
-
-## License
-
-[MIT](LICENSE). Made by [Console Labs](https://console.so).
+[MIT](LICENSE), by [Console Labs](https://console.so).
