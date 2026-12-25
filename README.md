@@ -1,100 +1,76 @@
-<p align="center">
-	<img width="200" height="200" margin-right="100%" src="https://github.com/consolelabs/hidden/blob/develop/img/icon_512%402x.png?raw=true">
-</p>
-<p align="center">
-	<a href="https://webuild.community">
-		<img src="https://raw.githubusercontent.com/webuild-community/badge/master/svg/love.svg" />
-	</a>
-	<a href="https://github.com/consolelabs/hidden/actions/workflows/ci.yml">
- 		<img src="https://github.com/consolelabs/hidden/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI">
-	</a>
-	<a href="https://github.com/consolelabs/hidden/releases/latest">
- 		<img src="https://img.shields.io/badge/download-latest-brightgreen.svg" alt="download">
-	</a>
-	<a href="https://img.shields.io/badge/platform-macOS-lightgrey.svg">
- 		<img src="https://img.shields.io/badge/platform-macOS-lightgrey.svg" alt="platform">
-	</a>
-	<a href="https://img.shields.io/badge/requirements-macOS Ventura+-ff69b4.svg">
- 		<img src="https://img.shields.io/badge/requirements-macOS Ventura+-ff69b4.svg" alt="systemrequirements">
-	</a>
+# Hidden Bar
+
+Too many icons in your menu bar? Hidden Bar puts one arrow there. Click it, and every icon on its left is gone. Click again, and they are back. Free and open source, with no ads and no account, and it collects no data.
+
+<p>
+<img src="img/readme/macos27-shown.png" width="100%" alt="A menu bar with two system monitors, a calendar, a coffee cup and a clipboard icon left of the Hidden Bar arrow">
+<br><br>
+<img src="img/readme/macos27-hidden.png" width="100%" alt="The same menu bar after a click: those icons are gone, the arrow and everything right of it stay">
 </p>
 
-## Hidden Bar
-Hidden Bar lets you hide menu bar items to give your Mac a cleaner look.
-
-<p align="center">
-	<img width="400" src="img/store/1-tidy-menu-bar.png">
-	<img width="400" src="img/store/3-settings.png">
+<p>
+<a href="https://github.com/consolelabs/hidden/releases/latest/download/Hidden-Bar-macos.zip"><img src="img/readme/get-github.svg" height="40" align="absmiddle" alt="Download from GitHub"></a>
+<a href="#homebrew"><img src="img/readme/get-homebrew.svg" height="40" align="absmiddle" alt="Install with Homebrew"></a>
+<a href="https://apps.apple.com/app/hidden-bar/id1452453066"><img src="img/readme/appstore.svg" height="40" align="absmiddle" alt="Download on the Mac App Store"></a>
+<b>macOS&nbsp;13&nbsp;to&nbsp;26&nbsp;only</b>
 </p>
 
-## 🚀 Install
+**On macOS 27, take the download or Homebrew.** The App Store version hides nothing there.
 
-> **Official downloads.** The website of Hidden Bar is [hidden.console.so](https://hidden.console.so). Console Labs publishes the app only through [GitHub Releases](https://github.com/consolelabs/hidden/releases), the Homebrew cask `hiddenbar`, and the [Mac App Store listing](https://itunes.apple.com/app/hidden-bar/id1452453066). Any other site offering Hidden Bar (for example `hiddenbar.app`) is not run by Console Labs.
+- **Download** (3 MB, notarized by Apple): unzip it, drag it to Applications, open it.
+- <a name="homebrew"></a>**Homebrew:** run this.
 
-###  App Store
+  ```sh
+  brew install --cask hiddenbar
+  ```
 
-[![AppStore](img/appstore.svg)](https://itunes.apple.com/app/hidden-bar/id1452453066)
+Then follow the part for your Mac: **[macOS 27](#macos-27)**, **[macOS 13 to 26](#macos-13-to-26)** or **[macOS 10.13 to 12](#macos-1013-to-12)**.
 
-The App Store build is sandboxed and cannot hide icons on macOS 27. On macOS 27, use the GitHub or Homebrew build below.
+## macOS 27
 
-### Others
+**Did it stop hiding icons?** You may have the App Store version. Quit it, move it to the Trash, and install the download or Homebrew version. It offers to [import your settings](docs/MANUAL.md#switching-from-the-app-store-version).
 
-The Hidden Bar is notarized before distributed out side App Store. It's safe to use 👍
+1. Allow Accessibility when Hidden Bar asks. Without it, nothing hides.
+2. Hold <kbd>⌘</kbd> and drag icons to the left of the arrow. The clock, Wi-Fi and other macOS icons always stay.
+3. Click the arrow to hide them, and again to show them.
 
-#### Using Homebrew
+**Rather pick from a list?** Open Settings > Icons. To see an Always hidden app, Option-click the arrow.
 
-```
-brew install --cask hiddenbar
-```
+<img src="img/readme/macos27-icons.png" width="680" alt="The Icons tab in Settings: a list of apps, each set to Visible or Hidden, with the menu for Maccy open on Visible, Hidden and Always hidden">
 
-Coming from the App Store version? Quit it and move `/Applications/Hidden Bar.app` to the Trash first: Homebrew does not install over it. Your settings stay; the new version offers to import them on first launch.
+**Need one hidden icon?** Set a shortcut in Settings > General > Find a hidden icon. Press it, type a few letters, press Return.
 
-#### Manual download
+<img src="img/readme/macos27-find.png" width="560" alt="A search panel under the arrow that lists four hidden apps: Itsycal, KeepingYouAwake, Maccy and Stats">
 
-- [Download latest version](https://github.com/consolelabs/hidden/releases/latest)
-- Open and drag the app to the Applications folder.
-- Launch Hidden and drag the icon in your menu bar (hold CMD) to the right so it is between some other icons.
+**Where is the `|` separator?** Gone on purpose. The arrow is the border now.
 
-## 🕹 Usage
+**Icons right of the arrow vanish too?** macOS 27 does that to Focus, Now Playing, Live Activities and apps outside Applications, such as the menu bar part of iStat Menus. [A pause switch](docs/macos27-known-limits.md) keeps them, but then nothing hides while they show.
 
-* `⌘` + drag to move the Hidden icons around in the menu bar.
-* Click the Arrow icon to hide menu bar items, and click it again to show them.
-* Option-click the Arrow to reach the always-hidden section, a second group that stays hidden when you click the arrow.
-* Settings has the hide delay, a global shortcut, other ways to reveal icons (hover, scroll, shake) and the arrow style.
+**On the macOS 27.4 beta?** Hiding does not work, because Apple blocks it. Every icon stays visible. Follow [#646](https://github.com/consolelabs/hidden/issues/646).
 
-<p align="center">
-	<img width="960" src="img/hero.gif">
-</p>
+## macOS 13 to 26
 
-## 📚 Documentation
+1. Hold <kbd>⌘</kbd> and drag icons to the left of the separator, `|`.
+2. Click the arrow to hide them, and again to show them.
 
-- [Manual](docs/MANUAL.md): every setting, the hidden Terminal-only options, and troubleshooting.
-- [Architecture](docs/ARCHITECTURE.md): how the hiding trick works, topology, and known limits.
-- [macOS 27 known limits](docs/macos27-known-limits.md): why some menu bar items stay hidden, and the pause switch.
-- [Maintainer runbook](docs/RUNBOOK.md): build, behavioral verification, and release process.
+<img src="img/readme/macos26-shown.png" width="100%" alt="The menu bar on macOS 26: two system monitors, a clipboard icon and a coffee cup, then the separator, then the arrow">
 
-## ✨<a href="https://github.com/consolelabs/hidden/graphs/contributors">Contributors</a>
+**A new app's icon is missing?** Click the arrow, then <kbd>⌘</kbd>-drag the icon to the right of the separator, once per app.
 
-This project exists thanks to all the people who contribute. Thank you guys so much 👏
+**Still missing, on a MacBook with a notch?** Right-click the arrow and choose Show Notch Items. The App Store version does not have this.
 
-[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/0)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/0)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/1)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/1)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/2)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/2)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/3)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/3)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/4)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/4)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/5)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/5)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/6)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/6)[![](https://sourcerer.io/fame/phucledien/consolelabs/hidden/images/7)](https://sourcerer.io/fame/phucledien/consolelabs/hidden/links/7)
+## macOS 10.13 to 12
 
-Please read [this](CONTRIBUTING.md) before you make a contribution.
+Get [version 1.10](https://github.com/consolelabs/hidden/releases/tag/v1.10), the last one for these systems.
 
-## Requirements
-macOS version >= 13.0 (Ventura)
+## On every Mac
 
-Running an older macOS? The last release supporting macOS 10.13 High Sierra
-through 12 Monterey is [v1.10](https://github.com/consolelabs/hidden/releases/tag/v1.10).
-Later versions require macOS 13 because autostart moved to the `SMAppService`
-API introduced there.
+Icons hide again after 10 seconds. Settings > General changes that, adds a keyboard shortcut, and can show icons when you rest, scroll or shake the pointer on the menu bar.
 
-## You may also like
-- [Blurred](https://blurred.console.so) - A macOS utility that helps reduce distraction by dimming your inactive noise
-- [VimMotion](https://github.com/consolelabs/VimMotionApp) Vim style shortcut for MacOS
-- [Hacker Bar](https://hackerbar.console.so) - Hacker News, Lobsters and your own feeds in the menu bar
-- [Spacedown](https://spacedown.console.so) - Read Markdown in Quick Look
+Every setting is in [the manual](docs/MANUAL.md). Something wrong? Try [the fixes](docs/MANUAL.md#troubleshooting), then [open an issue](https://github.com/consolelabs/hidden/issues).
 
-## License
+**Get it only from us:** this repository, [hidden.console.so](https://hidden.console.so), the Homebrew cask `hiddenbar` or the Mac App Store. `hiddenbar.app` is not our site.
 
-MIT &copy; [Console Labs](https://console.so)
+To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md) and [how hiding works on each macOS](docs/ARCHITECTURE.md).
+
+[MIT](LICENSE), by [Console Labs](https://console.so).
