@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# size-budget: fail when a Hidden Bar build is over its size budget.
+#
+# Usage: scripts/size-budget <Hidden Bar.app>
+# The size is the sum of the byte sizes of every file inside the .app. MB means 1,000,000 bytes.
+# Budget 7.7 MB: the universal Release-Direct build is 7,568,013 bytes unsigned, and a Developer
+# ID signature adds about 53 kB (measured on 1.14.0), so the signed build release.sh ships is
+# about 7.62 MB, rounded up to the next 0.1 MB (docs/verification/smaller-app.md).
+# Override with APP_BUDGET_BYTES. scripts/release.sh runs this check.
+set -euo pipefail
+
+APP_BUDGET="${APP_BUDGET_BYTES:-7700000}"
+APP="${1:-}"
+[[ -d "$APP" ]] || { echo "usage: size-budget <Hidden Bar.app>" >&2; exit 64; }
+
+FILES="$(find "$APP" -type f -exec stat -f '%z %N' {} + | sort -rn)"
+APP_BYTES="$(printf '%s\n' "$FILES" | awk '{s += $1} END {print s + 0}')"
+
+echo "size-budget: app $APP_BYTES bytes (budget $APP_BUDGET)"
+if [[ "$APP_BYTES" -gt "$APP_BUDGET" ]]; then
+  echo "size-budget: FAIL app is $((APP_BYTES - APP_BUDGET)) bytes over budget; largest files:" >&2
+  printf '%s\n' "$FILES" | awk -v app="$APP/" 'NR <= 8 {n = $1; sub(/^[0-9]+ /, ""); sub(app, ""); printf "  %9d  %s\n", n, $0}' >&2
+  exit 1
+fi
+echo "size-budget: ok"
