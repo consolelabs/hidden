@@ -1,3 +1,0 @@
-{ "wall": "wall-outer.jpg", "wall_video": "wall-outer.jpg", "ink": "#2e2a66", "shadow": 0.26, "font": "/System/Library/Fonts/SFNS.ttf", "weight": "Bold", "tracking": -0.037,
-  "soft": { "shown": "#c4eccf", "hidden": "#ffc9bc", "always": "#ddd3ff" },
-  "shown": "#4fae74", "hidden": "#ee7f66", "always": "#8e7be0" }
