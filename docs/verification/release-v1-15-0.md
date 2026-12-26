@@ -1,6 +1,6 @@
 # Verification: release 1.15.0 build 27
 
-Release prep only. The four fragments in `.changes/` move under `## [1.15.0] (2026-12-27)` in `CHANGELOG.md` and are deleted. `Hidden Bar.xcodeproj/project.pbxproj` moves to `MARKETING_VERSION = 1.15.0` and `CURRENT_PROJECT_VERSION = 27` in all eight build configurations. `docs/appstore/listing.json` gets a new `whatsNew`. No Swift, test or locale file changed.
+Release prep only. The four fragments in `.changes/` move under `## [1.15.0] (2026-12-27)` in `CHANGELOG.md` and are deleted. `Hidden Bar.xcodeproj/project.pbxproj` moves to `MARKETING_VERSION = 1.15.0` and `CURRENT_PROJECT_VERSION = 27` in all eight build configurations. `docs/appstore/listing.json` gets a new `whatsNew`. No Swift, test or locale file changed. `hidden/AppIcon.icon/icon.json` gets one more fill per layer, for the clear and tinted looks only (section 5).
 
 The App Store text names only what the App Store version has on macOS 13 to 26: the icon styles and the smaller app. The Icons tab is left out, because `SettingsTab.visibleTabs` shows it only in the direct build on macOS 27. The drag repair is left out for the same reason.
 
@@ -63,6 +63,34 @@ test-publish-release: 43 passed, 0 failed
 test-asc-release: 30 passed, 0 failed
 ```
 Verdict: PASS.
+
+### 5. Icon in the clear and tinted looks
+
+The mark was faint there, because those looks used the grey fills of the light look. Each layer now has its own `tinted` fill, which macOS uses for clear and tinted. The old and the new file were rendered with `ictool` from Icon Composer at 512x512, in the macOS 26 and 27 designs, and compared pixel by pixel.
+
+Command: `ictool AppIcon.icon --export-image --platform macOS --rendition <look> --design-generation <26|27> ...`, old against new
+Exit: 0
+Output:
+```
+26 Default max diff 0
+26 Dark max diff 0
+26 ClearLight max diff 227
+26 ClearDark max diff 160
+26 TintedLight max diff 245
+26 TintedDark max diff 104
+27 Default max diff 0
+27 Dark max diff 0
+```
+Verdict: PASS (light and dark are the same pictures; clear and tinted changed).
+
+Command: `bash scripts/size-budget "Hidden Bar.app"` (unsigned universal Release-Direct)
+Exit: 0
+Output:
+```
+size-budget: app 7568493 bytes (budget 7700000)
+size-budget: ok
+```
+Verdict: PASS (448 bytes more than with the old icon file).
 
 ## Negative control
 
