@@ -1,1 +1,2 @@
-modes 1024 576; sleep 1.5; clock; hbar -isShowPreferences YES -hoverToExpand YES; sleep .5; ax "Hidden Bar" frame 0 192 76 640 640; pt move 512 400; sleep .4; scroll 512 400 -400; sleep 1; pt glide 640 16 500; sleep 7; screencapture -C -x -D 1 ~/med/sp/set-general.png; ax "Hidden Bar" list; pt move 512 400; modes 1280 720
+#!/bin/bash
+. "$(dirname "$0")/lib.sh"
