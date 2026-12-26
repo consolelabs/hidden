@@ -1,0 +1,1 @@
+- app: on macOS 27, with "When an app adds a new icon" set to Hide It, a new app's icon is hidden as soon as it shows, also with a menu bar that hides by itself. The arrow shows how many new icons were hidden in red, and the next expand outlines them.
