@@ -86,6 +86,9 @@ final class NewIconsHighlighter {
     private let isExpanded: () -> Bool
     private let barHeight: () -> CGFloat
     private let queue = DispatchQueue(label: "NewIconsHighlighter")
+    // Between `start` and `stop`: the bar is expanded.
+    private var isActive = false
+    // Runs only while the expanded bar has a new icon to outline.
     private var timer: Timer?
     private var ticks = 0
     private var readInFlight = false
@@ -106,6 +109,14 @@ final class NewIconsHighlighter {
 
     // The bar expanded: outline the new icons until `stop`.
     func start() {
+        isActive = true
+        iconsChanged()
+    }
+
+    // The new icons changed: one hidden while the bar is expanded starts the
+    // timer, and the last one gone ends it. Without any, nothing wakes up.
+    func iconsChanged() {
+        guard isActive, !icons.bundles.isEmpty else { return stopTimer() }
         guard timer == nil else { return }
         ticks = 0
         outlines = []
@@ -117,6 +128,11 @@ final class NewIconsHighlighter {
     }
 
     func stop() {
+        isActive = false
+        stopTimer()
+    }
+
+    private func stopTimer() {
         timer?.invalidate()
         timer = nil
         outlines = []
@@ -139,7 +155,7 @@ final class NewIconsHighlighter {
         let screens = NSScreen.screens.map { FullBarActivation.Screen(frame: $0.frame, visibleFrame: $0.visibleFrame) }
         let height = barHeight()
         let shown = outlines.filter { bundles.contains($0.bundle)
-            && Self.isBarShown(over: $0.frame, pointer: pointer, screens: screens, barHeight: height) }
+            && FullBarActivation.isBarShown(over: $0.frame, pointer: pointer, screens: screens, barHeight: height) }
         show(shown.map(\.frame))
         let now = Date()
         let shownBundles = Set(shown.map(\.bundle))
@@ -170,21 +186,6 @@ final class NewIconsHighlighter {
                 }
             }
         }
-    }
-
-    // Whether the menu bar over `frame` is on screen: always on a display that
-    // keeps its bar, and on one whose bar hides by itself only while the
-    // pointer is in it. An item macOS parked under « or off screen is on no
-    // display's bar and gets no outline.
-    static func isBarShown(over frame: CGRect, pointer: CGPoint, screens: [FullBarActivation.Screen], barHeight: CGFloat) -> Bool {
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        guard let screen = screens.first(where: { $0.frame.contains(center) }),
-              center.y >= screen.frame.maxY - max(barHeight, frame.height) - 1 else { return false }
-        let hidesItself = screen.visibleFrame.maxY >= screen.frame.maxY - 0.5
-        guard hidesItself else { return true }
-        let onThisScreen = screen.frame.contains(pointer)
-            || (pointer.y == screen.frame.maxY && pointer.x >= screen.frame.minX && pointer.x < screen.frame.maxX)
-        return onThisScreen && pointer.y >= screen.frame.maxY - barHeight
     }
 
     private func show(_ frames: [CGRect]) {

@@ -333,7 +333,8 @@ enum MenuBarAgentItems {
         for window in children(of: app, attribute: kAXWindowsAttribute) {
             var bar: [pid_t: [CGRect]] = [:]
             for item in children(of: window, attribute: kAXChildrenAttribute) {
-                guard let pid = owner(of: item), owners?.contains(pid) ?? true,
+                guard let pid = owner(of: item, children: children(of: item, attribute: kAXChildrenAttribute)),
+                      owners?.contains(pid) ?? true,
                       everyBar || found[pid] == nil,
                       let frame = AccessibilityMenuBarInventory.frame(of: item),
                       frame.width > 0, frame.height > 0 else { continue }
@@ -356,17 +357,20 @@ enum MenuBarAgentItems {
         return children
     }
 
-    // An app's item holds the owning app as a remote AXApplication child;
-    // macOS's own extras hold a hosting view instead and have no owner here.
-    private static func owner(of item: AXUIElement) -> pid_t? {
-        for child in children(of: item, attribute: kAXChildrenAttribute) {
-            var role: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &role) == .success,
-                  role as? String == kAXApplicationRole as String else { continue }
-            var pid: pid_t = 0
-            guard AXUIElementGetPid(child, &pid) == .success, pid > 0 else { continue }
-            return pid
-        }
-        return nil
+    // The app an item belongs to: the process of its first child that is not
+    // MenuBarAgent's own. macOS's own extras hold a hosting view of MenuBarAgent
+    // and have no owner here. The child's role does not tell: on 27.2.1 it is
+    // AXButton (or AXUnknown) in the active display's bar on screen and
+    // AXApplication in the others. Reading it would also be a call into every
+    // app, and one frozen app would hold up the walk; a process id needs none.
+    static func owner(of item: AXUIElement, children: [AXUIElement]) -> pid_t? {
+        guard let agent = processIdentifier(of: item) else { return nil }
+        return children.lazy.compactMap(processIdentifier(of:)).first { $0 != agent }
+    }
+
+    private static func processIdentifier(of element: AXUIElement) -> pid_t? {
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(element, &pid) == .success, pid > 0 else { return nil }
+        return pid
     }
 }

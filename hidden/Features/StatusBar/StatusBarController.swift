@@ -1390,6 +1390,7 @@ extension StatusBarController {
         }
         newHiddenIconsObserver = NotificationCenter.default.addObserver(forName: .newHiddenIconsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.syncArrivalsDot()
+            self?.newIconsHighlighter.iconsChanged()
         }
         syncArrivalsDot()
         #endif

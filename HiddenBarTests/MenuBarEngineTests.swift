@@ -3535,6 +3535,31 @@ final class AccessibilityInventoryRetryTests: XCTestCase {
     }
 }
 
+// MARK: - The owner of an item MenuBarAgent draws
+
+// Real Accessibility elements: making one and asking it for its process needs no
+// permission and no running app. They answer no attribute, so an owner picked by
+// the child's role (AXButton in the active bar, AXApplication in others) finds nothing here.
+final class MenuBarAgentItemsTests: XCTestCase {
+    private let agent = AXUIElementCreateApplication(99_990)
+    private let app = AXUIElementCreateApplication(99_991)
+
+    // Given an item with a child from the app's process
+    // When its owner is picked
+    // Then it is the app, whatever the child says it is
+    func testAChildFromAnotherProcessNamesTheOwner() {
+        XCTAssertEqual(MenuBarAgentItems.owner(of: agent, children: [app]), 99_991)
+        XCTAssertEqual(MenuBarAgentItems.owner(of: agent, children: [agent, app]), 99_991,
+                       "a view of MenuBarAgent before it does not hide it")
+    }
+
+    // macOS's own extras: MenuBarAgent draws the item and the view in it.
+    func testAnItemWithOnlyMenuBarAgentsOwnChildrenHasNoOwner() {
+        XCTAssertNil(MenuBarAgentItems.owner(of: agent, children: [agent]))
+        XCTAssertNil(MenuBarAgentItems.owner(of: agent, children: []))
+    }
+}
+
 // MARK: - Clock replay timing
 
 // A manual clock: scheduled steps run only when the test advances time.

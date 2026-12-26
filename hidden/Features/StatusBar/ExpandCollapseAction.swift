@@ -142,7 +142,7 @@ enum FullBarActivation {
         }
     }
 
-    // A screen as the deactivation check needs it (AppKit coordinates).
+    // A screen as the checks below need it (AppKit coordinates).
     struct Screen: Equatable {
         var frame: CGRect
         var visibleFrame: CGRect
@@ -164,8 +164,24 @@ enum FullBarActivation {
         guard barHeight > 0,
               let screen = screens.first(where: { $0.frame.contains(pointer) || Self.isOnTopEdge(pointer, of: $0.frame) })
         else { return false }
-        let hidesItself = screen.visibleFrame.maxY >= screen.frame.maxY - 0.5
-        return hidesItself && pointer.y >= screen.frame.maxY - barHeight
+        return hidesItself(screen) && pointer.y >= screen.frame.maxY - barHeight
+    }
+
+    // Whether the menu bar over `frame` (a status item) is on screen: always on a
+    // display that keeps its bar, and on one whose bar hides by itself only while
+    // the pointer is in it. An item macOS parked under « or off screen is on no
+    // display's bar.
+    static func isBarShown(over frame: CGRect, pointer: CGPoint, screens: [Screen], barHeight: CGFloat) -> Bool {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard let screen = screens.first(where: { $0.frame.contains(center) }),
+              center.y >= screen.frame.maxY - max(barHeight, frame.height) - 1 else { return false }
+        guard hidesItself(screen) else { return true }
+        return (screen.frame.contains(pointer) || isOnTopEdge(pointer, of: screen.frame))
+            && pointer.y >= screen.frame.maxY - barHeight
+    }
+
+    private static func hidesItself(_ screen: Screen) -> Bool {
+        return screen.visibleFrame.maxY >= screen.frame.maxY - 0.5
     }
 
     // NSEvent.mouseLocation reads y == frame.maxY at the very top row, which
