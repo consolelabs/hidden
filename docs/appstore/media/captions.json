@@ -1,4 +1,152 @@
 {
-  "pictures": ["Hide menu bar clutter", "Some icons can stay hidden", "Show them your way", "Pick the arrow you like"],
-  "video": ["Hide menu bar clutter", "One click brings them back", "Or just rest the pointer", "Option-click shows them all"]
+ "pictures": [
+  {
+   "title": "Hide menu bar clutter",
+   "before": "Before",
+   "after": "After",
+   "hide": "These get hidden",
+   "click": "Click the arrow",
+   "again": "Click again to bring them back",
+   "stay": "These stay"
+  },
+  {
+   "title": "Some icons can stay hidden",
+   "rows": [
+    "Tidy",
+    "Click the arrow",
+    "Option-click the arrow"
+   ],
+   "shown": "Always shown",
+   "hidden": "Hidden",
+   "always": "Always hidden"
+  },
+  {
+   "title": "Show them your way",
+   "click": "Click the arrow",
+   "keys": "Or use a shortcut",
+   "rest": "Or just rest the pointer"
+  },
+  {
+   "title": "Pick the arrow you like",
+   "pick": "Your pick, in your menu bar"
+  }
+ ],
+ "video": [
+  {
+   "title": "Hide menu bar clutter",
+   "clip": "h1",
+   "from": 0,
+   "to": 106,
+   "crop": "near",
+   "notes": [
+    {
+     "at": [
+      0,
+      1.75
+     ],
+     "ring": "arrow",
+     "words": "Click the arrow"
+    },
+    {
+     "at": [
+      0,
+      1.75
+     ],
+     "bracket": "hidden",
+     "words": "These get hidden"
+    },
+    {
+     "at": [
+      1.85,
+      3.4
+     ],
+     "bracket": "hidden",
+     "words": "Hidden"
+    },
+    {
+     "at": [
+      1.85,
+      3.4
+     ],
+     "bracket": "shown",
+     "words": "These stay"
+    }
+   ]
+  },
+  {
+   "title": "One click brings them back",
+   "clip": "h1",
+   "from": 70,
+   "to": 190,
+   "crop": "near",
+   "notes": [
+    {
+     "at": [
+      0.05,
+      1.6
+     ],
+     "ring": "arrow",
+     "words": "Click again"
+    },
+    {
+     "at": [
+      1.62,
+      3.85
+     ],
+     "bracket": "hidden",
+     "words": "They are back"
+    }
+   ]
+  },
+  {
+   "title": "Or just rest the pointer",
+   "clip": "h2",
+   "from": 14,
+   "to": 150,
+   "crop": "near",
+   "notes": [
+    {
+     "at": [
+      0.2,
+      2.3
+     ],
+     "ring": "rest",
+     "words": "Rest the pointer here"
+    },
+    {
+     "at": [
+      2.8,
+      4.4
+     ],
+     "bracket": "hidden",
+     "words": "Move away, they hide again"
+    }
+   ]
+  },
+  {
+   "title": "Some icons can stay hidden",
+   "clip": "h3",
+   "from": 0,
+   "to": 140,
+   "crop": "wide",
+   "notes": [
+    {
+     "at": [
+      0.2,
+      1.95
+     ],
+     "ring": "arrow",
+     "words": "Option-click the arrow"
+    },
+    {
+     "at": [
+      2.05,
+      4.7
+     ],
+     "bracket": "always",
+     "words": "Option-click shows these too"
+    }
+   ]
+  }
+ ]
 }
