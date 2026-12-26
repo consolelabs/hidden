@@ -1,0 +1,1 @@
+modes 1024 576; sleep 1.5; clock; hbar -isShowPreferences YES; ax "Hidden Bar" press Appearance; sleep .6; ax "Hidden Bar" list; ax "Hidden Bar" frame 0 192 150 640 260;  pt move 60 500; sleep 6; shot set-arrow; modes 1280 720
