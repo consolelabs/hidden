@@ -49,7 +49,7 @@ How a public repo takes changes from maintainers and from outside contributors, 
 | Proof marker and evidence (VER-04, VER-05) | A `no-proof:` line with no real reason is a skipped check in disguise. Evidence on a side branch is lost when the branch is deleted, so it stays in the PR. |
 | One-way doors (MRG-04) | A change that is hard to undo needs a second person. The guard reads the door paths from the base branch, so the PR cannot edit its own door, and it counts only a maintainer's approval of the head commit (with no `maintainers` list: an owner, member or collaborator). A repo with one maintainer has no second person: that maintainer's own merge is the yes. |
 | Tests for every stack (CI-03) | A stack with no test job is a stack nobody tests. The tests run under `pull_request`, where a fork PR gets no secret. |
-| Changelog and release notes (REL-01, REL-02, REL-04) | Feature PRs add tagged fragments under `changelog.d/` instead of editing `CHANGELOG.md`, so parallel PRs never conflict and release notes stay scripted (missing fragments are advisory; only release PRs edit `CHANGELOG.md`). The release channel is written down, so a release does not depend on one person's memory. |
+| Changelog and release notes (REL-01, REL-02, REL-04) | Feature PRs add tagged fragments under `.changes/` instead of editing `CHANGELOG.md`, so parallel PRs never conflict and release notes stay scripted (missing fragments are advisory; only release PRs edit `CHANGELOG.md`). The release channel is written down, so a release does not depend on one person's memory. |
 | Design (DSN-01, DSN-02) | An agent builds what the files say. The system design and the design guideline are files, so the agent reads them before it builds. |
 
 ## One-way doors

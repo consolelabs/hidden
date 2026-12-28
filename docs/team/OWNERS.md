@@ -33,6 +33,7 @@
 
 | Path | What it does | Owner | Sponsor |
 |---|---|---|---|
+| `scripts/app-memory` | Print footprint and CPU of a built app copy | @tieubao | |
 | `scripts/asc-release.py` | App Store Connect metadata and submission helper | @tieubao | |
 | `scripts/hb-cmd` | Local CLI helper for interacting with Hidden Bar during testing | @tieubao | |
 | `scripts/install-local.sh` | Build and install a local Hidden Bar copy for manual verification | @tieubao | |
@@ -41,6 +42,7 @@
 | `scripts/release-helper.swift` | Swift helper used during Direct release packaging and appcast generation | @tieubao | |
 | `scripts/release-mas.sh` | Build and package Mac App Store archive | @tieubao | |
 | `scripts/release.sh` | Build, sign, notarize, and archive Direct release | @tieubao | |
+| `scripts/size-budget` | Fail a build over its size budget | @tieubao | |
 | `scripts/test-asc-release.py` | Unit tests for `scripts/asc-release.py` | @tieubao | |
 | `scripts/test-install-local.sh` | Tests for `scripts/install-local.sh` | @tieubao | |
 | `scripts/test-pr-proof-check.sh` | Tests for `scripts/pr-proof-check.sh` | @tieubao | |

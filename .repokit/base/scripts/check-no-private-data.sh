@@ -259,7 +259,7 @@ scan_path_rule() {
     local glob="$1" redirect="$2" f=""
     while IFS= read -r -d '' f; do
         is_allowlisted_path "$f" && continue
-        # shellcheck disable=SC2254
+        # shellcheck disable=SC2254 # $glob is an intentional glob pattern from the denylist
         case "$glob" in
         */*) case "$f" in $glob) ;; *) continue ;; esac ;;
         *) case "${f##*/}" in $glob) ;; *) continue ;; esac ;;

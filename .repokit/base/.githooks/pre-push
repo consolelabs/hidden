@@ -25,7 +25,9 @@ cat >"$refs" || {
 # A previous core.hooksPath (a global hooks folder, say) is kept in
 # repokit.chainedHooksPath by doctor --fix: run its hook of this name first,
 # with the same args and stdin a real push gives it. REPOKIT_HOOK_CHAIN stops
-# a chained repokit hook from chaining again.
+# a chained repokit hook from chaining again. Other tools read the next line to
+# know this hook runs the chained one; keep it as a whole line.
+# guard-chain: default-branch-push v1
 root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [ "${REPOKIT_HOOK_CHAIN:-0}" != "1" ]; then
     chained="$(git config --local --get repokit.chainedHooksPath 2>/dev/null || true)"
