@@ -117,6 +117,9 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Masque les menus de l’app que vous utilisez lorsque les icônes masquées sont affichées, pour que plus d’icônes tiennent.";
 "Reach icons behind the camera notch" = "Accéder aux icônes derrière l’encoche de la caméra";
 "Right-click the arrow to list icons the notch covers." = "Faites un clic droit sur la flèche pour lister les icônes que l’encoche recouvre.";
+"Automatically show overflow items in a floating bar" = "Afficher automatiquement les éléments en trop dans une barre flottante";
+"Experimental. Clicking the arrow shows hidden icons in the menu bar, and the ones that don’t fit appear in a floating bar below it. Click again to hide both. An app’s own icon may stand in for its menu bar icon, and some items may not open." = "Expérimental. Un clic sur la flèche affiche les icônes masquées dans la barre des menus, et celles qui n’y tiennent pas apparaissent dans une barre flottante en dessous. Cliquez à nouveau pour masquer les deux. L’icône de l’app peut remplacer celle de la barre des menus, et certains éléments peuvent ne pas s’ouvrir.";
+"%@ (app icon)" = "%@ (icône de l’app)";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Suspendre le masquage lorsque macOS affiche Lecture en cours, Concentration et éléments similaires";
 "macOS 27 hides these items whenever an app hides icons. While one shows, Hidden Bar hides nothing." = "macOS 27 masque ces éléments chaque fois qu’une app masque des icônes. Tant que l’un d’eux est affiché, Hidden Bar ne masque rien.";
 "Seen on this Mac: %@." = "Vu sur ce Mac : %@.";

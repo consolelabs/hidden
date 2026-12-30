@@ -142,6 +142,9 @@
 "Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "숨긴 아이콘이 보이는 동안 사용 중인 앱의 메뉴를 가려서 아이콘이 더 많이 들어가게 합니다.";
 "Reach icons behind the camera notch" = "카메라 노치 뒤 아이콘 보기";
 "Right-click the arrow to list icons the notch covers." = "화살표를 우클릭하면 노치에 가려진 아이콘 목록이 나옵니다.";
+"Automatically show overflow items in a floating bar" = "넘치는 항목을 플로팅 막대에 자동으로 표시";
+"Experimental. Clicking the arrow shows hidden icons in the menu bar, and the ones that don’t fit appear in a floating bar below it. Click again to hide both. An app’s own icon may stand in for its menu bar icon, and some items may not open." = "실험적 기능입니다. 화살표를 클릭하면 숨긴 아이콘이 메뉴 막대에 표시되고, 다 들어가지 않는 아이콘은 그 아래 플로팅 막대에 나타납니다. 다시 클릭하면 둘 다 숨겨집니다. 메뉴 막대 아이콘 대신 앱 아이콘이 표시될 수 있으며, 일부 항목은 열리지 않을 수 있습니다.";
+"%@ (app icon)" = "%@ (앱 아이콘)";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "macOS가 지금 재생 중, 집중 모드 같은 항목을 보이는 동안 숨기기 멈추기";
 "macOS 27 hides these items whenever an app hides icons. While one shows, Hidden Bar hides nothing." = "macOS 27은 앱이 아이콘을 숨길 때마다 이 항목들도 숨깁니다. 이 중 하나가 보이는 동안 Hidden Bar는 아무것도 숨기지 않습니다.";
 "Seen on this Mac: %@." = "이 Mac에서 확인: %@.";

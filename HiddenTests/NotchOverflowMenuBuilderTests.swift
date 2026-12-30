@@ -38,6 +38,148 @@ private func window(x: CGFloat, onScreen: Bool) -> StatusWindow {
 /// leaves the windows empty, so the boundary decides.
 final class NotchOverflowMenuBuilderTests: XCTestCase {
 
+    func test_panelCandidatesIncludeParkedOnlyWhileCollapsedAndKeepVisualOrder() {
+        let parked = makeExtra(appName: "Parked", x: -3000)
+        let notch = makeExtra(appName: "Notch", x: 700)
+        let visible = makeExtra(appName: "Visible", x: 1100)
+        let windows = [window(x: -3000, onScreen: false), window(x: 700, onScreen: false),
+                       window(x: 1100, onScreen: true)]
+        let displays = [CGRect(x: 0, y: 0, width: 1512, height: 982)]
+        let collapsed = MenuBarExtraClassifier.panelCandidates(
+            [visible, notch, parked], boundary: 848, windows: windows,
+            displays: displays, separatorCollapsed: true)
+        XCTAssertEqual(collapsed.map { $0.item.appName }, ["Parked", "Notch"])
+        XCTAssertEqual(collapsed.map { $0.state }, [.parked, .behindNotch])
+        let expanded = MenuBarExtraClassifier.panelCandidates(
+            [visible, notch, parked], boundary: 848, windows: windows,
+            displays: displays, separatorCollapsed: false)
+        XCTAssertEqual(expanded.map { $0.item.appName }, ["Notch"])
+    }
+
+    // Given an item macOS left out whose app still reports where it was parked
+    // When asking whether the row would be short
+    // Then it is, until the app reports the place its window has
+    func test_lateAppIsMissingUntilItReportsItsWindow() {
+        let displays = [CGRect(x: 0, y: 0, width: 1512, height: 982)]
+        let windows = [window(x: 700, onScreen: false), window(x: 1100, onScreen: true)]
+        let visible = makeExtra(appName: "Visible", x: 1100)
+        XCTAssertTrue(MenuBarExtraClassifier.isMissingItems(
+            [makeExtra(appName: "Late", x: -3000), visible], windows: windows, displays: displays))
+        XCTAssertFalse(MenuBarExtraClassifier.isMissingItems(
+            [makeExtra(appName: "Late", x: 700), visible], windows: windows, displays: displays))
+    }
+
+    func test_panelCandidatesFailClosedWhenDisplayOrWholeBarIsUnavailable() {
+        let items = [makeExtra(appName: "Notch", x: 700), makeExtra(appName: "Visible", x: 1100)]
+        let windows = [window(x: 700, onScreen: false), window(x: 1100, onScreen: false)]
+        XCTAssertTrue(MenuBarExtraClassifier.panelCandidates(
+            items, boundary: 848, windows: windows, displays: [], separatorCollapsed: true).isEmpty)
+        XCTAssertTrue(MenuBarExtraClassifier.panelCandidates(
+            items, boundary: 848, windows: windows,
+            displays: [CGRect(x: 0, y: 0, width: 1512, height: 982)], separatorCollapsed: true).isEmpty)
+        XCTAssertTrue(MenuBarExtraClassifier.panelCandidates(
+            items, boundary: 848, windows: [],
+            displays: [CGRect(x: 0, y: 0, width: 1512, height: 982)], separatorCollapsed: true).isEmpty)
+    }
+
+    func test_panelCandidatesRequireOnscreenWindowEvidenceRatherThanBoundaryFallback() {
+        let parked = makeExtra(appName: "Parked", x: -3000)
+        // There is no host window for this item. With no boundary, the state
+        // fallback calls it visible even though no supplied window is onscreen.
+        let unmatched = makeExtra(appName: "Unmatched", x: 1100)
+        let result = MenuBarExtraClassifier.panelCandidates(
+            [parked, unmatched], boundary: nil,
+            windows: [window(x: -3000, onScreen: false)],
+            displays: [CGRect(x: 0, y: 0, width: 1512, height: 982)],
+            separatorCollapsed: true)
+        XCTAssertTrue(result.isEmpty)
+    }
+
+    func test_accessibilityPromptIsRequestedOnlyOnceAndTrustIsRechecked() {
+        let subject = NotchOverflowController()
+        var trusted = false
+        var prompts = 0
+        let check = { subject.ensureAccessibility(once: true, isTrusted: { trusted }, prompt: { prompts += 1 }) }
+        XCTAssertFalse(check())
+        XCTAssertFalse(check())
+        XCTAssertEqual(prompts, 1)
+        // The user's own "Show Notch Items" still asks every time.
+        XCTAssertFalse(subject.ensureAccessibility(isTrusted: { trusted }, prompt: { prompts += 1 }))
+        XCTAssertEqual(prompts, 2)
+        trusted = true
+        XCTAssertTrue(check())
+        XCTAssertEqual(prompts, 2)
+    }
+
+    func test_activationTargetsSelectedElementAndReportsActionFailure() {
+        var pressed: [Int] = []
+        let result = MenuBarExtraActivator.activate(
+            element: 2, action: "press", children: { _ in .available([]) },
+            actions: { _ in .available(["press"]) },
+            perform: { element, _ in pressed.append(element); return .cannotComplete }
+        )
+        XCTAssertEqual(pressed, [2], "do not select another item belonging to the same app")
+        XCTAssertEqual(result, .failed(.cannotComplete))
+    }
+
+    func test_activationFindsChildAndDoesNotSubstituteLeftClickForContextMenu() {
+        var pressed: [Int] = []
+        let result = MenuBarExtraActivator.activate(
+            element: 1, action: "showMenu", children: { _ in .available([2]) },
+            actions: { $0 == 1 ? .available(["press"]) : .available(["showMenu"]) },
+            perform: { element, _ in pressed.append(element); return .success }
+        )
+        XCTAssertEqual(pressed, [2])
+        XCTAssertEqual(result, .accepted)
+        let unsupported = MenuBarExtraActivator.activate(
+            element: 1, action: "showMenu", children: { _ in .available([]) },
+            actions: { _ in .available(["press"]) }, perform: { _, _ in XCTFail("must not press"); return .success }
+        )
+        XCTAssertEqual(unsupported, .unsupported)
+    }
+
+    func test_activationFindsChildAfterParentActionReadFailure() {
+        let result = MenuBarExtraActivator.activate(
+            element: 1, action: "press", children: { _ in .available([2]) },
+            actions: { $0 == 1 ? .failed(.cannotComplete) : .available(["press"]) },
+            perform: { element, _ in XCTAssertEqual(element, 2); return .success }
+        )
+        XCTAssertEqual(result, .accepted)
+    }
+
+    func test_activationReportsFailedChildrenReadInsteadOfUnsupported() {
+        let result = MenuBarExtraActivator.activate(
+            element: 1, action: "press", children: { _ in .failed(.cannotComplete) },
+            actions: { _ in .available([]) }, perform: { _, _ in XCTFail("must not press"); return .success }
+        )
+        XCTAssertEqual(result, .failed(.cannotComplete))
+    }
+
+    func test_activationReportsActionReadFailureWhenNoChildSucceeds() {
+        let result = MenuBarExtraActivator.activate(
+            element: 1, action: "press", children: { _ in .available([2]) },
+            actions: { $0 == 1 ? .failed(.cannotComplete) : .available([]) },
+            perform: { _, _ in XCTFail("must not press"); return .success }
+        )
+        XCTAssertEqual(result, .failed(.cannotComplete))
+    }
+
+    // Given a press that timed out
+    // When the app put up a window meanwhile, or did not
+    // Then the first opened its menu and the second failed; any other result stands
+    func test_timedOutPressCountsAsOpenedOnlyWithANewWindow() {
+        var looks = 0, waits = 0
+        let opened = MenuBarExtraActivator.confirm(.failed(.cannotComplete), opened: { looks += 1; return looks == 3 },
+                                                   wait: { waits += 1 })
+        XCTAssertEqual(opened, .accepted)
+        XCTAssertEqual(waits, 2)
+        XCTAssertEqual(MenuBarExtraActivator.confirm(.failed(.cannotComplete), opened: { false }, wait: {}),
+                       .failed(.cannotComplete))
+        for result in [MenuBarExtraActivationResult.accepted, .unsupported, .failed(.invalidUIElement)] {
+            XCTAssertEqual(MenuBarExtraActivator.confirm(result, opened: { XCTFail("must not look"); return true }), result)
+        }
+    }
+
     private var controller: NotchOverflowController!
     private let builtIn = CGRect(x: 0, y: 0, width: 1512, height: 982)
 

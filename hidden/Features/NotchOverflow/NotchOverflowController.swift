@@ -19,6 +19,122 @@ struct MenuBarExtraInfo {
   let pid: pid_t
   let position: CGPoint
   let size: CGSize
+
+  var frame: CGRect { CGRect(origin: position, size: size) }
+  var placedItem: SystemOverflowLayout.Item { .init(frame: frame, owner: pid) }
+}
+
+/// An accepted Accessibility action is not proof that the target displayed a
+/// menu. The caller must track the target's presentation separately.
+enum MenuBarExtraActivationResult: Equatable {
+  case accepted
+  case unsupported
+  case failed(AXError)
+}
+
+enum MenuBarExtraActivator {
+  enum ActionNames {
+    case available([String])
+    case failed(AXError)
+  }
+
+  enum Children<Element> {
+    case available([Element])
+    case failed(AXError)
+  }
+
+  enum Action {
+    case press
+    case showMenu
+
+    var axName: String {
+      switch self {
+      case .press: return kAXPressAction as String
+      case .showMenu: return kAXShowMenuAction as String
+      }
+    }
+  }
+
+  /// Target the selected element, not the first item belonging to its app.
+  /// Some apps place the actual button one level below the menu bar extra.
+  static func activate(_ extra: MenuBarExtraInfo, action: Action,
+                       windows: OnScreenWindowListing = CGOnScreenWindowList()) -> MenuBarExtraActivationResult {
+    func ownWindows() -> Set<Int> {
+      Set(windows.onScreenWindows().filter { $0.ownerPID == extra.pid }.map(\.number))
+    }
+    let before = ownWindows()
+    AXUIElementSetMessagingTimeout(extra.element, 0.5)
+    let result = activate(
+      element: extra.element,
+      action: action.axName,
+      children: { element in
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value)
+        // A missing children attribute is normal for a leaf element.
+        if error == .attributeUnsupported || error == .noValue { return .available([]) }
+        guard error == .success else { return .failed(error) }
+        guard let children = value as? [AXUIElement] else { return .failed(.failure) }
+        children.forEach { AXUIElementSetMessagingTimeout($0, 0.5) }
+        return .available(children)
+      },
+      actions: { element in
+        var value: CFArray?
+        let error = AXUIElementCopyActionNames(element, &value)
+        guard error == .success else { return .failed(error) }
+        guard let names = value as? [String] else { return .failed(.failure) }
+        return .available(names)
+      },
+      perform: { AXUIElementPerformAction($0, $1 as CFString) }
+    )
+    return confirm(result, opened: { !ownWindows().isSubset(of: before) })
+  }
+
+  /// An open menu keeps its app from answering, so the press that opened it ends
+  /// in a timeout (measured on 27.0: the menu was up, the press returned
+  /// `cannotComplete`). A new window of that app tells it from an app that hangs;
+  /// pressing again would close the menu.
+  static func confirm(_ result: MenuBarExtraActivationResult, attempts: Int = 4,
+                      opened: () -> Bool,
+                      wait: () -> Void = { Thread.sleep(forTimeInterval: 0.1) }) -> MenuBarExtraActivationResult {
+    guard result == .failed(.cannotComplete) else { return result }
+    for attempt in 0..<attempts {
+      if attempt > 0 { wait() }
+      if opened() { return .accepted }
+    }
+    return result
+  }
+
+  /// The injectable boundary permits tests without a live Accessibility client.
+  static func activate<Element>(
+    element: Element,
+    action: String,
+    children: (Element) -> Children<Element>,
+    actions: (Element) -> ActionNames,
+    perform: (Element, String) -> AXError
+  ) -> MenuBarExtraActivationResult {
+    var readError: AXError?
+    func attempt(_ candidate: Element) -> MenuBarExtraActivationResult? {
+      switch actions(candidate) {
+      case .failed(let error):
+        if readError == nil { readError = error }
+        return nil
+      case .available(let names):
+        guard names.contains(action) else { return nil }
+        let error = perform(candidate, action)
+        return error == .success ? .accepted : .failed(error)
+      }
+    }
+    if let result = attempt(element) { return result }
+    switch children(element) {
+    case .failed(let error):
+      if readError == nil { readError = error }
+    case .available(let candidates):
+      for candidate in candidates {
+        if let result = attempt(candidate) { return result }
+      }
+    }
+    return readError.map { .failed($0) } ?? .unsupported
+  }
 }
 
 // MARK: - Notch Geometry
@@ -64,6 +180,40 @@ enum NotchGeometry {
 /// from AX enumeration so the sorting/filtering rules are testable without
 /// a live Accessibility permission or other running apps.
 enum MenuBarExtraClassifier {
+  /// A snapshot for the experimental panel, kept separate from the existing
+  /// notch menu. Parked items are included only while the separator is known
+  /// to be collapsed. A parked item must not be pressed until a separate,
+  /// verified reveal and restore mechanism makes it accessible.
+  ///
+  /// Geometry is an estimate: stale Accessibility frames, overlapping windows
+  /// or multiple displays may still make an item ambiguous. Callers must not
+  /// treat this inventory as proof that an item can be activated.
+  static func panelCandidates(
+    _ extras: [MenuBarExtraInfo], boundary: CGFloat?, windows: [StatusWindow],
+    displays: [CGRect], separatorCollapsed: Bool
+  ) -> [(item: MenuBarExtraInfo, state: MenuBarExtraState)] {
+    let renderable = extras.filter { $0.size.width > 0 && $0.size.height > 0 }
+    guard !windows.isEmpty, let display = activeDisplay(of: renderable, displays: displays) else { return [] }
+    let classified = renderable.map { item in
+      (item: item, state: state(of: item, windows: windows, activeDisplay: display, boundary: boundary))
+    }
+    // A boundary fallback can classify an unmatched item as visible even when
+    // every window is offscreen. Require actual window evidence before using
+    // offscreen positions to distinguish parking from a hidden menu bar.
+    let hasVisibleHost = renderable.contains { item in
+      let centre = CGPoint(x: item.position.x + item.size.width / 2,
+                           y: item.position.y + item.size.height / 2)
+      guard display.contains(centre) else { return false }
+      let host = windows.filter { $0.frame.contains(centre) }
+        .min { abs($0.frame.midX - centre.x) < abs($1.frame.midX - centre.x) }
+      return host?.isOnScreen == true
+    }
+    guard hasVisibleHost else { return [] }
+    return classified.filter { entry in
+      entry.state == .behindNotch || (separatorCollapsed && entry.state == .parked)
+    }.sorted { $0.item.position.x < $1.item.position.x }
+  }
+
   /// `hidden` holds the extras behind the notch. An extra Hidden Bar parked
   /// off the display is in neither bucket. Without `windows` the boundary
   /// alone decides.
@@ -138,6 +288,17 @@ extension MenuBarExtraClassifier {
     return activeDisplay.contains(CGPoint(x: host.frame.midX, y: host.frame.midY)) ? .behindNotch : .parked
   }
 
+  /// Whether an item macOS left out is still missing from `extras`.
+  static func isMissingItems(_ extras: [MenuBarExtraInfo], windows: [StatusWindow], displays: [CGRect]) -> Bool {
+    let renderable = extras.filter { $0.size.width > 0 && $0.size.height > 0 }
+    guard let display = activeDisplay(of: renderable, displays: displays) else { return false }
+    let isLeftOut = { (window: StatusWindow) in
+      !window.isOnScreen && display.contains(CGPoint(x: window.frame.midX, y: window.frame.midY))
+    }
+    return ItemWindows.isMissingItems(renderable.map(\.frame), leftOut: windows.filter(isLeftOut).map(\.frame),
+                                      others: windows.filter { !isLeftOut($0) }.map(\.frame))
+  }
+
   /// The display whose menu bar the extras are on: the one under the rightmost
   /// extra. Accessibility reports each item once, on the live menu bar, and
   /// the right end of a menu bar is never parked or left out.
@@ -151,6 +312,7 @@ extension MenuBarExtraClassifier {
 // MARK: - NotchOverflowController
 
 class NotchOverflowController: NSObject {
+  private var hasRequestedAccessibility = false
 
   // MARK: - Notch Detection
 
@@ -276,11 +438,21 @@ class NotchOverflowController: NSObject {
 
   // MARK: - Accessibility
 
-  /// False when the Accessibility permission is missing; asks for it then.
-  func ensureAccessibility() -> Bool {
-    if AXIsProcessTrusted() { return true }
-    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-    AXIsProcessTrustedWithOptions(opts)
+  /// False when the Accessibility permission is missing; asks for it then. `once`
+  /// is for a click that did not ask for a list itself: it prompts at most once per
+  /// launch. Trust is read on every attempt, so a new permission works at once.
+  func ensureAccessibility(
+    once: Bool = false,
+    isTrusted: () -> Bool = { AXIsProcessTrusted() },
+    prompt: () -> Void = {
+      let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
+      AXIsProcessTrustedWithOptions(opts)
+    }
+  ) -> Bool {
+    if isTrusted() { return true }
+    guard !once || !hasRequestedAccessibility else { return false }
+    hasRequestedAccessibility = true
+    prompt()
     return false
   }
 
@@ -309,7 +481,7 @@ class NotchOverflowController: NSObject {
 
   // NSScreen frames start at the primary display's bottom-left; Accessibility
   // and the window server start at its top-left.
-  private static func displayFrames() -> [CGRect] {
+  static func displayFrames() -> [CGRect] {
     guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return [] }
     return NSScreen.screens.map {
       CGRect(x: $0.frame.minX, y: primaryHeight - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height)
@@ -340,18 +512,29 @@ class NotchOverflowController: NSObject {
     return results.flatMap { $0 }
   }
 
-  private func getAllMenuBarExtras() -> [MenuBarExtraInfo] {
+  struct CandidateApplication {
+    let pid: pid_t
+    let name: String
+    let icon: NSImage?
+  }
+
+  /// Collect AppKit application metadata on the main thread; AX reads can
+  /// then run away from it without touching NSWorkspace or app icons.
+  static func candidateApplications() -> [CandidateApplication] {
     let myPID = ProcessInfo.processInfo.processIdentifier
-    let apps = NSWorkspace.shared.runningApplications.filter {
+    return NSWorkspace.shared.runningApplications.filter {
       $0.processIdentifier != myPID
         && AccessibilityMenuBarInventory.mayOwnStatusItems(bundleURL: $0.bundleURL, bundleIdentifier: $0.bundleIdentifier)
-    }
+    }.map { CandidateApplication(pid: $0.processIdentifier, name: $0.localizedName ?? "Unknown", icon: $0.icon) }
+  }
 
+  func getAllMenuBarExtras(apps: [CandidateApplication]? = nil) -> [MenuBarExtraInfo] {
+    let apps = apps ?? Self.candidateApplications()
     return Self.collectExtras(count: apps.count) { index in
       let app = apps[index]
       var results: [MenuBarExtraInfo] = []
 
-      let axApp = AXUIElementCreateApplication(app.processIdentifier)
+      let axApp = AXUIElementCreateApplication(app.pid)
       AXUIElementSetMessagingTimeout(axApp, Self.messagingTimeout)
       var extrasRef: AnyObject?
       let err = AXUIElementCopyAttributeValue(
@@ -367,6 +550,11 @@ class NotchOverflowController: NSObject {
       else { return results }
 
       for child in children {
+        // An open popover hangs from the app's menu bar like one more item.
+        var roleRef: AnyObject?
+        AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &roleRef)
+        if roleRef as? String == kAXPopoverRole as String { continue }
+
         var titleRef: AnyObject?
         AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleRef)
 
@@ -382,10 +570,10 @@ class NotchOverflowController: NSObject {
 
         results.append(MenuBarExtraInfo(
           element: child,
-          appName: app.localizedName ?? "Unknown",
+          appName: app.name,
           appIcon: app.icon,
           title: titleRef as? String,
-          pid: app.processIdentifier,
+          pid: app.pid,
           position: pos,
           size: size
         ))

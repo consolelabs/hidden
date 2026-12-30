@@ -1,0 +1,1 @@
+- app: Add an experimental floating bar for the menu bar icons that do not fit, on macOS 27 and on notch Macs (Settings > Advanced, off by default).

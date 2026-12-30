@@ -115,6 +115,9 @@ Các bước xem biểu tượng luôn ẩn:
 "Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Ẩn các menu của ứng dụng bạn đang dùng khi biểu tượng ẩn đang hiện, để chứa được nhiều biểu tượng hơn.";
 "Reach icons behind the camera notch" = "Truy cập biểu tượng sau phần khuyết camera";
 "Right-click the arrow to list icons the notch covers." = "Nhấp chuột phải vào mũi tên để xem danh sách biểu tượng bị phần khuyết che.";
+"Automatically show overflow items in a floating bar" = "Tự động hiện các mục không đủ chỗ trong một thanh nổi";
+"Experimental. Clicking the arrow shows hidden icons in the menu bar, and the ones that don’t fit appear in a floating bar below it. Click again to hide both. An app’s own icon may stand in for its menu bar icon, and some items may not open." = "Thử nghiệm. Nhấp vào mũi tên sẽ hiện các biểu tượng ẩn trên thanh menu, còn những biểu tượng không đủ chỗ sẽ xuất hiện trong một thanh nổi bên dưới. Nhấp lần nữa để ẩn cả hai. Biểu tượng của chính ứng dụng có thể thay cho biểu tượng trên thanh menu, và một số mục có thể không mở được.";
+"%@ (app icon)" = "%@ (biểu tượng ứng dụng)";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Tạm dừng ẩn khi macOS hiển thị Đang phát, Tập trung và các mục tương tự";
 "macOS 27 hides these items whenever an app hides icons. While one shows, Hidden Bar hides nothing." = "macOS 27 ẩn các mục này mỗi khi một ứng dụng ẩn biểu tượng. Khi một mục đang hiện, Hidden Bar không ẩn gì cả.";
 "Seen on this Mac: %@." = "Đã thấy trên máy Mac này: %@.";

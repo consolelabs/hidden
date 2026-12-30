@@ -31,6 +31,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.revealOnEmptyClickEnabled,        // Click empty space in the menu bar, direct only
         UserDefaults.Key.revealOnShakeEnabled,             // Shake the pointer at the top of the screen
         UserDefaults.Key.notchOverflowEnabled,             // Enable Notch Overflow (notch Macs)
+        UserDefaults.Key.overflowBarEnabled,               // Floating overflow bar (experimental), notch Macs from macOS 14, every Mac from 27, direct only
         UserDefaults.Key.pauseHidingForUnkeepableItems,    // macOS 27 direct only
         UserDefaults.Key.showWholeBarWhenCaptureStarts,    // macOS 27 direct only
         UserDefaults.Key.doublePressRevealsSystemOverflow, // Also open « on a double click, macOS 27 direct only
@@ -232,6 +233,59 @@ final class SettingsWindowTests: XCTestCase {
         context.osMajorVersion = 27
         XCTAssertNil(control(UserDefaults.Key.notchOverflowEnabled, in: allViews(PreferencesWindowController(context: context))),
                      "macOS 27 never hides icons behind the notch, so no switch")
+    }
+
+    // Given nothing stored for the experimental row of notch icons
+    // When reading it
+    // Then it is off, and turning it on counts only where the row can be tried
+    func test_overflowBar_isOffByDefault() {
+        let key = UserDefaults.Key.overflowBarEnabled
+        AppDefaults.store.removeObject(forKey: key)
+        XCTAssertNil(AppDelegate.defaultPreferenceValues[key])
+        XCTAssertFalse(Preferences.overflowBarEnabled)
+        XCTAssertFalse(Preferences.usesOverflowBar)
+        Preferences.overflowBarEnabled = true
+        XCTAssertEqual(Preferences.usesOverflowBar, OverflowBarSupport.isAvailableNow)
+    }
+
+    // Given each build, macOS version and Mac
+    // When building the Advanced pane
+    // Then the row of icons switch exists only where the row can be tried
+    func test_overflowBarSwitch_onlyWhereItCanBeTried() {
+        let cases: [(SettingsBuild, Int, Bool, Bool)] = [
+            (.direct, 13, true, false), (.direct, 14, true, true), (.direct, 26, true, true), (.direct, 27, true, true),
+            (.direct, 26, false, false), (.direct, 27, false, true), (.appStore, 27, true, false), (.appStore, 26, true, false),
+        ]
+        for (build, os, notch, shown) in cases {
+            var context = fullContext()
+            context.build = build
+            context.osMajorVersion = os
+            context.hasNotch = notch
+            let toggle = control(UserDefaults.Key.overflowBarEnabled, in: allViews(PreferencesWindowController(context: context)))
+            XCTAssertEqual(toggle != nil, shown, "\(build) on macOS \(os), notch \(notch)")
+        }
+    }
+
+    // Given the row of icons switch on a notch Mac
+    // When clicking it, then turning "Reach icons behind the camera notch" off and clicking it again
+    // Then it stores its key, and can still be turned off: the arrow's click does not need the notch switch
+    func test_overflowBarSwitch_writesItsKeyAndIgnoresTheNotchSwitch() throws {
+        Preferences.notchOverflowEnabled = true
+        Preferences.overflowBarEnabled = false
+        var context = fullContext()
+        context.osMajorVersion = 26
+        let views = allViews(PreferencesWindowController(context: context))
+        let toggle = try XCTUnwrap(control(UserDefaults.Key.overflowBarEnabled, in: views))
+        let notch = try XCTUnwrap(control(UserDefaults.Key.notchOverflowEnabled, in: views))
+        XCTAssertTrue(toggle.isEnabled)
+        click(toggle)
+        XCTAssertTrue(Preferences.overflowBarEnabled)
+        click(notch)
+        XCTAssertFalse(Preferences.notchOverflowEnabled)
+        XCTAssertTrue(toggle.isEnabled)
+        XCTAssertTrue(Preferences.overflowBarEnabled)
+        click(toggle)
+        XCTAssertFalse(Preferences.overflowBarEnabled)
     }
 
     // Given the OS major version and whether the screen has a notch

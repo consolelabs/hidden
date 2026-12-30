@@ -22,6 +22,13 @@ enum NotchOverflowSupport {
     }
 }
 
+extension OverflowBarSupport {
+    static var isAvailableNow: Bool {
+        isAvailable(build: .current, osMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
+                    hasNotch: NotchOverflowController.hasNotch)
+    }
+}
+
 /// What the Settings window needs to know about the running app. The live
 /// value comes from the build flags and the real checks; a snapshot or a test
 /// can fix any part of it.
@@ -39,6 +46,8 @@ struct SettingsContext {
     static var live: SettingsContext { SettingsContext() }
 
     var showsNotchOverflow: Bool { NotchOverflowSupport.isAvailable(osMajorVersion: osMajorVersion, hasNotch: hasNotch) }
+
+    var showsOverflowBar: Bool { OverflowBarSupport.isAvailable(build: build, osMajorVersion: osMajorVersion, hasNotch: hasNotch) }
 
     var usesNativeEngine: Bool { build.usesNativeEngine(osMajorVersion: osMajorVersion) }
 

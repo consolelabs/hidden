@@ -43,10 +43,22 @@ final class AdvancedSettingsViewController: SettingsPaneController {
         // The notch row only where a notch exists and macOS can put icons behind it.
         if context.showsNotchOverflow {
             let notch = boundSwitch(UserDefaults.Key.notchOverflowEnabled, read: { Preferences.notchOverflowEnabled },
-                                    write: { Preferences.notchOverflowEnabled = $0 })
+                                    write: { [weak self] in
+                                        Preferences.notchOverflowEnabled = $0
+                                        self?.refreshAll()
+                                    })
             rows.append(SettingsForm.row("Reach icons behind the camera notch".localized,
                                               caption: "Right-click the arrow to list icons the notch covers.".localized,
                                               control: notch))
+        }
+
+        if context.showsOverflowBar {
+            let row = boundSwitch(UserDefaults.Key.overflowBarEnabled, read: { Preferences.overflowBarEnabled },
+                                  write: { Preferences.overflowBarEnabled = $0 })
+            // Stays usable while the notch switch above is off: the arrow's click does not depend on it.
+            rows.append(SettingsForm.row("Automatically show overflow items in a floating bar".localized,
+                                         caption: "Experimental. Clicking the arrow shows hidden icons in the menu bar, and the ones that don’t fit appear in a floating bar below it. Click again to hide both. An app’s own icon may stand in for its menu bar icon, and some items may not open.".localized,
+                                         control: row))
         }
 
         if context.usesNativeEngine {

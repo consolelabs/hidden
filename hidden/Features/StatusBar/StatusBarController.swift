@@ -29,6 +29,57 @@ class StatusBarController: MenuBarItemProvider {
 
     //MARK: - Notch Overflow
     private var notchOverflowController = NotchOverflowController()
+    private var overflowExtras: [String: MenuBarExtraInfo] = [:]
+    private var overflowPanelItems: [OverflowBarItem] = []
+    private var overflowCaptureTask: Task<Void, Never>?
+    private var overflowGeneration = 0
+    private var isWaitingForExpandedOverflow = false
+    private var overflowPressesInFlight = 0
+    private var pendingOverflowCollapse: (id: Int, userInitiated: Bool, automatic: Bool)?
+    private var nextOverflowIntentID = 0
+    private var deferredOverflowActions = OverflowLayoutActionQueue()
+    // macOS 27 draws no picture of an item that does not fit, so the last one stands in.
+    private var overflowPictures = StatusItemPictureCache<ElementKey>()
+    // Where each item was when macOS last drew it, for the order of the row.
+    private var overflowDistances: [ElementKey: (distance: CGFloat, pid: pid_t)] = [:]
+
+    // AX requests cannot be canceled after dispatch. Queue layout changes in
+    // order until the call returns; a full queue explicitly rejects the action.
+    private func deferOverflowLayout(collapseID: Int? = nil, _ action: @escaping () -> Void) -> Bool {
+        guard overflowPressesInFlight > 0 else { return false }
+        guard deferredOverflowActions.enqueue(collapseID: collapseID, action: action) else { NSSound.beep(); return true }
+        return true
+    }
+
+    private func drainOverflowLayout() {
+        while overflowPressesInFlight == 0, let action = deferredOverflowActions.popFirst() {
+            action()
+        }
+    }
+    private lazy var experimentalOverflowPanel = OverflowBarController(host: OverflowBarHost(
+        anchorFrame: { [weak self] in self?.btnExpandCollapse.button?.window?.frame },
+        activate: { [weak self] id, action, completion in
+            guard let self, self.overflowPressesInFlight == 0,
+                  let info = self.overflowExtras[id] else { completion(.rejected); return }
+            let generation = self.overflowGeneration
+            self.overflowPressesInFlight += 1
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = MenuBarExtraActivator.activate(info, action: action == .press ? .press : .showMenu)
+                DispatchQueue.main.async {
+                    self.overflowPressesInFlight -= 1
+                    self.drainOverflowLayout()
+                    guard self.overflowGeneration == generation else { return }
+                    completion(result == .accepted ? .accepted : .rejected)
+                }
+            }
+        },
+        didDismiss: { [weak self] _ in
+            self?.overflowGeneration += 1
+            self?.overflowCaptureTask?.cancel()
+            self?.overflowCaptureTask = nil
+            self?.overflowExtras.removeAll()
+            self?.overflowPanelItems.removeAll()
+        }))
     
     var toggleItem: NSStatusItem { btnExpandCollapse }
     var separatorItem: NSStatusItem { btnSeparate }
@@ -37,6 +88,34 @@ class StatusBarController: MenuBarItemProvider {
     // How hiding is achieved (separator lengths) lives in the engine; this class
     // owns the items, the UI, and when to collapse or expand.
     private lazy var menuBarEngine: MenuBarEngine = engineFactory(self)
+
+    // The row shows one layout of the bar, so it goes when the bar changes.
+    private func prepareForVisibilityAction() {
+        invalidateOverflowPresentation()
+    }
+
+    private func cancelPendingExpandedOverflow() {
+        guard isWaitingForExpandedOverflow else { return }
+        overflowGeneration += 1
+        isWaitingForExpandedOverflow = false
+    }
+
+    @objc private func invalidatePendingOverflowInventory(_ notification: Notification) {
+        if Thread.isMainThread { invalidateOverflowPresentation() }
+        else { DispatchQueue.main.async { [weak self] in self?.invalidateOverflowPresentation() } }
+    }
+
+    private func invalidateOverflowPresentation() {
+        cancelPendingExpandedOverflow()
+        experimentalOverflowPanel.dismiss()
+    }
+
+    @objc private func syncOverflowPreference() {
+        guard !Preferences.usesOverflowBar else { return }
+        invalidateOverflowPresentation()
+        overflowPictures.removeAll()
+        overflowDistances.removeAll()
+    }
 
     // Read only when the auto-hide timer fires.
     private lazy var popupGuard = AutoCollapsePopupGuard(menuBarItemOwners: { [weak self] in
@@ -68,15 +147,19 @@ class StatusBarController: MenuBarItemProvider {
             isCollapsed: { [weak self] in self?.isCollapsed ?? false },
             isOwnMenuOpen: { [weak self] in self?.isShowingOwnMenu ?? false },
             show: { [weak self] in
+                self?.prepareForVisibilityAction()
                 self?.menuBarEngine.userChangedBar()
                 self?.expandMenubar()
             },
             hide: { [weak self] in
+                self?.prepareForVisibilityAction()
                 self?.menuBarEngine.userChangedBar()
                 self?.collapseMenuBar(userInitiated: true)
             },
             hideOffMenuBar: { [weak self] in
-                guard let self = self, !self.defersCollapseApartFromPointer else { return }
+                guard let self = self else { return }
+                guard !self.defersCollapseApartFromPointer else { return }
+                self.prepareForVisibilityAction()
                 self.menuBarEngine.userChangedBar()
                 self.collapseMenuBar()
             }),
@@ -180,11 +263,17 @@ class StatusBarController: MenuBarItemProvider {
         revealController.sync()
         NotificationCenter.default.addObserver(self, selector: #selector(syncHoverToExpand), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(syncReveal), name: .prefsChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(syncOverflowPreference), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleScreenParametersChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateAutoHide), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(syncActivationPolicyWithFullStatusBar), name: .useFullStatusBarToggle, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshArrow), name: .stealthExpandIconToggle, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshArrow), name: .arrowStyleChanged, object: nil)
+        let workspaceNotifications = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.willSleepNotification,
+                     NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspaceNotifications.addObserver(self, selector: #selector(invalidatePendingOverflowInventory(_:)), name: name, object: nil)
+        }
         watchAccessibilityPermission()
         startArrivals()
         #if DEBUG
@@ -204,6 +293,7 @@ class StatusBarController: MenuBarItemProvider {
         timer?.invalidate()
         pendingDeactivation?.invalidate()
         NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
         pinnedSectionsObserver.map(NotificationCenter.default.removeObserver)
         pauseHidingObserver.map(NotificationCenter.default.removeObserver)
         hoverDwellTimer?.invalidate()
@@ -346,6 +436,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func expandFromHover() {
+        prepareForVisibilityAction()
         menuBarEngine.userChangedBar()
         expandMenubar()
     }
@@ -356,6 +447,8 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc private func handleScreenParametersChanged() {
+        invalidateOverflowPresentation()
+        if deferOverflowLayout({ [weak self] in self?.handleScreenParametersChanged() }) { return }
         // Re-apply the recomputed length to the LIVE item when collapsed, or a
         // display hot-plug leaves the separator at a stale length (PR #354).
         let wasCollapsed = isCollapsed
@@ -469,27 +562,46 @@ class StatusBarController: MenuBarItemProvider {
         case .toggle:
             // The first click of a double click already toggled; the second
             // does what a double press of the shortcut does.
-            if opensSystemOverflowOnDoublePress, arrowClicks.isDoublePress(at: Date()) {
+            if !Preferences.usesOverflowBar, opensSystemOverflowOnDoublePress, arrowClicks.isDoublePress(at: Date()) {
                 return expandAndOpenSystemOverflow()
             }
-            let wasCollapsed = isCollapsed
-            self.expandCollapseIfNeeded()
-            if wasCollapsed && action.mayShowArrivalsPrompt { showArrivalsIfWaiting() }
+            toggleBar(mayShowArrivalsPrompt: action.mayShowArrivalsPrompt)
         case .toggleWithFullBar:
             // Shift-click expands with the full menu bar for this expansion only;
             // the stored setting is untouched. Collapsing works as a plain click.
-            self.expandCollapseIfNeeded(fullBarOnce: true)
+            toggleBar(fullBarOnce: true)
         case .contextMenu:
             // Right-click opens the same context menu the separator has (#356),
             // making settings reachable from the control everyone clicks.
             // The separators/always-hidden toggle stays on option-click.
             // With right-click set to the always-hidden icons, Option-right-click.
+            invalidateOverflowPresentation()
             showContextMenu(from: sender)
         case .toggleSeparators:
             // Option-click lands here, and a plain right-click when the user
             // picked "Show always-hidden icons" for it.
             self.showHideSeparatorsAndAlwayHideArea()
         }
+    }
+
+    /// A click on the arrow or a press of the shortcut. With the floating bar on, the
+    /// bar expands first; then the settled layout tells what did not fit.
+    private func toggleBar(fullBarOnce: Bool = false, mayShowArrivalsPrompt: Bool = false) {
+        if deferOverflowLayout({ [weak self] in
+            self?.toggleBar(fullBarOnce: fullBarOnce, mayShowArrivalsPrompt: mayShowArrivalsPrompt)
+        }) {
+            invalidateOverflowPresentation()
+            return
+        }
+        let showsOverflowBar = Preferences.usesOverflowBar
+        let wasCollapsed = isCollapsed
+        let baseline = wasCollapsed && showsOverflowBar ? NotchOverflowController.statusWindowSnapshot() : []
+        // The floating bar follows every press, however fast; without it the
+        // toggle keeps its debounce.
+        expandCollapseIfNeeded(fullBarOnce: fullBarOnce, bypassDebounce: showsOverflowBar)
+        guard wasCollapsed else { return }
+        if mayShowArrivalsPrompt { showArrivalsIfWaiting() }
+        if showsOverflowBar && !isCollapsed { showExpandedOverflowBar(after: baseline) }
     }
 
     @objc private func showContextMenuFromSeparator(sender: NSStatusBarButton) {
@@ -529,6 +641,8 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     func showHideSeparatorsAndAlwayHideArea() {
+        if deferOverflowLayout({ [weak self] in self?.showHideSeparatorsAndAlwayHideArea() }) { return }
+        prepareForVisibilityAction()
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
         if self.isCollapsed {
@@ -557,9 +671,13 @@ class StatusBarController: MenuBarItemProvider {
         menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
     }
     
-    func expandCollapseIfNeeded(fullBarOnce: Bool = false) {
-        //prevented rapid click cause icon show many in Dock
-        if isToggle {return}
+    func expandCollapseIfNeeded(fullBarOnce: Bool = false, bypassDebounce: Bool = false) {
+        if deferOverflowLayout({ [weak self] in
+            self?.expandCollapseIfNeeded(fullBarOnce: fullBarOnce, bypassDebounce: bypassDebounce)
+        }) { return }
+        // Prevent rapid clicks from repeatedly changing the activation policy.
+        if isToggle && !bypassDebounce { return }
+        prepareForVisibilityAction()
         isToggle = true
         if fullBarOnce && isCollapsed { fullBarThisExpansion = true }
         menuBarEngine.userChangedBar()
@@ -592,7 +710,7 @@ class StatusBarController: MenuBarItemProvider {
     // the bar expanded and macOS's « open.
     func handleShortcutPress() {
         guard opensSystemOverflowOnDoublePress, shortcutPresses.isDoublePress(at: Date()) else {
-            return expandCollapseIfNeeded()
+            return toggleBar()
         }
         expandAndOpenSystemOverflow()
     }
@@ -601,6 +719,7 @@ class StatusBarController: MenuBarItemProvider {
     // of the pair went. The toggle guard is bypassed: it would drop this press.
     private func expandAndOpenSystemOverflow() {
         #if HIDDENBAR_NATIVE_VISIBILITY
+        prepareForVisibilityAction()
         menuBarEngine.userChangedBar()
         if isCollapsed {
             expandMenubar(userInitiated: true)
@@ -623,6 +742,24 @@ class StatusBarController: MenuBarItemProvider {
         guard menuBarEngine.isArrangementValid && menuBarEngine.state != .calibrating else {
             if automatic { autoCollapseIfNeeded() }
             return
+        }
+        cancelPendingExpandedOverflow()
+        experimentalOverflowPanel.dismiss()
+        // AX actions cannot be canceled once sent. Keep the native section in
+        // place until the outstanding call returns, then honor the collapse.
+        if overflowPressesInFlight > 0 {
+            guard pendingOverflowCollapse == nil else { return }
+            guard !deferredOverflowActions.isFull else { NSSound.beep(); return }
+            nextOverflowIntentID += 1
+            let id = nextOverflowIntentID
+            if deferOverflowLayout(collapseID: id, { [weak self] in
+                guard let self, let pending = self.pendingOverflowCollapse, pending.id == id else { return }
+                self.pendingOverflowCollapse = nil
+                self.collapseMenuBar(userInitiated: pending.userInitiated, automatic: pending.automatic)
+            }) {
+                pendingOverflowCollapse = (id, userInitiated, automatic)
+                return
+            }
         }
         if automatic {
             guard syncAutoHideState(), autoCollapseAttempts < Self.autoCollapseAttemptLimit else { return }
@@ -746,6 +883,9 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func expandMenubar(activatingApp: Bool = true, userInitiated: Bool = false) {
+        if deferOverflowLayout({ [weak self] in
+            self?.expandMenubar(activatingApp: activatingApp, userInitiated: userInitiated)
+        }) { return }
         guard self.isCollapsed else {return}
         cancelPendingDeactivation()
         #if HIDDENBAR_NATIVE_VISIBILITY
@@ -769,7 +909,8 @@ class StatusBarController: MenuBarItemProvider {
         }
         #if HIDDENBAR_NATIVE_VISIBILITY
         presentationController?.barExpanded()
-        if userInitiated {
+        // The floating bar shows these icons itself.
+        if userInitiated, !Preferences.usesOverflowBar {
             SystemOverflowNotice.shared.checkAfterExpand(hiddenBundles: hiddenBundles,
                                                          isExpanded: { [weak self] in !(self?.isCollapsed ?? true) })
         }
@@ -814,7 +955,8 @@ class StatusBarController: MenuBarItemProvider {
     // A popup hanging from the menu bar (#319) defers for up to 10 minutes; the
     // window list is read last, only when nothing else defers.
     private var defersCollapseApartFromPointer: Bool {
-        return holdsCollapse("AutoCollapse: holding for the Settings window", if: isPreferencesWindowVisible)
+        return holdsCollapse("AutoCollapse: holding for experimental overflow", if: experimentalOverflowPanel.isVisible || overflowPressesInFlight > 0)
+            || holdsCollapse("AutoCollapse: holding for the Settings window", if: isPreferencesWindowVisible)
             || holdsCollapse("AutoCollapse: holding for the new-apps prompt", if: arrivalsPromptIsShown)
             || holdsCollapse("AutoCollapse: holding for Notification Center", if: menuBarEngine.defersAutoCollapse)
             || holdsCollapse("AutoCollapse: holding for the palette", if: isRevealingForPalette)
@@ -938,8 +1080,9 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc func showNotchOverflow() {
-        guard notchOverflowController.ensureAccessibility() else { return }
         guard !isWaitingForNotchItems else { return }
+        guard notchOverflowController.ensureAccessibility() else { return }
+        prepareForVisibilityAction()
         let showList = { [weak self] in
             guard let self else { return }
             self.isShowingOwnMenu = true
@@ -967,6 +1110,179 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
     
+    /// Scan only after the native bar has expanded and its windows settle.
+    /// A failed or empty inventory leaves the normal expanded bar untouched.
+    private func showExpandedOverflowBar(after baseline: [StatusWindow]) {
+        guard notchOverflowController.ensureAccessibility(once: true) else { return }
+        overflowGeneration += 1
+        let generation = overflowGeneration
+        isWaitingForExpandedOverflow = true
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        if MenuBarEngineFactory.usesNativeEngine() { return showSystemOverflowBar(generation: generation) }
+        #endif
+        FrameStabilityPoller(
+            sample: NotchOverflowController.statusWindowSnapshot,
+            after: { delay, step in DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: step) }
+        ).run(from: baseline) { [weak self] settled in
+            guard let self, self.overflowGeneration == generation,
+                  self.isWaitingForExpandedOverflow else { return }
+            guard settled, !self.isCollapsed, Preferences.usesOverflowBar else {
+                self.isWaitingForExpandedOverflow = false
+                return
+            }
+            let apps = NotchOverflowController.candidateApplications()
+            let displays = NotchOverflowController.displayFrames()
+            let reader = self.notchOverflowController
+            let settler = StatusWindowSettler<StatusWindow, MenuBarExtraInfo>(
+                readWindows: NotchOverflowController.statusWindowSnapshot,
+                readItems: { reader.getAllMenuBarExtras(apps: apps) },
+                isMissingItems: { MenuBarExtraClassifier.isMissingItems($0, windows: $1, displays: displays) })
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let reading = settler.run()
+                let candidates = reading.map {
+                    MenuBarExtraClassifier.panelCandidates($0.items, boundary: nil, windows: $0.windows,
+                        displays: displays, separatorCollapsed: false)
+                } ?? []
+                DispatchQueue.main.async {
+                    guard let self, self.overflowGeneration == generation,
+                          self.isWaitingForExpandedOverflow else { return }
+                    self.isWaitingForExpandedOverflow = false
+                    guard !self.isCollapsed, Preferences.usesOverflowBar, !candidates.isEmpty,
+                          NotchOverflowController.statusWindowSnapshot() == reading?.windows else { return }
+                    let extras = candidates.map(\.item)
+                    guard self.presentExpandedOverflowBar(extras) else { return }
+                    self.captureOverflowPictures(of: extras, generation: generation)
+                }
+            }
+        }
+    }
+
+    /// Shows the items at once: `pictures` where there is one, the app's icon elsewhere.
+    private func presentExpandedOverflowBar(_ extras: [MenuBarExtraInfo], pictures: [Int: NSImage] = [:]) -> Bool {
+        experimentalOverflowPanel.dismiss()
+        // The question about new apps hangs from the arrow too, and it goes first.
+        guard !arrivalsPromptIsShown else { return false }
+        // Its place is taken, and "nothing to hide" is no longer true.
+        noHideNotice?.close()
+        var items: [OverflowBarItem] = []
+        for (index, extra) in extras.enumerated() {
+            let id = String(index)
+            let title = extra.title.flatMap { $0.isEmpty ? nil : $0 } ?? extra.appName
+            let captured = pictures[index].flatMap { OverflowBarItem(id: id, title: title, image: $0) }
+            guard let icon = extra.appIcon ?? NSImage(named: NSImage.applicationIconName),
+                  let item = captured ?? OverflowBarItem(id: id, title: title, appIcon: icon) else { continue }
+            items.append(item)
+            overflowExtras[id] = extra
+        }
+        overflowPanelItems = items
+        return experimentalOverflowPanel.show(overflowModel(items))
+    }
+
+    private func overflowModel(_ items: [OverflowBarItem]) -> OverflowBarModel {
+        OverflowBarModel(items: items, accessibilityLabel: "Notch Overflow".localized,
+                         appearance: btnExpandCollapse.button?.effectiveAppearance)
+    }
+
+    /// Before macOS 27 every item has its own window, drawn or not: swap the app
+    /// icons for pictures of those.
+    private func captureOverflowPictures(of extras: [MenuBarExtraInfo], generation: Int) {
+        guard #available(macOS 14.0, *) else { return }
+        overflowCaptureTask = Task { @MainActor [weak self] in
+            let targets = extras.map { StatusItemCapture.Target(pid: $0.pid, frame: $0.frame) }
+            guard let pictures = try? await StatusItemCapture.pictures(for: targets),
+                  !Task.isCancelled, let self, self.overflowGeneration == generation,
+                  self.experimentalOverflowPanel.isVisible else { return }
+            self.overflowPanelItems = self.overflowPanelItems.map { item in
+                guard let index = Int(item.id), pictures.indices.contains(index), let picture = pictures[index],
+                      var captured = OverflowBarItem(id: item.id, title: item.title, image: picture.nsImage) else { return item }
+                captured.isAvailable = item.isAvailable
+                return captured
+            }
+            self.experimentalOverflowPanel.update(self.overflowModel(self.overflowPanelItems))
+        }
+    }
+
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    /// macOS 27: what did not fit comes from where MenuBarAgent put each item.
+    private func showSystemOverflowBar(generation: Int) {
+        guard let agent = NSRunningApplication.runningApplications(
+            withBundleIdentifier: SystemOverflowReader.agentBundleIdentifier).first?.processIdentifier else {
+            isWaitingForExpandedOverflow = false
+            return
+        }
+        // macOS's own extras sit at the clock's end and always fit.
+        let apps = NotchOverflowController.candidateApplications().filter { $0.pid != agent }
+        let reader = notchOverflowController
+        let settler = SystemOverflowSettler<MenuBarExtraInfo>(
+            readLayout: { SystemOverflowReader.layout(agentPID: agent) },
+            readCells: { SystemOverflowReader.cells(of: $0, agentPID: agent) },
+            readItems: { reader.getAllMenuBarExtras(apps: apps) },
+            item: \.placedItem,
+            isSame: { CFEqual($0.element, $1.element) })
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let reading = settler.run()
+            DispatchQueue.main.async {
+                guard let self, self.overflowGeneration == generation, self.isWaitingForExpandedOverflow else { return }
+                self.isWaitingForExpandedOverflow = false
+                guard let reading, !self.isCollapsed, Preferences.usesOverflowBar else { return }
+                self.present(reading, agentPID: agent)
+            }
+        }
+    }
+
+    private func present(_ reading: SystemOverflowSettler<MenuBarExtraInfo>.Reading, agentPID: pid_t) {
+        // An item Hidden Bar itself keeps hidden (always hidden, presentation mode)
+        // reports where it last was, which can look like an item that did not fit.
+        let shown = reading.items.filter {
+            !menuBarEngine.isHiding(NSRunningApplication(processIdentifier: $0.pid)?.bundleIdentifier)
+        }
+        let running = Set(reading.items.map(\.pid))
+        overflowPictures.keepOnly(pids: running)
+        overflowDistances = overflowDistances.filter { running.contains($0.value.pid) }
+        let drawn = reading.layout.drawn(shown, item: \.placedItem)
+        for extra in drawn {
+            overflowDistances[ElementKey(element: extra.element)] = (reading.layout.distanceFromEnd(extra.placedItem), extra.pid)
+        }
+        let leftOut = reading.layout.leftOut(shown, item: \.placedItem, lastDistance: { [overflowDistances] in
+            overflowDistances[ElementKey(element: $0.element)]?.distance
+        })
+        let isDark = isMenuBarDark
+        var pictures: [Int: NSImage] = [:]
+        for (index, extra) in leftOut.enumerated() {
+            pictures[index] = overflowPictures.picture(for: ElementKey(element: extra.element), isDark: isDark)?.nsImage
+        }
+        if !leftOut.isEmpty { _ = presentExpandedOverflowBar(leftOut, pictures: pictures) }
+        rememberPictures(of: drawn, in: reading.layout, agentPID: agentPID, isDark: isDark)
+    }
+
+    private var isMenuBarDark: Bool {
+        btnExpandCollapse.button?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    /// One capture of the menu bar per expand, for the next time these items do not
+    /// fit. Only with Screen Recording already granted; never asks for it.
+    private func rememberPictures(of drawn: [MenuBarExtraInfo], in layout: SystemOverflowLayout, agentPID: pid_t, isDark: Bool) {
+        guard !drawn.isEmpty, #available(macOS 14.0, *), CGPreflightScreenCaptureAccess() else { return }
+        Task { @MainActor [weak self] in
+            // Off the main thread, like every read of another app.
+            let capture = Task.detached { () -> (strips: [MenuBarPicture], after: SystemOverflowLayout)? in
+                guard let strips = try? await StatusItemCapture.menuBarPictures(agentPID: agentPID, bar: layout.bar),
+                      var now = SystemOverflowReader.layout(agentPID: agentPID) else { return nil }
+                now.cells = SystemOverflowReader.cells(of: now, agentPID: agentPID)
+                return (strips, now)
+            }
+            guard let taken = await capture.value, Preferences.usesOverflowBar else { return }
+            // An item that moved while the picture was taken keeps its last one.
+            let still = drawn.filter { layout.places($0.placedItem, like: taken.after) }
+            let areas = still.map { layout.cell(of: $0.placedItem)?.frame ?? $0.frame }
+            for (extra, picture) in zip(still, MenuBarPicture.icons(at: areas, in: taken.strips)) {
+                guard let picture else { continue }
+                self?.overflowPictures.store(picture, for: ElementKey(element: extra.element), pid: extra.pid, isDark: isDark)
+            }
+        }
+    }
+    #endif
+
     @objc func toggleAutoHide() {
         Preferences.isAutoHide.toggle()
     }
@@ -981,6 +1297,8 @@ class StatusBarController: MenuBarItemProvider {
     // Expands the bar with the always-hidden section shown, until the next
     // collapse hides it again. The way back to icons lost there (#242).
     @objc func showEverything() {
+        if deferOverflowLayout({ [weak self] in self?.showEverything() }) { return }
+        prepareForVisibilityAction()
         menuBarEngine.userChangedBar()
         if Preferences.areSeparatorsHidden {
             showSeparators()
@@ -988,7 +1306,6 @@ class StatusBarController: MenuBarItemProvider {
         expandMenubar()
     }
 }
-
 
 #if HIDDENBAR_NATIVE_VISIBILITY
 //MARK: - Type-to-find palette
@@ -1069,6 +1386,9 @@ extension StatusBarController {
     // place; the saved "hide separators" state is reset to match, or the next
     // Option-click would only flip the preference and appear to do nothing.
     @objc private func alwaysHiddenSectionToggled() {
+        if deferOverflowLayout({ [weak self] in self?.alwaysHiddenSectionToggled() }) { return }
+
+        prepareForVisibilityAction()
         if Preferences.alwaysHiddenSectionEnabled {
             Preferences.areSeparatorsHidden = false
         }
@@ -1126,16 +1446,18 @@ extension StatusBarController {
         NSLog("DebugHooks: \(command) \(argument ?? "")")
         switch command {
         case "collapse":
+            prepareForVisibilityAction()
             menuBarEngine.userChangedBar()
             collapseMenuBar()
         case "expand":
+            prepareForVisibilityAction()
             menuBarEngine.userChangedBar()
             expandMenubar()
         case "toggle":
-            expandCollapseIfNeeded()
+            toggleBar()
         case "toggle-full-bar-once":
             // What Shift-click on the arrow runs.
-            expandCollapseIfNeeded(fullBarOnce: true)
+            toggleBar(fullBarOnce: true)
         case "toggle-always-hidden":
             // What Option-click on the arrow runs.
             showHideSeparatorsAndAlwayHideArea()
