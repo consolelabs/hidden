@@ -29,6 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The newest develop, whatever started this run: one that waited, or an old one that somebody
+          # runs again, must not end last with old pages.
+          ref: develop
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -70,7 +73,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BEFORE: ${{ steps.live.outputs.before }}
-        run: node site/deploy/live.js "$BEFORE" "$GITHUB_SHA"
+        run: node site/deploy/live.js "$BEFORE" "$(git rev-parse HEAD)"
 
       # Red here means the new version is live and something is wrong with it: site/README.md, "The way back".
       - name: Check every live address and its headers

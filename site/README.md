@@ -49,7 +49,7 @@ Read the summary of the run first. It says what is live.
 | "nothing went live" | Nothing to take back. The live pages are the ones from before |
 | "Live now", and "Check every live address" or "Upload" is red | The new version is live. Read what is wrong with it, and go back if visitors suffer from it |
 | "something else deployed too" | Find out who, before you do more |
-| "Cloudflare did not say what is live", or none of these | Look in Cloudflare whether the newest production deployment has the commit of this run. If not, nothing went live |
+| "Cloudflare did not say what is live", or none of these | Look in Cloudflare whether the newest production deployment has the commit this run built, the newest on `develop` at its start. If not, nothing went live |
 
 Going back takes seconds and needs no build:
 
