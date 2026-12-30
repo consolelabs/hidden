@@ -1,0 +1,1 @@
+- app: On macOS 27, "Show all icons during AirDrop" in Advanced settings opens the bar during an AirDrop so Accept and Decline show.

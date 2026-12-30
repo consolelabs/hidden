@@ -30,6 +30,7 @@ enum MenuBarEngineFactory {
             })
             let engine = NativeVisibilityEngine(items: items,
                                                 captureActivity: CaptureActivityMonitor(),
+                                                airDropActivity: AirDropActivityMonitor(),
                                                 runningBundleIdentifiers: {
                                                     Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
                                                 },
@@ -37,6 +38,7 @@ enum MenuBarEngineFactory {
                                                 pausesHidingForUnkeepableItems: { Preferences.pauseHidingForUnkeepableItems },
                                                 defersAuthorizationPrompt: { AppStoreMigration.isAlertOnScreen },
                                                 expandsWhenCaptureStarts: { Preferences.showWholeBarWhenCaptureStarts },
+                                                showsBarDuringAirDrop: { Preferences.showBarDuringAirDrop },
                                                 sensitiveApps: { Preferences.presentationSensitiveApps },
                                                 sectionMemory: UserDefaultsSectionMemory(),
                                                 workspaceNotifications: NSWorkspace.shared.notificationCenter,

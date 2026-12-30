@@ -138,6 +138,11 @@ private final class FakeCaptureActivity: CaptureActivityMonitoring {
     }
 }
 
+// Stands in for the once-a-second poll: the test decides when it runs and what it finds.
+private final class FakeAirDropActivity: AirDropActivityMonitoring {
+    var onPoll: ((Bool) -> Void)?
+}
+
 // Stands in for the ⌘-drag watcher: the test ends a drag.
 private final class FakeRearrange: MenuBarRearrangeWatching {
     var onRearrange: (() -> Void)?
@@ -1415,6 +1420,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
     private var visibility: FakeVisibility!
     private var clock: FakeClock!
     private var capture: FakeCaptureActivity!
+    private var airDrop: FakeAirDropActivity!
     private var time: ManualTime!
     private var expands = 0
     private var collapses = 0
@@ -1427,22 +1433,26 @@ final class NativeVisibilityEngineTests: XCTestCase {
         visibility = FakeVisibility()
         clock = FakeClock()
         capture = FakeCaptureActivity()
+        airDrop = FakeAirDropActivity()
         time = ManualTime()
         expands = 0
         collapses = 0
     }
 
     private func makeEngine(expandsWhenCaptureStarts: Bool = true,
+                            showsBarDuringAirDrop: @escaping @autoclosure () -> Bool = false,
                             defersAuthorizationPrompt: @escaping () -> Bool = { false }) -> NativeVisibilityEngine {
         let items = self.items!
         return NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: clock,
                                       captureActivity: capture,
+                                      airDropActivity: airDrop,
                                       ownBundleIdentifier: "com.dwarvesv.minimalbar",
                                       itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
                                       displays: { [mainDisplay] },
                                       isLTR: { true },
                                       defersAuthorizationPrompt: defersAuthorizationPrompt,
-                                      expandsWhenCaptureStarts: { expandsWhenCaptureStarts })
+                                      expandsWhenCaptureStarts: { expandsWhenCaptureStarts },
+                                      showsBarDuringAirDrop: showsBarDuringAirDrop)
     }
 
     // Given an alert of the app on screen (the settings import offer) and no Accessibility permission
@@ -2103,6 +2113,171 @@ final class NativeVisibilityEngineTests: XCTestCase {
         visibility.succeed(1)
         XCTAssertEqual(engine.state, .collapsed)
         XCTAssertEqual(results, [.collapsed, .collapsed], "stale timeouts never report another result")
+    }
+
+    // MARK: AirDrop (#699)
+
+    func testAirDropOpensTheCollapsedBarOnceAndCollapsesItAfterwards() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        expandingLikeTheController(engine)
+        let held = collapsed(engine)
+
+        airDrop.onPoll?(true)
+        airDrop.onPoll?(true)
+        XCTAssertEqual(expands, 1)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(held.isInvalidated, "nothing is hidden, so the banner shows")
+        XCTAssertTrue(engine.defersAutoCollapse, "auto-hide waits for the transfer")
+
+        airDrop.onPoll?(false)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(engine.defersAutoCollapse)
+
+        airDrop.onPoll?(true)
+        XCTAssertEqual(expands, 2, "the next transfer opens the bar again")
+    }
+
+    func testAirDropHidesTheAlwaysHiddenSectionAgainOnAnOpenBar() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        let held = visibility.succeed(0)
+
+        airDrop.onPoll?(true)
+        XCTAssertTrue(held.isInvalidated)
+
+        airDrop.onPoll?(false)
+        visibility.succeed(1)
+        XCTAssertEqual(engine.state, .expanded, "the user had the bar open")
+        XCTAssertEqual(visibility.requests[1].bundles, visibility.requests[0].bundles)
+    }
+
+    func testAirDropDuringACollapseOpensTheBarOnceItLands() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(0)
+        engine.collapse { _ in }
+        airDrop.onPoll?(true)
+        XCTAssertEqual(engine.state, .calibrating)
+
+        visibility.succeed(1)
+        airDrop.onPoll?(true)
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testChangingTheBarDuringAirDropCancelsTheRestore() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+
+        engine.userChangedBar()
+        let held = collapsed(engine)
+        airDrop.onPoll?(true)
+        XCTAssertEqual(engine.state, .collapsed, "the same transfer does not open it again")
+
+        engine.userChangedBar()
+        engine.expand()
+        XCTAssertTrue(held.isInvalidated)
+        XCTAssertFalse(engine.defersAutoCollapse)
+        airDrop.onPoll?(false)
+        XCTAssertEqual(engine.state, .expanded, "nothing to put back")
+        XCTAssertNil(airDrop.onPoll)
+    }
+
+    func testABarInUseClosesOnlyOnceItIsFree() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        var isInUse = true
+        engine.isBarInUse = { isInUse }
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+
+        airDrop.onPoll?(false)
+        XCTAssertEqual(engine.state, .expanded, "an open menu is not closed under the user")
+        XCTAssertFalse(engine.defersAutoCollapse, "the transfer is over")
+
+        isInUse = false
+        airDrop.onPoll?(false)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testASettingsChangeDuringAirDropKeepsTheBannerShown() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(0)
+        airDrop.onPoll?(true)
+
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(visibility.requests.count, 1, "no new restriction during the transfer")
+    }
+
+    func testASecondAirDropOpensTheBarAfterTheUserReopenedItDuringTheFirst() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+        engine.userChangedBar()
+        _ = collapsed(engine)
+        engine.userChangedBar()
+        engine.expand()
+
+        airDrop.onPoll?(false)
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testPresentationModeIgnoresAirDrop() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        _ = collapsed(engine)
+        engine.startPresentation()
+        let strict = visibility.succeed(visibility.requests.count - 1)
+
+        airDrop.onPoll?(true)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(strict.isInvalidated)
+    }
+
+    func testPresentationStartingDuringAirDropCancelsTheRestore() {
+        let engine = makeEngine(showsBarDuringAirDrop: true)
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+        engine.startPresentation()
+        XCTAssertFalse(engine.defersAutoCollapse)
+        let strict = visibility.succeed(visibility.requests.count - 1)
+
+        airDrop.onPoll?(true)
+        airDrop.onPoll?(false)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(strict.isInvalidated)
+    }
+
+    func testAirDropIsPolledOnlyWhileIconsAreHiddenAndTheSwitchIsOn() {
+        var isOn = false
+        let engine = makeEngine(showsBarDuringAirDrop: isOn)
+        _ = collapsed(engine)
+        XCTAssertNil(airDrop.onPoll, "the switch is off")
+
+        isOn = true
+        engine.watchAirDrop()
+        XCTAssertNotNil(airDrop.onPoll)
+        engine.expand()
+        XCTAssertNil(airDrop.onPoll, "nothing is hidden")
+
+        _ = collapsed(engine)
+        airDrop.onPoll?(true)
+        isOn = false
+        engine.watchAirDrop()
+        XCTAssertNotNil(airDrop.onPoll, "still has to see the transfer end")
+        airDrop.onPoll?(false)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertNil(airDrop.onPoll)
+    }
+
+    func testOnlyTheSharingServiceCountsAsAirDrop() {
+        XCTAssertTrue(AirDropActivityMonitor.isAirDrop(["Process Name": "sharingd", "AssertName": "AirDrop"]))
+        XCTAssertFalse(AirDropActivityMonitor.isAirDrop(["Process Name": "sharingd", "AssertName": "Handoff"]))
+        XCTAssertFalse(AirDropActivityMonitor.isAirDrop(["Process Name": "other", "AssertName": "AirDrop"]))
     }
 
     // MARK: Microphone and camera (#432, #437)

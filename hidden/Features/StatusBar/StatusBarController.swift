@@ -382,6 +382,10 @@ class StatusBarController: MenuBarItemProvider {
             native.expandBar = { [weak self] in self?.expandMenubar() }
             native.collapseBar = { [weak self] in self?.collapseMenuBar() }
             native.expandBarForCapture = { [weak self] in self?.expandMenubar(activatingApp: false) }
+            native.isBarInUse = { [weak self] in
+                guard let self = self else { return false }
+                return self.isMouseInMenuBar || self.isShowingOwnMenu || self.defersCollapseApartFromPointer
+            }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] note in
                 // The engine posts after a ⌘-drag, having applied it already.
                 guard let native = native, note.object as AnyObject? !== native else { return }
@@ -390,6 +394,7 @@ class StatusBarController: MenuBarItemProvider {
             // Flipping the pause switch re-decides an expanded bar's restriction at once.
             pauseHidingObserver = NotificationCenter.default.addObserver(forName: .prefsChanged, object: nil, queue: .main) { [weak native] _ in
                 native?.pauseHidingDidChange()
+                native?.watchAirDrop()
             }
             native.onUserChangedBar = { [weak self] in
                 #if HIDDENBAR_NATIVE_VISIBILITY
@@ -529,10 +534,10 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     func showHideSeparatorsAndAlwayHideArea() {
+        menuBarEngine.userChangedBar()
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
         if self.isCollapsed {
-            menuBarEngine.userChangedBar()
             self.expandMenubar()
         }
     }
@@ -816,7 +821,7 @@ class StatusBarController: MenuBarItemProvider {
     private var defersCollapseApartFromPointer: Bool {
         return holdsCollapse("AutoCollapse: holding for the Settings window", if: isPreferencesWindowVisible)
             || holdsCollapse("AutoCollapse: holding for the new-apps prompt", if: arrivalsPromptIsShown)
-            || holdsCollapse("AutoCollapse: holding for Notification Center", if: menuBarEngine.defersAutoCollapse)
+            || holdsCollapse("AutoCollapse: holding for Notification Center or AirDrop", if: menuBarEngine.defersAutoCollapse)
             || holdsCollapse("AutoCollapse: holding for the palette", if: isRevealingForPalette)
             || popupGuard.defersCollapse()
     }

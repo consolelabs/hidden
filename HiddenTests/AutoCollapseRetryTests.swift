@@ -3,6 +3,8 @@ import XCTest
 @testable import Hidden_Bar
 
 private final class RetryTestEngine: MenuBarEngine {
+    private(set) var userChanges = 0
+    func userChangedBar() { userChanges += 1 }
     var state: MenuBarEngineState = .expanded
     var nextResult: CollapseResult? = .unavailable
     private(set) var requests = 0
@@ -141,6 +143,14 @@ final class AutoCollapseRetryTests: XCTestCase {
         XCTAssertEqual(engine.requests, 1, "macOS said no for good: no second and third request")
         XCTAssertEqual(clock.pending, 0)
         XCTAssertTrue(notice.shown.isEmpty, "a timer attempt stays quiet")
+    }
+
+    // Given an open bar
+    // When Option-clicking the arrow
+    // Then the engine hears of it, so nothing puts the bar back later (#699)
+    func testOptionClickOnAnOpenBarCountsAsTheUsersChange() {
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.userChanges, 1)
     }
 
     func testPermanentRefusalExplainsItselfOnAManualClick() {

@@ -59,6 +59,11 @@ final class AdvancedSettingsViewController: SettingsPaneController {
             rows.append(row)
             onRefresh { [weak self] in self?.refreshMacOSAlsoHides() }
 
+            let airDrop = boundSwitch(UserDefaults.Key.showBarDuringAirDrop,
+                                      read: { Preferences.showBarDuringAirDrop },
+                                      write: { Preferences.showBarDuringAirDrop = $0 })
+            rows.append(SettingsForm.row("Show all icons during AirDrop".localized, control: airDrop))
+
             let pinned = boundSwitch(UserDefaults.Key.pinnedSectionsEnabled,
                                      read: { Preferences.pinnedSectionsEnabled },
                                      write: { Preferences.pinnedSectionsEnabled = $0 })
