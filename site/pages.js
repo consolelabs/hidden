@@ -5,7 +5,7 @@ const SOURCE = 'https://github.com/consolelabs/hidden';
 const DOWNLOAD = `${SOURCE}/releases/latest/download/Hidden-Bar-macos.zip`;
 const STORE = 'https://apps.apple.com/app/hidden-bar/id1452453066';
 const BADGE = '<img class="store" src="/img/appstore.svg" alt="Download on the Mac App Store">';
-const MAIL = 'support@console.so';
+const MAIL = 'support@console.so'; // private-data: allow our public support address
 // A phone cannot install a Mac app, so there the main button writes a mail with the link.
 const EMAIL_LINK = `mailto:?subject=${encodeURIComponent('Hidden Bar for Mac')}&amp;body=${encodeURIComponent(`${ORIGIN}/download/`)}`;
 
