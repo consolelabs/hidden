@@ -316,6 +316,26 @@ enum Preferences {
         }
     }
 
+    // Experimental: icons that do not fit show in a floating bar (OverflowBarPanel). Off by
+    // default. This is the stored switch in Settings > Advanced; code that acts on
+    // it reads `usesOverflowBar`.
+    static var overflowBarEnabled: Bool {
+        get {
+            AppDefaults.store.bool(forKey: UserDefaults.Key.overflowBarEnabled)
+        }
+
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.overflowBarEnabled)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
+    }
+
+    /// The switch is on and this build, macOS version and Mac can have the row.
+    /// Says nothing about permissions.
+    static var usesOverflowBar: Bool {
+        OverflowBarSupport.isAvailableNow && overflowBarEnabled
+    }
+
     // macOS 27, direct build: keep every icon shown while one right of the arrow
     // cannot be kept visible by the allow-list. Off by default.
     static var pauseHidingForUnkeepableItems: Bool {

@@ -42,6 +42,21 @@ final class SettingsModelTests: XCTestCase {
                        [.general, .menuBarApps, .appearance, .advanced, .about])
     }
 
+    // MARK: row of notch icons
+
+    // Given each build, macOS version and Mac
+    // When asking whether the experimental row of notch icons can exist
+    // Then only the direct build from macOS 14 on says yes: with a notch, or on any Mac from 27
+    func test_overflowBar_directBuildWhereIconsCanGoMissing() {
+        for os in 13...28 {
+            XCTAssertEqual(OverflowBarSupport.isAvailable(build: .direct, osMajorVersion: os, hasNotch: true),
+                           os >= 14, "macOS \(os)")
+            XCTAssertEqual(OverflowBarSupport.isAvailable(build: .direct, osMajorVersion: os, hasNotch: false),
+                           os >= 27, "macOS \(os)")
+            XCTAssertFalse(OverflowBarSupport.isAvailable(build: .appStore, osMajorVersion: os, hasNotch: true), "macOS \(os)")
+        }
+    }
+
     // MARK: status card
 
     // Given every combination of build, OS, install location and permission

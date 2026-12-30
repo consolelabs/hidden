@@ -743,6 +743,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
         }
     }
 
+    // The restriction is a list of allowed bundles, so an item without one is hidden too.
+    func isHiding(_ bundle: String?) -> Bool {
+        guard assertion != nil else { return false }
+        return !(bundle.map(assertionBundles.contains) ?? false)
+    }
+
     // Activates the new restriction before dropping the old one, so switching
     // between collapsed and expanded never flashes the whole bar visible.
     // `keepingHeldOnFailure`: a swap that only updates the list (a launch, a lift)

@@ -51,6 +51,10 @@ protocol MenuBarEngine: AnyObject {
     // onto the bar. Empty when the engine reads none.
     var hiddenSectionBundles: Set<String> { get }
 
+    // Whether a restriction in force now hides this app's items, also on an expanded
+    // bar (the always-hidden section, presentation mode). nil: a bare executable.
+    func isHiding(_ bundle: String?) -> Bool
+
     // The user expanded or collapsed the bar, so a clock click no longer
     // collapses it when Notification Center closes.
     func userChangedBar()
@@ -79,6 +83,7 @@ extension MenuBarEngine {
     var defersAutoCollapse: Bool { return false }
     var menuBarItemOwners: Set<String> { return [] }
     var hiddenSectionBundles: Set<String> { return [] }
+    func isHiding(_ bundle: String?) -> Bool { return false }
     func userChangedBar() {}
     func separatorsHiddenForCollapse(current: Bool) -> Bool { return current }
     var offersShowEverything: Bool { return false }

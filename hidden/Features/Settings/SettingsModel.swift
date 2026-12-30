@@ -31,6 +31,17 @@ enum SettingsBuild: Equatable {
     }
 }
 
+/// Where the experimental floating bar may be tried. Before macOS 27 items go
+/// missing behind a notch only; from 27 on macOS moves them into its « button on
+/// any display. The bar reads and presses other apps' icons, which the App Store
+/// sandbox denies, and pictures of them need a capture API from macOS 14.
+enum OverflowBarSupport {
+    static func isAvailable(build: SettingsBuild, osMajorVersion: Int, hasNotch: Bool) -> Bool {
+        guard build == .direct, osMajorVersion >= 14 else { return false }
+        return hasNotch || osMajorVersion >= 27
+    }
+}
+
 enum SettingsTab: String, CaseIterable {
     case general
     case menuBarApps

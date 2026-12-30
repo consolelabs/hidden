@@ -4931,6 +4931,18 @@ final class ReadListsNoAppTests: XCTestCase {
         XCTAssertEqual(observed.sections, observedBefore)
     }
 
+    // The floating bar asks this, to leave out items hidden on purpose.
+    func testIsHidingFollowsTheRestrictionInForce() {
+        let engine = makeEngine()
+        XCTAssertFalse(engine.isHiding("com.hidden"), "nothing is restricted yet")
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+        XCTAssertTrue(engine.isHiding("com.hidden"))
+        XCTAssertTrue(engine.isHiding(nil), "the allow-list cannot name a bare executable")
+        XCTAssertFalse(engine.isHiding("com.visible"))
+        engine.expand()
+        XCTAssertFalse(engine.isHiding("com.visible"))
+    }
+
     func testRunningPinnedAppsTheReadMissedKeepTheirSection() {
         table.sections = ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible]
         // A first read with no app listed: Hidden Bar started while the bar was

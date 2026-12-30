@@ -29,6 +29,8 @@ extension UserDefaults {
         static let revealOnEmptyClickEnabled = "revealOnEmptyClickEnabled"
         static let revealOnShakeEnabled = "revealOnShakeEnabled"
         static let notchOverflowEnabled = "notchOverflowEnabled"
+        // Direct build only, so not in the App Store import whitelist.
+        static let overflowBarEnabled = "overflowBarEnabled"
         static let pauseHidingForUnkeepableItems = "pauseHidingForUnkeepableItems"
         static let showWholeBarWhenCaptureStarts = "showWholeBarWhenCaptureStarts"
         static let doublePressRevealsSystemOverflow = "doublePressRevealsSystemOverflow"
