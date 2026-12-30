@@ -148,6 +148,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // The AirDrop in progress opened the bar. It does so once: a bar the user
     // closes after that stays closed.
     private var hasShownAirDrop = false
+    private var missedAirDropPoll = false
     private let sensitiveApps: () -> Set<String>
     private var presentation = PresentationState()
     private var seenPhase: PresentationPhase = .off
@@ -941,21 +942,33 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // Polls only while a restriction hides the banner, or until an AirDrop that
     // opened the bar is over. The controller calls this too, for a flip of the switch.
     func watchAirDrop() {
-        let watches = hasShownAirDrop || barBeforeAirDrop != nil || (assertion != nil && showsBarDuringAirDrop())
-        airDropActivity.onPoll = watches ? { [weak self] in self?.airDropPolled(isActive: $0) } : nil
+        let enabled = !presentation.isOn && showsBarDuringAirDrop()
+        if !enabled { hasShownAirDrop = false }
+        let watches = barBeforeAirDrop != nil || (enabled && (assertion != nil || hasShownAirDrop))
+        guard watches != (airDropActivity.onPoll != nil) else { return }
+        airDropActivity.onPoll = watches ? { [weak self] in self?.pollAirDrop() } : nil
     }
 
-    private func airDropPolled(isActive: Bool) {
-        if !isActive {
+    private func pollAirDrop() {
+        // With the switch off, only retry a restore that was waiting for a menu.
+        let active = showsBarDuringAirDrop() ? airDropActivity.isActive : false
+        // Give a failed read one retry, without leaving always-hidden icons exposed indefinitely.
+        if active == nil, hasShownAirDrop, !missedAirDropPoll {
+            missedAirDropPoll = true
+            return
+        }
+        missedAirDropPoll = false
+        if active != true {
+            guard hasShownAirDrop || barBeforeAirDrop != nil else { return }
             hasShownAirDrop = false
             restoreBarAfterAirDrop()
-        } else if !hasShownAirDrop, !presentation.isOn, state != .calibrating {
-            // A collapse in flight is left to land; the next poll opens the bar.
+            watchAirDrop()
+        } else if !hasShownAirDrop, !presentation.isOn, state != .calibrating, inFlightHold == nil {
+            // Let a collapse or icon search finish before releasing its restriction.
             hasShownAirDrop = true
             barBeforeAirDrop = barBeforeAirDrop ?? state
             showWholeBar()
         }
-        watchAirDrop()
     }
 
     // A bar in use is left alone; the next poll tries again.
@@ -1027,6 +1040,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
         },
         collapse: { [weak self] in
             guard let self = self else { return }
+            // Notification Center opened a collapsed bar. If AirDrop still
+            // needs it open, pass the collapse on to the end of the transfer.
+            if self.barBeforeAirDrop != nil {
+                self.barBeforeAirDrop = .collapsed
+                return
+            }
             if let collapseBar = self.collapseBar { collapseBar() } else { self.collapse { _ in } }
         })
 
@@ -1094,6 +1113,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     func userChangedBar() {
         barBeforeAirDrop = nil
+        watchAirDrop()
         // The user's own expand or collapse ends the palette's lift: its app must
         // not ride along in every list after this (the session, which stops
         // restoring, never calls endTemporaryAllow).
@@ -1634,6 +1654,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         guard phase != previous else { return }
         // A presentation decides what shows, so an AirDrop no longer puts the bar back.
         barBeforeAirDrop = nil
+        watchAirDrop()
         seenPhase = phase
         NSLog("NativeVisibility: presentation mode \(previous) -> \(phase)")
         onPresentationChange?(phase)

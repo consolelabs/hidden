@@ -8,7 +8,6 @@
 import CoreAudio
 import CoreMediaIO
 import Foundation
-import IOKit.pwr_mgt
 
 // Whether any app is recording from a microphone or using a camera. macOS 27
 // runs every native visibility restriction in assessment mode, which also hides
@@ -196,51 +195,5 @@ final class CaptureActivityMonitor: CaptureActivityMonitoring {
         var used: UInt32 = 0
         return CMIOObjectGetPropertyData(camera, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &used, &value) == noErr
             && value != 0
-    }
-}
-
-// Whether an AirDrop is in progress. The restriction hides its Accept and Decline
-// banner too (#699), and nothing announces a transfer, so this polls.
-protocol AirDropActivityMonitoring: AnyObject {
-    // Runs on the main queue once a second. Nothing is polled while nil.
-    var onPoll: ((_ isActive: Bool) -> Void)? { get set }
-}
-
-// The engine's default, as NoCaptureActivity is for capture.
-final class NoAirDropActivity: AirDropActivityMonitoring {
-    var onPoll: ((Bool) -> Void)?
-}
-
-// sharingd keeps the Mac awake with a power assertion named "AirDrop" from the
-// request until the transfer ends (measured on 27.3.1). Reading assertions needs
-// no permission and says nothing about the sender or the files.
-final class AirDropActivityMonitor: AirDropActivityMonitoring {
-    private var timer: Timer?
-
-    var onPoll: ((Bool) -> Void)? {
-        didSet {
-            guard (onPoll == nil) != (timer == nil) else { return }
-            timer?.invalidate()
-            timer = onPoll == nil ? nil : .scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-                self?.onPoll?(Self.isActive)
-            }
-            timer?.tolerance = 0.2
-        }
-    }
-
-    deinit {
-        timer?.invalidate()
-    }
-
-    private static var isActive: Bool {
-        var assertions: Unmanaged<CFDictionary>?
-        guard IOPMCopyAssertionsByProcess(&assertions) == kIOReturnSuccess,
-              let byProcess = assertions?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return false }
-        return byProcess.values.joined().contains(where: isAirDrop)
-    }
-
-    static func isAirDrop(_ assertion: [String: Any]) -> Bool {
-        return assertion["Process Name"] as? String == "sharingd"
-            && assertion[kIOPMAssertionNameKey] as? String == "AirDrop"
     }
 }
