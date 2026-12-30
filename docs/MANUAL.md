@@ -100,7 +100,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | Advanced | Make room for icons while they are shown: the app turns "regular" while expanded, so the frontmost app's menus give way | `useFullStatusBarOnExpandEnabled` |
 | Advanced | Right-click on the arrow: Show menu (default) or Show always-hidden icons, which moves the menu to Option-right-click | `rightClickAction` (`showMenu`, `showAlwaysHidden`) |
 | Advanced (notch Macs) | Reach icons behind the camera notch | `notchOverflowEnabled` |
-| Advanced (macOS 27, direct) | Show all icons during AirDrop: opens the bar for the transfer so Accept and Decline show, then puts it back. Always-hidden icons show too. Off by default | `showBarDuringAirDrop` |
+| Advanced (macOS 27, direct) | Show all icons during AirDrop: opens the bar so you can accept or decline a request, then restores it. Sending also reveals all icons, including always-hidden ones. Off by default | `showBarDuringAirDrop` |
 | Advanced (macOS 27, direct) | Pause hiding while macOS shows Now Playing, Focus and similar items: macOS 27 hides these items whenever an app hides icons, so while one shows, Hidden Bar hides nothing | `pauseHidingForUnkeepableItems` |
 | About (direct) | Check for updates automatically, Check for Updates… | Sparkle's `SUEnableAutomaticChecks` |
 
