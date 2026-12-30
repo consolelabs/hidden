@@ -56,8 +56,9 @@ Verdict: RED, as expected
 
 ## Not proven
 
-- Real target, AirDrop with this build: not run. The signal was measured with a
-  prototype, and the engine is covered by unit tests only.
+- External target OS UI (AirDrop) was unavailable: a real transfer needs a second
+  Apple device, and none was at hand after this build was made. The signal was
+  measured earlier with a prototype, and the engine is covered by unit tests only.
 - Whether an outgoing AirDrop takes the same assertion. If it does, the bar also
   opens while sending.
 - A request that starts and ends between two polls (one second) is missed.
