@@ -1921,9 +1921,12 @@ final class NativeVisibilityEngineTests: XCTestCase {
         clock.click()
         XCTAssertEqual(clock.presses[0].mode, .restoreAfterPress)
         clock.presses[0].finished(.noPanel)
+        XCTAssertEqual(clock.presses.count, 1, "the panel may still be on its way")
+        time.advance(to: 3.2)
         XCTAssertEqual(clock.presses.count, 2, "a press that opened nothing is retried")
         XCTAssertEqual(clock.presses[1].mode, .restoreWhenPanelShows)
         clock.presses[1].finished(.noPanel)
+        time.advance(to: 6.4)
         XCTAssertEqual(clock.presses.count, 2, "only once")
         XCTAssertEqual(collapses, 1, "nothing opened, so the bar goes back")
         visibility.succeed(1)
@@ -3814,9 +3817,11 @@ final class NotificationCenterSessionTests: XCTestCase {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
         presses[0].finished(.noPanel)
+        time.advance(to: 3.2)
         XCTAssertEqual(presses.count, 2)
         XCTAssertEqual(presses[1].mode, .restoreWhenPanelShows)
         presses[1].finished(.noPanel)
+        time.advance(to: 6.4)
         XCTAssertEqual(log, ["expand", "press", "press", "collapse"])
         XCTAssertFalse(session.isActive)
     }
@@ -3868,12 +3873,13 @@ final class NotificationCenterSessionTests: XCTestCase {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
         presses[0].finished(.noPanel)
+        time.advance(to: 3.2)
         panelOpen = true
         presses[1].finished(.panelShown)
-        time.advance(to: 2)
+        time.advance(to: 5)
         XCTAssertEqual(log, ["expand", "press", "press"])
         panelOpen = false
-        time.advance(to: 3)
+        time.advance(to: 6)
         XCTAssertEqual(log.last, "collapse")
     }
 

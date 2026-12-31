@@ -43,6 +43,13 @@ final class NotificationCenterSession {
         var cap: TimeInterval = 600
         // How long a replay may wait for an activation in flight to land.
         var busyTimeout: TimeInterval = 1
+        // How much longer the panel may take after a press that showed none. The
+        // clock is a toggle: pressed again while the panel is still on its way,
+        // it closes it (#674). Up to 1.8 s was seen on a busy 27.2.1.
+        var slowPanelWait: TimeInterval = 3
+        // How often a click is tried again when the clock could not be looked up:
+        // Accessibility answers late while the menu bar is busy, and no press went out.
+        var lookupRetries = 2
     }
 
     private enum Phase {
@@ -61,6 +68,7 @@ final class NotificationCenterSession {
     private var phase = Phase.idle
     private var session = 0
     private var startedAt: TimeInterval = 0
+    private var lookupRetriesLeft = 0
     // Hidden Bar expanded the bar for this click, and the user has not toggled it since.
     private(set) var expandedBar = false
 
@@ -91,6 +99,7 @@ final class NotificationCenterSession {
         session += 1
         phase = .pressing
         startedAt = now()
+        lookupRetriesLeft = timing.lookupRetries
         #if DEBUG
         ClockFlashTimeline.reset()
         ClockFlashTimeline.mark(barCollapsed ? "clockClickedCollapsed" : "clockClickedExpanded")
@@ -124,13 +133,36 @@ final class NotificationCenterSession {
         case .panelShown:
             phase = .open
             poll(session)
-        case .noPanel where mode == .restoreAfterPress:
-            NSLog("NativeVisibility: the clock press opened nothing; pressing once more")
-            replay(at: location, mode: .restoreWhenPanelShows, session: session)
-        case .noPanel, .noClock:
+        case .noPanel:
+            awaitSlowPanel(at: location, mode: mode, session: session, until: now() + timing.slowPanelWait)
+        case .noClock where lookupRetriesLeft > 0:
+            lookupRetriesLeft -= 1
+            NSLog("NativeVisibility: the clock was not found; looking once more")
+            startedAt = now()
+            after(timing.pollInterval) { [weak self] in
+                self?.replay(at: location, mode: mode, session: session)
+            }
+        case .noClock:
             // Nothing opened: put back what the click changed.
-            end(collapsing: true, "noPanel")
+            end(collapsing: true, "noClock")
         }
+    }
+
+    private func awaitSlowPanel(at location: CGPoint, mode: ClockPressMode, session: Int, until deadline: TimeInterval) {
+        guard session == self.session, phase == .pressing else { return }
+        if panelIsOpen() {
+            phase = .open
+            return poll(session)
+        }
+        guard now() >= deadline else {
+            return after(timing.pollInterval) { [weak self] in
+                self?.awaitSlowPanel(at: location, mode: mode, session: session, until: deadline)
+            }
+        }
+        guard mode == .restoreAfterPress else { return end(collapsing: true, "noPanel") }
+        NSLog("NativeVisibility: the clock press opened nothing; pressing once more")
+        startedAt = now()
+        replay(at: location, mode: .restoreWhenPanelShows, session: session)
     }
 
     private func poll(_ session: Int) {
