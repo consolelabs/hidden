@@ -109,10 +109,11 @@ final class StatusCardView: NSView {
                 : "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons.".localized
             buttonBelow.title = "Open Menu Bar Settings".localized
             reopenButton.title = "Open Hidden Bar Again".localized
-            reopenButton.isHidden = build != .direct
             buttonKey = nil
         }
         buttonsBelow.isHidden = status != .arrowMissing
+        buttonBelow.isHidden = buttonsBelow.isHidden
+        reopenButton.isHidden = buttonsBelow.isHidden || build != .direct
         button.isHidden = buttonKey == nil
         button.title = buttonKey?.localized ?? ""
         needsDisplay = true
