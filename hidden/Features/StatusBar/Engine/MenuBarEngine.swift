@@ -182,7 +182,8 @@ enum HiddenSide {
 
     /// `windows` are the menu bar items of all apps, `own` the ones Hidden Bar put there itself.
     static func isEmpty(beyond separator: CGRect?, own: [CGRect], windows: [CGRect], leftToRight: Bool) -> Bool {
-        guard let separator, MenuBarOrder.isPlaced(separator.origin) else { return false }
+        // The clock is always in the list, so an empty one was not read.
+        guard let separator, MenuBarOrder.isPlaced(separator.origin), !windows.isEmpty else { return false }
         return !windows.contains { window in
             guard window.width > 0, !own.contains(where: { abs($0.minX - window.minX) < 1 && abs($0.width - window.width) < 1 }) else { return false }
             return leftToRight ? window.midX < separator.minX : window.midX > separator.maxX

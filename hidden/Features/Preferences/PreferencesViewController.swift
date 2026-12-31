@@ -123,13 +123,17 @@ class PreferencesViewController: SettingsPaneController {
         refreshAll()
         // The first hidden app changes the card while the window is open.
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        // The view does not appear anew when its window comes back from the Dock or the app is shown again.
+        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(watchHiddenSide), name: name, object: nil)
+        }
     }
 
     // With the separator engine nothing tells the app that an icon came to the hidden side, so the
     // card looks again while it is on screen.
     private var statusTimer: Timer?
 
-    private func watchHiddenSide() {
+    @objc private func watchHiddenSide() {
         guard !context.usesNativeEngine, statusTimer == nil else { return }
         statusTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             guard let self, self.view.window?.isVisible == true else {
