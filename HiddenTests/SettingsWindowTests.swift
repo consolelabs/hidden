@@ -982,6 +982,9 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertNil(try card().1.buttonTitle, "the list is empty until the bar has collapsed once")
         XCTAssertEqual(try card().1.caption, PreviewBoundary.arrow.dragHint)
 
+        pinned.sections = [MenuBarLayoutResolver.systemExtrasBundle: .hidden]
+        XCTAssertNil(try card().1.buttonTitle, "the row for the macOS items is no app to choose")
+
         pinned.sections = ["com.test.a": .visible]
         let (controller, filled) = try card()
         XCTAssertEqual(filled.buttonTitle, "Choose Icons…".localized)
