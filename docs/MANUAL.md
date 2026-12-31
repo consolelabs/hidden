@@ -29,7 +29,8 @@ section is enabled.
 
 - Needs **Accessibility** permission (System Settings › Privacy & Security ›
   Accessibility) to see where your icons are. Without it the bar stays
-  expanded.
+  expanded. From macOS 27.3 on, the page is called **System & App Protection
+  Override**: click OK on each line, then Allow.
 - Hiding is per app: an app with several icons hides or shows them together.
   If any of its icons is right of the arrow, all of them stay visible; to hide
   the app, ⌘-drag every one of its icons left of the arrow.
@@ -75,7 +76,7 @@ The import is offered once, so a missed or dismissed offer is not the end. The f
 
 ## Settings window
 
-Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top of General says whether Hidden Bar is working, and if not, what to do (grant Accessibility, move to Applications, or that the App Store build cannot hide on macOS 27). The "Your menu bar" preview draws the edge the running engine uses: the arrow on the macOS 27 direct build, the "|" separator otherwise.
+Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top of General says whether Hidden Bar is working, and if not, what to do (grant the permission, under the name your macOS has for it, move to Applications, or that the App Store build cannot hide on macOS 27). As long as no app is hidden, it says so and how to hide one; on the macOS 27 direct build its "Choose Icons…" button opens Icons, once the bar has collapsed for the first time. The "Your menu bar" preview draws the edge the running engine uses: the arrow on the macOS 27 direct build, the "|" separator otherwise.
 
 | Pane | Setting | Stored as |
 |---|---|---|

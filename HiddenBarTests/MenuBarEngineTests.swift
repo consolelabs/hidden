@@ -6493,3 +6493,53 @@ final class ArrowPlacementWatchTests: XCTestCase {
         XCTAssertTrue(watch.isMissing)
     }
 }
+
+final class HiddenSideTests: XCTestCase {
+    private let separator = CGRect(x: 1000, y: 0, width: 20, height: 24)
+    private let arrow = CGRect(x: 1020, y: 0, width: 24, height: 24)
+    private let clock = CGRect(x: 1500, y: 0, width: 80, height: 24)
+
+    private func isEmpty(_ others: [CGRect], separator: CGRect? = nil, own: [CGRect] = [], leftToRight: Bool = true) -> Bool {
+        let separator = separator ?? self.separator
+        return HiddenSide.isEmpty(beyond: separator, own: [separator] + own, windows: [separator, arrow, clock] + own + others, leftToRight: leftToRight)
+    }
+
+    // Given the separator engine, which can only look where the icons are
+    // Then an icon beyond the separator is a hidden one, expanded or pushed off the screen; Hidden Bar's own items are none
+    func test_separator_seesIconsBeyondIt() {
+        let icon = CGRect(x: 960, y: 0, width: 30, height: 24)
+        let alwaysHidden = CGRect(x: 980, y: 0, width: 20, height: 24)
+        XCTAssertTrue(isEmpty([]))
+        XCTAssertTrue(isEmpty([], own: [alwaysHidden]))
+        XCTAssertFalse(isEmpty([icon]))
+        XCTAssertFalse(isEmpty([icon], own: [alwaysHidden]))
+        let wide = CGRect(x: -2820, y: 0, width: 3840, height: 24)
+        XCTAssertTrue(isEmpty([], separator: wide))
+        XCTAssertFalse(isEmpty([CGRect(x: -2860, y: 0, width: 30, height: 24)], separator: wide))
+        XCTAssertFalse(isEmpty([], leftToRight: false), "right to left, the clock is on the hidden side here")
+    }
+
+    // Given items macOS has not placed yet
+    // Then the app does not claim that nothing is hidden
+    func test_separator_inDoubtSomethingIsHidden() {
+        XCTAssertFalse(isEmpty([], separator: .zero))
+        XCTAssertFalse(HiddenSide.isEmpty(beyond: nil, own: [], windows: [], leftToRight: true))
+        XCTAssertFalse(HiddenSide.isEmpty(), "nobody has looked yet")
+    }
+
+    // Given a list of menu bar items that could not be read, so it is empty, with everything placed
+    // Then the app does not claim that nothing is hidden
+    func test_separator_anUnreadableListSaysNothing() {
+        XCTAssertFalse(HiddenSide.isEmpty(beyond: separator, own: [separator], windows: [], leftToRight: true))
+        XCTAssertTrue(isEmpty([]), "negative control: the same place with a list that was read")
+    }
+
+    // Given the table of the native engine
+    // Then only an app that is not Visible counts, not the row for the macOS items
+    func test_table_countsAppsOnly() {
+        XCTAssertFalse(HiddenSide.holdsAnApp([:]))
+        XCTAssertFalse(HiddenSide.holdsAnApp(["com.test.a": .visible, MenuBarLayoutResolver.systemExtrasBundle: .hidden]))
+        XCTAssertTrue(HiddenSide.holdsAnApp(["com.test.a": .visible, "com.test.b": .hidden]))
+        XCTAssertTrue(HiddenSide.holdsAnApp(["com.test.b": .alwaysHidden]))
+    }
+}

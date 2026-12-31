@@ -932,16 +932,152 @@ final class SettingsWindowTests: XCTestCase {
         let expected: [(SettingsStatus, String, String?)] = [
             (.working, "Hidden Bar is working", nil),
             (.needsAccessibility, "Hidden Bar needs Accessibility access", "Open System Settings"),
+            (.nothingHidden, "Hidden Bar is ready. Nothing is hidden yet", nil),
             (.outsideApplications, "Move Hidden Bar to Applications", "Move to Applications"),
             (.appStoreOnMacOS27, "This App Store version can't hide icons on macOS 27", "Learn More…"),
         ]
         for (status, title, button) in expected {
-            let general = try XCTUnwrap(PreferencesWindowController(context: fullContext(status)).pane(.general) as? PreferencesViewController)
+            var context = fullContext(status)
+            context.permission = .accessibility
+            let general = try XCTUnwrap(PreferencesWindowController(context: context).pane(.general) as? PreferencesViewController)
             _ = general.view
             XCTAssertEqual(general.statusCard.status, status)
             XCTAssertEqual(general.statusCard.title, title.localized)
             XCTAssertEqual(general.statusCard.buttonTitle, button?.localized)
         }
+    }
+
+    // Given a macOS before and after Apple renamed the permission
+    // When General shows the missing permission
+    // Then the card and the row use the name of that macOS
+    func test_permission_cardAndRowUseTheNameOfThisMacOS() throws {
+        for (permission, other) in [(PermissionWording.protectionOverride, PermissionWording.accessibility), (.accessibility, .protectionOverride)] {
+            var context = fullContext(.needsAccessibility)
+            context.permission = permission
+            let general = try XCTUnwrap(PreferencesWindowController(context: context).pane(.general) as? PreferencesViewController)
+            let texts = Self.subviews(of: general.view).compactMap { ($0 as? NSTextField)?.stringValue }
+            XCTAssertEqual(general.statusCard.title, permission.request)
+            XCTAssertEqual(general.statusCard.caption, permission.explanation)
+            XCTAssertTrue(texts.contains(permission.name))
+            XCTAssertFalse(texts.contains(other.name))
+        }
+    }
+
+    // Given nothing hidden, and an Icons list that is empty, filled, switched off, or not there
+    // When the card shows
+    // Then it offers the list only where there is something to choose, else it names the drag of that engine
+    func test_nothingHidden_offersIconsOnlyWhenItHasApps() throws {
+        MenuBarAppsPane.makeViewController = { NSViewController() }
+        let pinned = UserDefaultsPinnedSections()
+        func card(_ os: Int = 27, build: SettingsBuild = .direct) throws -> (PreferencesWindowController, StatusCardView) {
+            var context = fullContext(.nothingHidden)
+            context.osMajorVersion = os
+            context.build = build
+            let controller = PreferencesWindowController(context: context)
+            windows.append(controller)
+            return (controller, try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard)
+        }
+        Preferences.pinnedSectionsEnabled = true
+        pinned.sections = [:]
+        XCTAssertNil(try card().1.buttonTitle, "the list is empty until the bar has collapsed once")
+        XCTAssertEqual(try card().1.caption, PreviewBoundary.arrow.dragHint)
+
+        pinned.sections = ["com.test.a": .visible]
+        let (controller, filled) = try card()
+        XCTAssertEqual(filled.buttonTitle, "Choose Icons…".localized)
+        for (os, build) in [(26, SettingsBuild.direct), (26, .appStore)] {
+            XCTAssertNil(try card(os, build: build).1.buttonTitle)
+            XCTAssertEqual(try card(os, build: build).1.caption, PreviewBoundary.separator.dragHint)
+        }
+        filled.onAction?(.nothingHidden)
+        XCTAssertEqual(controller.selectedTab, .menuBarApps)
+
+        Preferences.pinnedSectionsEnabled = false
+        XCTAssertNil(try card().1.buttonTitle, "Icons shows no list with pinned sections off")
+    }
+
+    // Given Settings open while no app is hidden
+    // When the first app is hidden, and shown again
+    // Then the card changes at once
+    func test_nothingHidden_cardFollowsTheFirstHiddenApp() throws {
+        Preferences.pinnedSectionsEnabled = true
+        let pinned = UserDefaultsPinnedSections()
+        pinned.sections = ["com.test.a": .visible]
+        var context = fullContext(nil)
+        context.accessibilityIsMissing = { false }
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        XCTAssertEqual(card.status, .nothingHidden)
+        PinnedSectionEdits.set(.hidden, for: "com.test.a", in: pinned)
+        XCTAssertEqual(card.status, .working)
+        PinnedSectionEdits.set(.visible, for: "com.test.a", in: pinned)
+        XCTAssertEqual(card.status, .nothingHidden)
+    }
+
+    // Given General on screen with the separator engine, where macOS tells the app nothing about other icons
+    // When an icon comes to the hidden side
+    // Then the card changes by itself within a few seconds
+    func test_nothingHidden_separatorEngineLooksAgain() throws {
+        let before = HiddenSide.isEmpty
+        var isEmpty = true
+        HiddenSide.isEmpty = { isEmpty }
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.window?.orderFront(nil)
+        defer {
+            HiddenSide.isEmpty = before
+            controller.window?.orderOut(nil)
+        }
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        XCTAssertEqual(card.status, .nothingHidden)
+        isEmpty = false
+        let end = Date().addingTimeInterval(6)
+        while card.status != .working, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        XCTAssertEqual(card.status, .working)
+    }
+
+    // Given General with the separator engine, sent to the Dock until the look every 2 seconds has stopped
+    // When the window comes back, and then an icon comes to the hidden side
+    // Then the card still changes by itself
+    func test_nothingHidden_looksAgainAfterTheDock() throws {
+        let before = HiddenSide.isEmpty
+        var isEmpty = true
+        var looks = 0
+        HiddenSide.isEmpty = { looks += 1; return isEmpty }
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let window = try XCTUnwrap(controller.window)
+        window.orderFront(nil)
+        defer {
+            HiddenSide.isEmpty = before
+            window.orderOut(nil)
+        }
+        func wait(_ seconds: TimeInterval, until done: () -> Bool) {
+            let end = Date().addingTimeInterval(seconds)
+            while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        }
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        window.miniaturize(nil)
+        wait(5) { window.isMiniaturized && !window.isVisible }
+        XCTAssertTrue(window.isMiniaturized)
+        // Longer than one interval: the timer sees the window gone and ends.
+        wait(3) { false }
+        let inTheDock = looks
+        wait(3) { false }
+        XCTAssertEqual(looks, inTheDock, "no look while the window is in the Dock")
+
+        window.deminiaturize(nil)
+        wait(5) { window.isVisible && !window.isMiniaturized }
+        wait(1) { false }
+        XCTAssertEqual(card.status, .nothingHidden)
+        isEmpty = false
+        wait(6) { card.status == .working }
+        XCTAssertEqual(card.status, .working)
     }
 
     // Given Settings open on General, scrolled to its end, in the build with the fewest rows

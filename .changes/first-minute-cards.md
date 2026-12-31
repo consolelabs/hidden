@@ -1,0 +1,2 @@
+- app: on macOS 27.3 and later, Settings uses Apple's new name for the permission, "System & App Protection Override", and says what to click and what Hidden Bar reads.
+- app: while nothing is hidden, the card in Settings > General says so and how to hide an icon, on macOS 27 with a button to Icons.

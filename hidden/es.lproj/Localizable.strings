@@ -85,6 +85,12 @@ Pasos para ver los iconos siempre ocultos:
 "Click the arrow in the menu bar to show hidden icons." = "Haz clic en la flecha de la barra de menús para mostrar los iconos ocultos.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar necesita el permiso de Accesibilidad";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 solo deja que Hidden Bar oculte iconos con este permiso. No se oculta nada hasta que lo actives.";
+"System & App Protection Override" = "Anulación de las protecciones del sistema y las apps";
+"Allow Hidden Bar to read the menu bar" = "Permite que Hidden Bar lea la barra de menús";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS lo llama «%@». Haz clic en Aceptar en cada línea y luego en Permitir. Hidden Bar lee qué apps hay en la barra de menús y abre sus menús. Nunca lee lo que hay en tu pantalla.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar está listo. Aún no hay nada oculto";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Elige las apps que quieres ocultar, o mantén pulsada ⌘ y arrastra un icono a la izquierda de la flecha. Después, haz clic en la flecha.";
+"Choose Icons…" = "Elegir iconos…";
 "Open System Settings" = "Abrir Ajustes del Sistema";
 "Move Hidden Bar to Applications" = "Trasladar Hidden Bar a Aplicaciones";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Se está ejecutando desde %@. macOS 27 solo oculta iconos de apps que están en la carpeta Aplicaciones, así que todavía no se oculta nada.";

@@ -58,6 +58,12 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Click the arrow in the menu bar to show hidden icons." = "Kliknij strzałkę na pasku menu, aby pokazać ukryte ikony.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar potrzebuje dostępu do funkcji Dostępność";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 pozwala Hidden Bar ukrywać ikony tylko z tym uprawnieniem. Dopóki go nie włączysz, nic nie jest ukrywane.";
+"System & App Protection Override" = "Obejście ochrony systemowej i aplikacji";
+"Allow Hidden Bar to read the menu bar" = "Pozwól Hidden Bar odczytywać pasek menu";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS nazywa to „%@”. Kliknij OK w każdym wierszu, a potem Pozwól. Hidden Bar odczytuje, które aplikacje są na pasku menu, i otwiera ich menu. Nigdy nie odczytuje tego, co jest na ekranie.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar jest gotowy. Nic nie jest jeszcze ukryte";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Wybierz aplikacje do ukrycia albo przytrzymaj ⌘ i przeciągnij ikonę na lewo od strzałki. Potem kliknij strzałkę.";
+"Choose Icons…" = "Wybierz ikony…";
 "Open System Settings" = "Otwórz Ustawienia systemowe";
 "Move Hidden Bar to Applications" = "Przenieś Hidden Bar do folderu Programy";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Działa z lokalizacji %@. macOS 27 ukrywa ikony tylko dla aplikacji z folderu Programy, więc nic nie jest jeszcze ukryte.";
