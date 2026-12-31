@@ -3386,6 +3386,63 @@ final class LegacyLengthEngineTests: XCTestCase {
 
 // MARK: - Legacy recovery patches (#224, #242)
 
+// macOS 26 leaks what it drew into its copy of a status item (#670). The copy is
+// a window of the app, so a plain window stands in for it.
+final class WideItemCopyTests: XCTestCase {
+    private func makeWindow(width: CGFloat, level: NSWindow.Level = .statusBar) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 30), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.level = level
+        return window
+    }
+
+    private func isBlanked(_ window: NSWindow) -> Bool {
+        return window.contentView?.isHidden ?? false
+    }
+
+    private func announce(_ window: NSWindow) {
+        NotificationCenter.default.post(name: NSWindow.didChangeScreenNotification, object: window)
+    }
+
+    func testCopyWiderThanEveryDisplayIsBlankedUntilItIsNarrowAgain() {
+        let items = FakeItems()
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [800, 1000] }, osMajorVersion: 26)
+        let copy = makeWindow(width: 2016)
+        announce(copy)
+        XCTAssertTrue(isBlanked(copy), "a copy built while collapsed")
+        copy.setFrame(NSRect(x: 0, y: 0, width: 36, height: 30), display: false)
+        XCTAssertFalse(isBlanked(copy), "the line shows again after an expand")
+        copy.setFrame(NSRect(x: 0, y: 0, width: 2016, height: 30), display: false)
+        XCTAssertTrue(isBlanked(copy), "a copy that was there before the collapse")
+        withExtendedLifetime(engine) {}
+    }
+
+    func testOtherWindowsAreLeftAlone() {
+        let items = FakeItems()
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [1000] }, osMajorVersion: 26)
+        let narrowCopy = makeWindow(width: 36)
+        let wideDocument = makeWindow(width: 2016, level: .normal)
+        let hiddenElsewhere = makeWindow(width: 36)
+        hiddenElsewhere.contentView?.isHidden = true
+        [narrowCopy, wideDocument, hiddenElsewhere].forEach(announce)
+        XCTAssertFalse(isBlanked(narrowCopy))
+        XCTAssertFalse(isBlanked(wideDocument))
+        XCTAssertTrue(isBlanked(hiddenElsewhere), "only a copy this engine blanked is shown again")
+        withExtendedLifetime(engine) {}
+    }
+
+    func testOtherMacOSVersionsKeepTheirCopies() {
+        for os in [15, 27] {
+            let items = FakeItems()
+            let engine = LegacyLengthEngine(items: items, screenWidths: { [1000] }, osMajorVersion: os)
+            let copy = makeWindow(width: 2016)
+            announce(copy)
+            XCTAssertFalse(isBlanked(copy), "macOS \(os)")
+            withExtendedLifetime(engine) {}
+        }
+    }
+}
+
 final class LegacyRecoveryPatchTests: XCTestCase {
     // Given macOS 26 and the always-hidden section shown (the default after enabling it)
     // When the bar collapses
