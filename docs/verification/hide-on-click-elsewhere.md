@@ -39,6 +39,16 @@ Output:
 testClickedPanelUnderTheBarIsKnownWithoutItsOwner failed
 Verdict: RED, as expected
 
+After the review: icons shown by a scroll, with the setting on, while a popup, the camera or presentation mode holds the bar. The tests on the code before the repair:
+
+Command: RevealControllerTests
+Exit: 65
+Output:
+test_clickElsewhere_leavesTheBarAlone: ("1") is not equal to ("0") - a popup or the camera, shown by a scroll
+test_clickElsewhere_leavesTheBarAlone: ("1") is not equal to ("0") - presenting, shown by a scroll
+30 passed, test_settingOff_keepsTheGesturePath among them
+Verdict: RED, as expected
+
 ## Green
 
 Command: RevealControllerTests, AutoCollapsePopupGuardTests, AppStoreMigrationTests, LocaleCoverageTests, RevealSettingsTests, AutoCollapseRetryTests, SettingsWindowTests/test_hideOnClickElsewhereSwitch_inEveryBuild
@@ -47,9 +57,17 @@ Output:
 passed: 154, failed: 0
 Verdict: PASS
 
+After the repair of the review:
+
+Command: RevealControllerTests, RevealGesturesTests, AutoCollapsePopupGuardTests
+Exit: 0
+Output:
+passed: 99, failed: 0
+Verdict: PASS
+
 ## Live (Debug builds in two VMs, real pointer clicks over VNC, the icons shown with the arrow)
 
-macOS 27.2.1 is the native engine, macOS 26.6.2 the separator. "Holds" means the click reached the menu, button or icon and the icons stayed. Two builds: the first round had the feature without the repairs below, the second is the code of this pull request.
+macOS 27.2.1 is the native engine, macOS 26.6.2 the separator. "Holds" means the click reached the menu, button or icon and the icons stayed. Two builds: the first round had the feature without the repairs below, the second has them. The repair after the review ran in tests only.
 
 | Click | 27, first | 27, final | 26, first | 26, final |
 |---|---|---|---|---|

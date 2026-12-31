@@ -405,13 +405,34 @@ final class RevealControllerTests: XCTestCase {
         ]
         for (name, points, change) in cases {
             for point in points {
-                let w = World()
-                w.hidesElsewhere = true
-                w.collapsed = false
-                change(w)
-                w.controller.ingestMouseDown(at: point, windowNumber: 7)
-                XCTAssertEqual(w.hiddenOffBar, 0, name)
+                for byGesture in [false, true] {
+                    let w = World()
+                    w.hidesElsewhere = true
+                    w.enabled = [.scroll]
+                    w.collapsed = byGesture
+                    if byGesture { w.controller.ingestScroll(deltaY: -20, time: 100, isMomentum: false, at: bar) }
+                    change(w)
+                    w.controller.ingestMouseDown(at: point, windowNumber: 7)
+                    XCTAssertEqual(w.controller.revealedByGesture, byGesture)
+                    XCTAssertEqual(w.hiddenOffBar, 0, "\(name), shown by \(byGesture ? "a scroll" : "the arrow")")
+                }
             }
+        }
+    }
+
+    // Given the setting off, and icons a scroll showed while something holds the bar
+    // When clicking on empty bar space, then off the bar
+    // Then only the second hides, through the host, which looks at the popups itself
+    func test_settingOff_keepsTheGesturePath() {
+        for change in [{ $0.holdsBar = true }, { $0.presenting = true }] as [(World) -> Void] {
+            let w = World()
+            w.enabled = [.scroll, .click]
+            w.controller.ingestScroll(deltaY: -20, time: 100, isMomentum: false, at: w.barPoint)
+            change(w)
+            w.controller.ingestMouseDown(at: w.barPoint)
+            XCTAssertEqual(w.hiddenOffBar, 0)
+            w.controller.ingestMouseDown(at: w.offBarPoint)
+            XCTAssertEqual(w.hiddenOffBar, 1)
         }
     }
 

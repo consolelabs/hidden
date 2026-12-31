@@ -189,7 +189,8 @@ final class RevealController {
     func ingestMouseDown(at point: CGPoint, windowNumber: Int = 0, clickCount: Int = 1, withCommand: Bool = false) {
         let inBand = MenuBarBand.contains(point, in: screens())
         // Read at the press: the click itself may close the popup that holds the bar.
-        let hidesElsewhere = !host.isCollapsed() && host.hidesOnClickElsewhere() && !isSuspended()
+        let settingIsOn = host.hidesOnClickElsewhere()
+        let hidesElsewhere = settingIsOn && !host.isCollapsed() && !isSuspended()
             && !host.isOwnMenuOpen() && !host.holdsBar(windowNumber)
         // A window at the level of the menu bar's items: a popover pulled loose from the bar, which
         // `holdsBar` misses, or on macOS 26 an icon, which Accessibility calls empty space while its app is slow.
@@ -198,17 +199,11 @@ final class RevealController {
         if inBand {
             guard !isSuspended(), !MenuBarBand.isInNotch(point, in: screens()) else { return }
             // The second press of a double click must not undo the first; ⌘ starts a drag of an icon.
-            if host.hidesOnClickElsewhere(), clickCount > 1 || withCommand { return }
-            if hidesElsewhere {
-                guard !host.showsOnHover() else { return }
-                resolveTarget(at: point) { [weak self] target in
-                    if target == .emptySpace { self?.host.hideOffMenuBar() }
-                }
-                return
-            }
-            guard isEnabled(.click) else { return }
+            if settingIsOn, clickCount > 1 || withCommand { return }
+            guard hidesElsewhere ? !host.showsOnHover() : isEnabled(.click) else { return }
             resolveTarget(at: point) { [weak self] target in
-                self?.revealIfAllowed(.click, target: target)
+                guard hidesElsewhere else { self?.revealIfAllowed(.click, target: target); return }
+                if target == .emptySpace { self?.host.hideOffMenuBar() }
             }
             return
         }
@@ -216,7 +211,9 @@ final class RevealController {
             gestureRevealEnded()
             return
         }
-        if RevealPolicy.allowsOffBarHide(clickIsInMenuBar: false, revealedByGesture: revealedByGesture || hidesElsewhere,
+        // With the setting on, its own checks count however the icons were shown.
+        if RevealPolicy.allowsOffBarHide(clickIsInMenuBar: false,
+                                         revealedByGesture: settingIsOn ? hidesElsewhere : revealedByGesture,
                                          barIsCollapsed: false, ownMenuIsOpen: host.isOwnMenuOpen()) {
             // On macOS 27 the Live Activity panel shares MenuBarAgent's persistent
             // full-screen overlay. Its bounds include outside clicks too, so only
