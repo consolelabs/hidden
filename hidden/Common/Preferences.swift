@@ -380,4 +380,11 @@ enum Preferences {
             NotificationCenter.default.post(Notification(name: .prefsChanged))
         }
     }
+
+    // The height the user dragged the Settings window to, 0 when they never did.
+    // Not a setting, so nothing hears about a change.
+    static var settingsWindowHeight: Double {
+        get { AppDefaults.store.double(forKey: UserDefaults.Key.settingsWindowHeight) }
+        set { AppDefaults.store.set(newValue, forKey: UserDefaults.Key.settingsWindowHeight) }
+    }
 }

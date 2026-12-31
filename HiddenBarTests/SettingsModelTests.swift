@@ -14,6 +14,28 @@ import XCTest
 /// Mock boundary: none; pure values.
 final class SettingsModelTests: XCTestCase {
 
+    // MARK: window height
+
+    // Given no chosen height
+    // When a pane is short, long, or on a small screen
+    // Then the window is as tall as the pane, 720 pt, or the screen
+    func test_windowHeight_untouched() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 0, screen: 1000), 450)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 600), 600)
+    }
+
+    // Given a height the user dragged the window to
+    // When a pane opens
+    // Then the window has that height, but never less than untouched and never more than the screen
+    func test_windowHeight_chosen() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 500, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 600), 600)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: -5, screen: 1000), 450)
+    }
+
     // MARK: tabs per build
 
     // Given this test bundle's build flags

@@ -58,6 +58,23 @@ enum SettingsTab: String, CaseIterable {
     }
 }
 
+/// How tall the Settings window is, tab bar included.
+enum SettingsWindowHeight {
+    /// The tallest the window gets by itself, so it fits a laptop screen. The user can drag it taller.
+    static let unchosenMax: CGFloat = 720
+
+    /// The window for a pane that needs `needed`, before the user dragged anything. Also the
+    /// smallest it can be dragged to: no pane ever shows less than this.
+    static func smallest(needed: CGFloat, screen: CGFloat) -> CGFloat {
+        min(needed, unchosenMax, screen)
+    }
+
+    /// `chosen` is the height the user dragged the window to, 0 for none.
+    static func height(needed: CGFloat, chosen: CGFloat, screen: CGFloat) -> CGFloat {
+        min(max(smallest(needed: needed, screen: screen), chosen), screen)
+    }
+}
+
 /// The card at the top of General. One state at a time, most blocking first.
 enum SettingsStatus: Equatable {
     case working

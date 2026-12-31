@@ -70,7 +70,7 @@ enum MenuBarAppsPane {
 }
 
 /// Settings: a tab control at the top swaps the panes below it.
-class PreferencesWindowController: NSWindowController {
+class PreferencesWindowController: NSWindowController, NSWindowDelegate {
 
     private static var sharedInstance: PreferencesWindowController?
 
@@ -94,11 +94,15 @@ class PreferencesWindowController: NSWindowController {
     /// the old "General | About" pill. No toolbar, so no glass platters.
     let tabControl = NSSegmentedControl()
     private let paneHost = NSView()
-    private var paneHeight: NSLayoutConstraint?
     static let tabBarHeight: CGFloat = 44
-    /// The tallest the window gets. A pane that needs more scrolls inside it, in
+    /// The tallest the window gets by itself. A pane that needs more scrolls inside it, in
     /// `paneScroll`, so the window still fits a laptop screen.
-    static let maxWindowHeight: CGFloat = 720
+    static let maxWindowHeight = SettingsWindowHeight.unchosenMax
+    /// What the window can use of the screen it is on. A test puts another screen here.
+    var screenHeight: (NSWindow) -> CGFloat = { ($0.screen ?? .main)?.visibleFrame.height ?? .greatestFiniteMagnitude }
+    /// The window height that shows the whole pane.
+    private var neededHeight: CGFloat = 0
+    private var heightBeforeDrag: CGFloat = 0
     /// Holds a pane taller than the window allows; empty otherwise.
     let paneScroll = NSScrollView()
     private let paneScrollContent = TopLeftPaneContent()
@@ -111,12 +115,19 @@ class PreferencesWindowController: NSWindowController {
         self.tabs = context.visibleTabs
         let width = SettingsMetrics.contentWidth + 2 * SettingsMetrics.sideInset
         let window = SettingsWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 400),
-                                    styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+                                    styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                     backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        // Only the height can be dragged: rows hold their label left and their control right,
+        // so a wider window would only pull the two apart. No zoom and no full screen either.
+        window.collectionBehavior.insert(.fullScreenNone)
+        window.standardWindowButton(.zoomButton)?.isEnabled = false
         super.init(window: window)
+        window.delegate = self
+        NotificationCenter.default.addObserver(self, selector: #selector(fitToScreen),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
 
         tabControl.segmentCount = tabs.count
         for (index, tab) in tabs.enumerated() {
@@ -133,8 +144,6 @@ class PreferencesWindowController: NSWindowController {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
-        let height = paneHost.heightAnchor.constraint(equalToConstant: 300)
-        paneHeight = height
         NSLayoutConstraint.activate([
             tabControl.centerXAnchor.constraint(equalTo: root.centerXAnchor),
             // The titlebar is 28 pt; this centers the control on the traffic lights' row and below.
@@ -144,7 +153,6 @@ class PreferencesWindowController: NSWindowController {
             paneHost.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             paneHost.bottomAnchor.constraint(equalTo: root.bottomAnchor),
             root.widthAnchor.constraint(equalToConstant: width),
-            height,
         ])
         window.contentView = root
         select(.general, animate: false)
@@ -176,9 +184,10 @@ class PreferencesWindowController: NSWindowController {
         // Hidden in the titlebar, but still the window's name in the Window menu and to VoiceOver.
         window.title = tab.titleKey.localized
 
-        let fitting = settledFittingSize(of: controller)
-        let scrolls = fitting.height > Self.maxWindowHeight - Self.tabBarHeight
-        let size = NSSize(width: fitting.width, height: scrolls ? Self.maxWindowHeight - Self.tabBarHeight : fitting.height)
+        (controller as? SettingsPaneController)?.space = nil
+        neededHeight = Self.tabBarHeight + settledFittingSize(of: controller).height
+        // Whether it scrolls at the smallest height; dragged taller, the scroll view just stops scrolling.
+        let scrolls = neededHeight > SettingsWindowHeight.smallest(needed: neededHeight, screen: screenHeight(window))
         old.view.removeFromSuperview()
         controller.view.removeFromSuperview()
         detachPaneScroll()
@@ -191,16 +200,57 @@ class PreferencesWindowController: NSWindowController {
             host.leadingAnchor.constraint(equalTo: paneHost.leadingAnchor),
             host.trailingAnchor.constraint(equalTo: paneHost.trailingAnchor),
         ] + (scrolls ? [host.bottomAnchor.constraint(equalTo: paneHost.bottomAnchor)] : []))
-        paneHeight?.constant = size.height
+        let height = updateHeightLimits(of: window)
         // Resize around the new pane, keeping the top edge where it was.
-        let contentSize = NSSize(width: window.frame.width, height: Self.tabBarHeight + size.height)
-        let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
         var newFrame = window.frame
-        newFrame.origin.y += newFrame.height - frame.height
-        newFrame.size = frame.size
+        newFrame.origin.y += newFrame.height - height
+        newFrame.size.height = height
         window.setFrame(newFrame, display: true, animate: animate && window.isVisible)
         (controller as? SettingsPaneController)?.refreshAll()
+        givePaneItsSpace()
+        window.layoutIfNeeded()
     }
+
+    // MARK: Height
+
+    /// How far the window can be dragged on its screen with this pane. Returns the height it should have there.
+    private func updateHeightLimits(of window: NSWindow) -> CGFloat {
+        let screen = screenHeight(window)
+        window.contentMinSize = NSSize(width: window.frame.width, height: SettingsWindowHeight.smallest(needed: neededHeight, screen: screen))
+        window.contentMaxSize = NSSize(width: window.frame.width, height: screen)
+        return SettingsWindowHeight.height(needed: neededHeight, chosen: Preferences.settingsWindowHeight, screen: screen)
+    }
+
+    private func givePaneItsSpace() {
+        guard let window else { return }
+        (currentPane as? SettingsPaneController)?.space = window.frame.height - Self.tabBarHeight
+    }
+
+    /// The window moved to another screen, or its screen changed: back to the chosen height,
+    /// or as much of it as fits, and in view. The chosen height itself stays.
+    @objc func fitToScreen() {
+        guard let window, !window.inLiveResize else { return }
+        guard abs(updateHeightLimits(of: window) - window.frame.height) > 0.5 else { return }
+        select(selectedTab, animate: false)
+        if let visible = window.screen?.visibleFrame, window.frame.minY < visible.minY {
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: visible.minY))
+        }
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) { fitToScreen() }
+
+    func windowDidResize(_ notification: Notification) { givePaneItsSpace() }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        heightBeforeDrag = window?.frame.height ?? 0
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard let window, window.frame.height != heightBeforeDrag else { return }
+        Preferences.settingsWindowHeight = Double(window.frame.height)
+    }
+
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
 
     /// The pane's size once its text is in place and wrapped at the window's
     /// width, measured with the pane laid out inside the window. A fit taken
