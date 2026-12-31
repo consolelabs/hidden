@@ -340,3 +340,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "يخفي macOS هذا التطبيق لأنه يعمل من خارج /Applications. لإبقائه ظاهرًا، شغّل “إيقاف الإخفاء مؤقتًا” في «متقدم».";
 "macOS hides this app" = "يخفي macOS هذا التطبيق";
 "Show in Finder" = "إظهار في Finder";
+"The Hidden Bar arrow is not in your menu bar" = "سهم Hidden Bar غير موجود في شريط القائمة";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "في إعدادات النظام > شريط القوائم، شغّل Hidden Bar ثم افتحه مرة أخرى. إذا كان مشغّلًا بالفعل، فأنهِ التطبيقات الأخرى التي تخفي أيقونات شريط القائمة.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "في إعدادات النظام > شريط القوائم، شغّل Hidden Bar ثم اضغط ⌘Q هنا وافتحه مرة أخرى. إذا كان مشغّلًا بالفعل، فأنهِ التطبيقات الأخرى التي تخفي أيقونات شريط القائمة.";
+"Open Menu Bar Settings" = "فتح إعدادات شريط القائمة";
+"Open Hidden Bar Again" = "فتح Hidden Bar مرة أخرى";

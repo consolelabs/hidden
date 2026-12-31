@@ -71,6 +71,10 @@ protocol MenuBarEngine: AnyObject {
 
     // Puts back what `allowTemporarily` lifted. Does nothing when the bar changed since.
     func endTemporaryAllow()
+
+    // Hidden Bar itself is changing the bar, or presentation mode holds it, so an
+    // arrow without a place says nothing about macOS.
+    var isMovingItems: Bool { get }
 }
 
 extension MenuBarEngine {
@@ -84,6 +88,7 @@ extension MenuBarEngine {
     var offersShowEverything: Bool { return false }
     func allowTemporarily(_ bundle: String, completion: @escaping (PaletteLift) -> Void) { completion(.unavailable) }
     func endTemporaryAllow() {}
+    var isMovingItems: Bool { return false }
 }
 
 enum MenuBarEngineState {
@@ -168,6 +173,76 @@ enum MenuBarOrder {
     private static func origin(of item: NSStatusItem?) -> CGPoint? {
         return item?.button?.window?.frame.origin
     }
+}
+
+enum ArrowPlacement {
+    case placed
+    case missing
+    // The bar is off screen or changing: a missing place proves nothing.
+    case unknown
+
+    static func read(arrow: CGRect?, displays: [MenuBarDisplay], menuBarIsShown: Bool, isMovingItems: Bool) -> ArrowPlacement {
+        guard let arrow = arrow else { return .unknown }
+        if NativeVisibilityEngine.isPlaced(arrow: arrow, displays: displays) { return .placed }
+        return menuBarIsShown && !isMovingItems ? .missing : .unknown
+    }
+}
+
+// Tells Settings when macOS has given the arrow no place for a while: Hidden Bar
+// is off in System Settings > Menu Bar, or another app holds the hiding. It looks
+// once a second only while the arrow has no place.
+final class ArrowPlacementWatch {
+    static let shared = ArrowPlacementWatch()
+    // One look a second. Looks are counted, not time, so sleep adds nothing.
+    static let looksUntilMissing = 5
+
+    private(set) var isMissing = false
+    private var looks = 0
+    private var read: () -> ArrowPlacement = { .unknown }
+    private var timer: Timer?
+    private var moveObserver: NSObjectProtocol?
+
+    deinit {
+        timer?.invalidate()
+        moveObserver.map(NotificationCenter.default.removeObserver)
+    }
+
+    func start(arrowWindow: NSWindow?, read: @escaping () -> ArrowPlacement) {
+        self.read = read
+        moveObserver.map(NotificationCenter.default.removeObserver)
+        moveObserver = arrowWindow.map {
+            NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: $0, queue: .main) { [weak self] _ in
+                self?.check()
+            }
+        }
+        check()
+    }
+
+    // Outside the count: ends the note at once, or starts the looks.
+    func check() { update(counting: false) }
+
+    func look() { update(counting: true) }
+
+    private func update(counting: Bool) {
+        let placement = read()
+        if placement == .placed {
+            timer?.invalidate()
+            timer = nil
+        } else if timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+            timer?.tolerance = 0.2
+        }
+        if placement != .missing { looks = 0 } else if counting { looks += 1 }
+        let missing = looks >= Self.looksUntilMissing
+        guard missing != isMissing else { return }
+        isMissing = missing
+        NSLog("ArrowPlacementWatch: macOS gives the arrow \(missing ? "no place" : "a place again, or the menu bar is off screen")")
+        NotificationCenter.default.post(name: .arrowPlacementChanged, object: nil)
+    }
+}
+
+extension Notification.Name {
+    static let arrowPlacementChanged = Notification.Name("arrowPlacementChanged")
 }
 
 // The controller owns and recreates the status items; engines only borrow them.

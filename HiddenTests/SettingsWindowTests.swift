@@ -836,6 +836,28 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    // Given an arrow macOS gives no place
+    // When each build shows the note
+    // Then only the direct build offers to open Hidden Bar again; the App Store text names ⌘Q, which the app's menu has
+    func test_statusCard_arrowNote_reopensOnlyInTheDirectBuild() throws {
+        for build in [SettingsBuild.direct, .appStore] {
+            var context = fullContext(.arrowMissing)
+            context.build = build
+            let general = try XCTUnwrap(PreferencesWindowController(context: context).pane(.general) as? PreferencesViewController)
+            _ = general.view
+            let card = general.statusCard
+            XCTAssertEqual(card.title, "The Hidden Bar arrow is not in your menu bar".localized)
+            XCTAssertNil(card.buttonTitle)
+            XCTAssertEqual(card.buttonTitlesBelow, ["Open Menu Bar Settings".localized] + (build == .direct ? ["Open Hidden Bar Again".localized] : []))
+            XCTAssertEqual(card.caption.contains("⌘Q"), build == .appStore)
+        }
+        let quit = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).first { $0.keyEquivalent == "q" }
+        XCTAssertEqual(quit?.action, #selector(NSApplication.terminate(_:)))
+        let working = StatusCardView()
+        working.configure(.working, shortcut: nil, runningFolder: nil)
+        XCTAssertEqual(working.buttonTitlesBelow, [])
+    }
+
     // Given the new window's strings
     // When looking in every Localizable.strings the app ships
     // Then each locale carries them (English text for now), so none shows a raw key

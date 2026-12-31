@@ -9,14 +9,18 @@ import AppKit
 
 // The two drawn pieces of General: the status card and the menu bar preview.
 
-/// One line of state at the top of General, with at most one button.
+/// One line of state at the top of General, with a button at its end, or up to two below the text.
 final class StatusCardView: NSView {
     private let badge = StatusBadgeView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let captionLabel = SettingsForm.caption("")
     private let button = NSButton(title: "", target: nil, action: nil)
     private(set) var status: SettingsStatus = .working
+    private let buttonBelow = NSButton(title: "", target: nil, action: nil)
+    private let reopenButton = NSButton(title: "", target: nil, action: nil)
+    private lazy var buttonsBelow = NSStackView(views: [buttonBelow, reopenButton])
     var onAction: ((SettingsStatus) -> Void)?
+    var onReopen: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -24,12 +28,17 @@ final class StatusCardView: NSView {
         titleLabel.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         titleLabel.lineBreakMode = .byWordWrapping
         titleLabel.maximumNumberOfLines = 2
-        button.bezelStyle = .rounded
+        for view in [button, buttonBelow, reopenButton] {
+            view.bezelStyle = .rounded
+            view.target = self
+            view.action = #selector(buttonPressed)
+        }
         button.bezelColor = .controlAccentColor
-        button.target = self
-        button.action = #selector(buttonPressed)
+        buttonBelow.bezelColor = .controlAccentColor
+        reopenButton.action = #selector(reopenPressed)
         button.identifier = NSUserInterfaceItemIdentifier("statusCardButton")
-        let texts = NSStackView(views: [titleLabel, captionLabel])
+        let texts = NSStackView(views: [titleLabel, captionLabel, buttonsBelow])
+        texts.setCustomSpacing(9, after: captionLabel)
         texts.orientation = .vertical
         texts.alignment = .leading
         texts.spacing = 2
@@ -60,8 +69,12 @@ final class StatusCardView: NSView {
 
     var title: String { titleLabel.stringValue }
     var buttonTitle: String? { button.isHidden ? nil : button.title }
+    var caption: String { captionLabel.stringValue }
+    var buttonTitlesBelow: [String] {
+        buttonsBelow.isHidden ? [] : [buttonBelow, reopenButton].filter { !$0.isHidden }.map(\.title)
+    }
 
-    func configure(_ status: SettingsStatus, shortcut: String?, runningFolder: String?) {
+    func configure(_ status: SettingsStatus, shortcut: String?, runningFolder: String?, build: SettingsBuild = .current) {
         self.status = status
         badge.status = status
         let buttonKey: String?
@@ -88,7 +101,18 @@ final class StatusCardView: NSView {
             titleLabel.stringValue = "macOS blocks hiding on this version".localized
             captionLabel.stringValue = "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept.".localized
             buttonKey = nil
+        case .arrowMissing:
+            titleLabel.stringValue = "The Hidden Bar arrow is not in your menu bar".localized
+            // The sandbox stops the App Store build from starting itself again.
+            captionLabel.stringValue = build == .direct
+                ? "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons.".localized
+                : "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons.".localized
+            buttonBelow.title = "Open Menu Bar Settings".localized
+            reopenButton.title = "Open Hidden Bar Again".localized
+            reopenButton.isHidden = build != .direct
+            buttonKey = nil
         }
+        buttonsBelow.isHidden = status != .arrowMissing
         button.isHidden = buttonKey == nil
         button.title = buttonKey?.localized ?? ""
         needsDisplay = true
@@ -96,6 +120,10 @@ final class StatusCardView: NSView {
 
     @objc private func buttonPressed() {
         onAction?(status)
+    }
+
+    @objc private func reopenPressed() {
+        onReopen?()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -117,7 +145,7 @@ private final class StatusBadgeView: NSView {
         let symbol: String
         switch status {
         case .working: symbol = "checkmark"
-        case .needsAccessibility: symbol = "exclamationmark"
+        case .needsAccessibility, .arrowMissing: symbol = "exclamationmark"
         case .outsideApplications: symbol = "folder"
         case .appStoreOnMacOS27: symbol = "bag"
         case .macOSBlocksHiding: symbol = "eye.slash"

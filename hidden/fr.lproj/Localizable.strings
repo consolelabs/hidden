@@ -341,3 +341,8 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS masque cette app car elle s’exécute hors de /Applications. Pour la garder visible, activez « Suspendre le masquage » dans Avancé.";
 "macOS hides this app" = "macOS masque cette app";
 "Show in Finder" = "Afficher dans le Finder";
+"The Hidden Bar arrow is not in your menu bar" = "La flèche de Hidden Bar n’est pas dans votre barre des menus";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Dans Réglages Système > Barre des menus, activez Hidden Bar, puis ouvrez-le à nouveau. S’il est déjà activé, quittez les autres apps qui masquent des icônes de la barre des menus.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Dans Réglages Système > Barre des menus, activez Hidden Bar, puis appuyez ici sur ⌘Q et ouvrez-le à nouveau. S’il est déjà activé, quittez les autres apps qui masquent des icônes de la barre des menus.";
+"Open Menu Bar Settings" = "Ouvrir les réglages de la barre des menus";
+"Open Hidden Bar Again" = "Rouvrir Hidden Bar";

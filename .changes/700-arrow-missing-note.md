@@ -1,0 +1,1 @@
+- app: on macOS 26 and later, Settings says when macOS does not show the Hidden Bar arrow in the menu bar, and what to do.

@@ -338,3 +338,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "このアプリは /Applications の外から実行されているため、macOS によって非表示になります。表示したままにするには、「詳細設定」で「非表示を一時停止」をオンにしてください。";
 "macOS hides this app" = "macOS がこのアプリを非表示にしています";
 "Show in Finder" = "Finder に表示";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar の矢印がメニューバーにありません";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "システム設定 > メニューバー で Hidden Bar をオンにしてから、もう一度開いてください。すでにオンの場合は、メニューバーのアイコンを非表示にするほかのアプリを終了してください。";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "システム設定 > メニューバー で Hidden Bar をオンにしてから、ここで ⌘Q を押し、もう一度開いてください。すでにオンの場合は、メニューバーのアイコンを非表示にするほかのアプリを終了してください。";
+"Open Menu Bar Settings" = "メニューバーの設定を開く";
+"Open Hidden Bar Again" = "Hidden Bar を開き直す";

@@ -338,3 +338,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "이 앱은 /Applications 밖에서 실행되어 macOS가 숨깁니다. 계속 보이게 하려면 고급에서 “숨기기 멈추기”를 켜세요.";
 "macOS hides this app" = "macOS가 이 앱을 숨깁니다";
 "Show in Finder" = "Finder에서 보기";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar 화살표가 메뉴 막대에 없습니다";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "시스템 설정 > 메뉴 막대에서 Hidden Bar를 켠 다음 다시 여세요. 이미 켜져 있다면 메뉴 막대 아이콘을 숨기는 다른 앱을 종료하세요.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "시스템 설정 > 메뉴 막대에서 Hidden Bar를 켠 다음 여기에서 ⌘Q를 누르고 다시 여세요. 이미 켜져 있다면 메뉴 막대 아이콘을 숨기는 다른 앱을 종료하세요.";
+"Open Menu Bar Settings" = "메뉴 막대 설정 열기";
+"Open Hidden Bar Again" = "Hidden Bar 다시 열기";

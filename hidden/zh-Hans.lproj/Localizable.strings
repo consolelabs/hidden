@@ -341,3 +341,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "此 App 在 /Applications 之外运行，因此 macOS 会将其隐藏。若要让它保持可见，请在“高级”中打开“暂停隐藏”。";
 "macOS hides this app" = "macOS 会隐藏此 App";
 "Show in Finder" = "在“访达”中显示";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar 的箭头不在您的菜单栏中";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "在“系统设置”>“菜单栏”中打开 Hidden Bar，然后重新打开此 App。如果已经打开，请退出其他隐藏菜单栏图标的 App。";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "在“系统设置”>“菜单栏”中打开 Hidden Bar，然后在此处按 ⌘Q 并重新打开此 App。如果已经打开，请退出其他隐藏菜单栏图标的 App。";
+"Open Menu Bar Settings" = "打开菜单栏设置";
+"Open Hidden Bar Again" = "重新打开 Hidden Bar";

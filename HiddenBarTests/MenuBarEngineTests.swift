@@ -6420,3 +6420,64 @@ final class OSBlockedVisibilityTests: XCTestCase {
         XCTAssertFalse(engine.isHidingBlockedByOS)
     }
 }
+
+final class ArrowPlacementWatchTests: XCTestCase {
+    private let displays = MenuBarDisplay.displays(screenFrames: [CGRect(x: 0, y: 0, width: 1920, height: 1080)])
+    private let unplaced = CGRect(x: 0, y: 0, width: 32, height: 0)
+    private let inBar = CGRect(x: 1500, y: 1050, width: 32, height: 30)
+
+    private func read(_ arrow: CGRect?, shown: Bool = true, moving: Bool = false) -> ArrowPlacement {
+        ArrowPlacement.read(arrow: arrow, displays: displays, menuBarIsShown: shown, isMovingItems: moving)
+    }
+
+    // Given the frame macOS reports for an arrow it gives no place
+    // When the bar is on screen and still
+    // Then the arrow is missing; with the bar off screen or being changed nothing is known
+    func test_read_judgesOnlyABarOnScreenThatStandsStill() {
+        XCTAssertEqual(read(unplaced), .missing)
+        XCTAssertEqual(read(unplaced, shown: false), .unknown)
+        XCTAssertEqual(read(unplaced, moving: true), .unknown)
+        XCTAssertEqual(read(nil), .unknown)
+        XCTAssertEqual(read(inBar), .placed)
+        XCTAssertEqual(read(inBar.offsetBy(dx: 0, dy: 60), shown: false), .placed, "slid off the top with a hidden bar")
+    }
+
+    // Given an arrow without a place
+    // When it stays so for five looks
+    // Then the note is due, and gone at the first check that finds the arrow placed
+    func test_watch_dueAfterFiveLooks_goneAtOnceWhenPlaced() {
+        var placement = ArrowPlacement.missing
+        let watch = ArrowPlacementWatch()
+        watch.start(arrowWindow: nil) { placement }
+        for _ in 1..<ArrowPlacementWatch.looksUntilMissing { watch.look() }
+        for _ in 0..<10 { watch.check() }
+        XCTAssertFalse(watch.isMissing, "moves of the arrow's window do not count as time")
+        let due = expectation(forNotification: .arrowPlacementChanged, object: nil)
+        watch.look()
+        XCTAssertTrue(watch.isMissing)
+        wait(for: [due], timeout: 1)
+        placement = .placed
+        let gone = expectation(forNotification: .arrowPlacementChanged, object: nil)
+        watch.check()
+        XCTAssertFalse(watch.isMissing)
+        wait(for: [gone], timeout: 1)
+    }
+
+    // Given a menu bar that leaves the screen before the note is due
+    // When it comes back and the arrow still has no place
+    // Then the count starts again
+    func test_watch_offScreenBarStartsTheCountAgain() {
+        var placement = ArrowPlacement.missing
+        let watch = ArrowPlacementWatch()
+        watch.start(arrowWindow: nil) { placement }
+        for _ in 1..<ArrowPlacementWatch.looksUntilMissing { watch.look() }
+        placement = .unknown
+        for _ in 0..<20 { watch.look() }
+        XCTAssertFalse(watch.isMissing)
+        placement = .missing
+        for _ in 1..<ArrowPlacementWatch.looksUntilMissing { watch.look() }
+        XCTAssertFalse(watch.isMissing)
+        watch.look()
+        XCTAssertTrue(watch.isMissing)
+    }
+}

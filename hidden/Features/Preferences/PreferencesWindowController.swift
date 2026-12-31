@@ -50,7 +50,8 @@ struct SettingsContext {
         statusOverride ?? SettingsStatus.resolve(build: build, osMajorVersion: osMajorVersion,
                                                  runsFromApplicationsFolder: MenuBarEngineFactory.runsFromApplicationsFolder(),
                                                  accessibilityMissing: AccessibilityPermission.shared.isMissing,
-                                                 hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS)
+                                                 hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS,
+                                                 arrowIsMissing: ArrowPlacementWatch.shared.isMissing)
     }
 }
 
@@ -130,6 +131,7 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(fitToScreen),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(arrowPlacementChanged), name: .arrowPlacementChanged, object: nil)
 
         tabControl.segmentCount = tabs.count
         for (index, tab) in tabs.enumerated() {
@@ -245,6 +247,12 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         }
         guard abs(updateHeightLimits(of: window) - window.frame.height) > 0.5 else { return }
         select(selectedTab, animate: false, fittingTo: visibleFrame(window))
+    }
+
+    /// The note about a missing arrow makes General taller or shorter while the window is open.
+    @objc private func arrowPlacementChanged() {
+        guard let window, window.isVisible, selectedTab == .general else { return }
+        select(.general, animate: false, fittingTo: visibleFrame(window))
     }
 
     func windowDidChangeScreen(_ notification: Notification) { fitToScreen() }
