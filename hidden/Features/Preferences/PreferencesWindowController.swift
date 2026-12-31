@@ -50,7 +50,8 @@ struct SettingsContext {
         statusOverride ?? SettingsStatus.resolve(build: build, osMajorVersion: osMajorVersion,
                                                  runsFromApplicationsFolder: MenuBarEngineFactory.runsFromApplicationsFolder(),
                                                  accessibilityMissing: AccessibilityPermission.shared.isMissing,
-                                                 hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS)
+                                                 hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS,
+                                                 arrowIsMissing: ArrowPlacementWatch.shared.isMissing)
     }
 }
 

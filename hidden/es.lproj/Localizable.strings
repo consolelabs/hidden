@@ -339,3 +339,8 @@ Pasos para ver los iconos siempre ocultos:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS oculta esta app porque se ejecuta desde fuera de /Applications. Para que siga visible, activa «Pausar la ocultación» en Avanzado.";
 "macOS hides this app" = "macOS oculta esta app";
 "Show in Finder" = "Mostrar en el Finder";
+"The Hidden Bar arrow is not in your menu bar" = "La flecha de Hidden Bar no está en tu barra de menús";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar, pulsa ⌘Q aquí y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";
+"Open Menu Bar Settings" = "Abrir ajustes de la barra de menús";
+"Open Hidden Bar Again" = "Volver a abrir Hidden Bar";

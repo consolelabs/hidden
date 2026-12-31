@@ -340,3 +340,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS skriva ovu aplikaciju jer radi izvan mape /Applications. Da ostane vidljiva, uključi „Pauziraj skrivanje” u odjeljku Napredno.";
 "macOS hides this app" = "macOS skriva ovu aplikaciju";
 "Show in Finder" = "Prikaži u Finderu";
+"The Hidden Bar arrow is not in your menu bar" = "Strelica programa Hidden Bar nije u tvojoj traci izbornika";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "U Postavkama sustava > Traka s izbornicima uključi Hidden Bar, zatim ga ponovno otvori. Ako je već uključen, zatvori druge aplikacije koje skrivaju ikone u traci izbornika.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "U Postavkama sustava > Traka s izbornicima uključi Hidden Bar, zatim ovdje pritisni ⌘Q i ponovno ga otvori. Ako je već uključen, zatvori druge aplikacije koje skrivaju ikone u traci izbornika.";
+"Open Menu Bar Settings" = "Otvori postavke trake izbornika";
+"Open Hidden Bar Again" = "Ponovno otvori Hidden Bar";

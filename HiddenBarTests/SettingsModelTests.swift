@@ -149,6 +149,24 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue([SettingsStatus.needsAccessibility, .outsideApplications, .appStoreOnMacOS27, .macOSBlocksHiding].allSatisfy(\.isWarning))
     }
 
+    // Given an arrow macOS gives no place
+    // When the card is chosen
+    // Then the note wins over the cards the user can act on, and a version that cannot hide wins over the note
+    func test_statusCard_arrowNoteReplacesEveryCardButABlockedVersion() {
+        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false, blocked: Bool = false) -> SettingsStatus {
+            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications,
+                                   accessibilityMissing: axMissing, hidingBlockedByOS: blocked, arrowIsMissing: true)
+        }
+        XCTAssertEqual(status(.direct, 27), .arrowMissing)
+        XCTAssertEqual(status(.direct, 27, inApplications: false, axMissing: true), .arrowMissing)
+        XCTAssertEqual(status(.direct, 27, blocked: true), .macOSBlocksHiding)
+        XCTAssertEqual(status(.appStore, 27), .appStoreOnMacOS27)
+        XCTAssertEqual(status(.direct, 26), .arrowMissing)
+        XCTAssertEqual(status(.appStore, 26), .arrowMissing)
+        XCTAssertEqual(status(.direct, 15), .working, "no Menu Bar page in System Settings before macOS 26")
+        XCTAssertTrue(SettingsStatus.arrowMissing.isWarning)
+    }
+
     // Given Hidden Bar opened from a translocated or temporary path
     // When the status card names the folder it runs from
     // Then it says "a temporary folder", not the random folder name ("d.")

@@ -341,3 +341,8 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS bu uygulamayı gizliyor çünkü /Applications dışından çalışıyor. Görünür kalması için Gelişmiş bölümünde “gizlemeyi duraklat” seçeneğini açın.";
 "macOS hides this app" = "macOS bu uygulamayı gizliyor";
 "Show in Finder" = "Finder’da Göster";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar oku menü çubuğunuzda değil";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Sistem Ayarları > Menü Çubuğu bölümünde Hidden Bar’ı açın, ardından uygulamayı yeniden başlatın. Zaten açıksa menü çubuğu simgelerini gizleyen diğer uygulamalardan çıkın.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Sistem Ayarları > Menü Çubuğu bölümünde Hidden Bar’ı açın, ardından burada ⌘Q tuşlarına basıp uygulamayı yeniden başlatın. Zaten açıksa menü çubuğu simgelerini gizleyen diğer uygulamalardan çıkın.";
+"Open Menu Bar Settings" = "Menü Çubuğu Ayarlarını Aç";
+"Open Hidden Bar Again" = "Hidden Bar’ı Yeniden Başlat";

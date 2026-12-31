@@ -133,15 +133,19 @@ enum SettingsStatus: Equatable {
     case appStoreOnMacOS27
     /// macOS refused the restriction hiding needs; no setting changes that.
     case macOSBlocksHiding
+    /// macOS gives the arrow no place in the menu bar.
+    case arrowMissing
 
     static func resolve(build: SettingsBuild, osMajorVersion: Int,
                         runsFromApplicationsFolder: Bool, accessibilityMissing: Bool,
-                        hidingBlockedByOS: Bool = false) -> SettingsStatus {
-        guard osMajorVersion >= 27 else { return .working }
+                        hidingBlockedByOS: Bool = false, arrowIsMissing: Bool = false) -> SettingsStatus {
+        // Before macOS 26 System Settings has no Menu Bar page to send the user to.
+        guard osMajorVersion >= 27 else { return arrowIsMissing && osMajorVersion == 26 ? .arrowMissing : .working }
         if build == .appStore { return .appStoreOnMacOS27 }
         // Only a refusal that already happened is known, so it outranks the checks
         // that would have stopped a collapse before macOS was asked.
         if hidingBlockedByOS { return .macOSBlocksHiding }
+        if arrowIsMissing { return .arrowMissing }
         // Outside /Applications macOS 27 hides nothing even with the permission,
         // and moving the app can reset the grant, so the move comes first.
         if !runsFromApplicationsFolder { return .outsideApplications }

@@ -340,3 +340,8 @@ Các bước xem biểu tượng luôn ẩn:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS ẩn ứng dụng này vì nó chạy từ bên ngoài /Applications. Để nó luôn hiển thị, hãy bật “Tạm dừng ẩn” trong Nâng cao.";
 "macOS hides this app" = "macOS ẩn ứng dụng này";
 "Show in Finder" = "Hiển thị trong Finder";
+"The Hidden Bar arrow is not in your menu bar" = "Mũi tên của Hidden Bar không có trên thanh menu của bạn";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Trong Cài đặt Hệ thống > Thanh menu, hãy bật Hidden Bar rồi mở lại ứng dụng. Nếu đã bật sẵn, hãy thoát các ứng dụng khác đang ẩn biểu tượng trên thanh menu.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Trong Cài đặt Hệ thống > Thanh menu, hãy bật Hidden Bar, nhấn ⌘Q tại đây rồi mở lại ứng dụng. Nếu đã bật sẵn, hãy thoát các ứng dụng khác đang ẩn biểu tượng trên thanh menu.";
+"Open Menu Bar Settings" = "Mở cài đặt Thanh menu";
+"Open Hidden Bar Again" = "Mở lại Hidden Bar";

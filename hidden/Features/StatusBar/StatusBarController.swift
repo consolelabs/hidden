@@ -195,6 +195,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.addObserver(self, selector: #selector(refreshArrow), name: .arrowStyleChanged, object: nil)
         watchAccessibilityPermission()
         startArrivals()
+        watchArrowPlacement()
         #if DEBUG
         installDebugHooks()
         #endif
@@ -426,6 +427,16 @@ class StatusBarController: MenuBarItemProvider {
         presentationController?.syncMirror()
         #endif
         collapseMenuBar(automatic: Preferences.isAutoHide)
+    }
+
+    // Settings says so when macOS gives the arrow no place. A test host's bar is not judged.
+    private func watchArrowPlacement() {
+        guard AppDefaults.allowsHostSideEffects else { return }
+        ArrowPlacementWatch.shared.start(arrowWindow: btnExpandCollapse.button?.window) { [weak self] in
+            guard let self = self else { return .unknown }
+            return ArrowPlacement.read(arrow: self.btnExpandCollapse.button?.window?.frame, displays: MenuBarDisplay.current(),
+                                       menuBarIsShown: ScreenGeometry.isMenuBarShown(), isMovingItems: self.menuBarEngine.isMovingItems)
+        }
     }
 
     // macOS 27: Preferences shows the missing permission, and a grant hides at

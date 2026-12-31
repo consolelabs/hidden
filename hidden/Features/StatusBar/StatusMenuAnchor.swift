@@ -39,6 +39,14 @@ struct ScreenGeometry: Equatable {
         return true
     }
 
+    /// Whether a menu bar is on screen now. Any full-screen app counts as no,
+    /// also with a second display: a notch leaves the same gap as a bar.
+    static func isMenuBarShown() -> Bool {
+        let hiding: NSApplication.PresentationOptions = [.fullScreen, .autoHideMenuBar, .hideMenuBar]
+        return NSApp.currentSystemPresentationOptions.isDisjoint(with: hiding) && !isSystemMenuBarAutoHidden()
+            && current().contains { $0.menuBarHeight() > 0 }
+    }
+
     /// Always-floored menu bar height on this display, even when
     /// `visibleFrame == frame` (auto-hide or a slid-down bar in full-screen).
     /// Used by callers that only act on an already-shown bar or popup
