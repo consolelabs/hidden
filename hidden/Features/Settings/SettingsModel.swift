@@ -87,8 +87,7 @@ enum HiddenByMacOS: Equatable {
         case .movable:
             return "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section.".localized
         case .helper:
-            return String(format: "macOS hides this app because it runs from outside /Applications. Only “%@” in Advanced keeps it visible, and then nothing is hidden while it runs.".localized,
-                          "Pause hiding while macOS shows Now Playing, Focus and similar items".localized)
+            return "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.".localized
         }
     }
 }

@@ -36,7 +36,7 @@ final class SettingsModelTests: XCTestCase {
         let movable = HiddenByMacOS.movable(URL(fileURLWithPath: "/a.app")).note, helper = HiddenByMacOS.helper(URL(fileURLWithPath: "/a")).note
         XCTAssertTrue(movable.contains("Move it there"))
         XCTAssertFalse(helper.contains("Move"))
-        XCTAssertTrue(helper.contains("Pause hiding while macOS shows Now Playing"))
+        XCTAssertTrue(helper.contains("Pause hiding"))
     }
 
     // MARK: tabs per build

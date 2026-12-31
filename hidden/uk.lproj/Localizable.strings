@@ -336,6 +336,6 @@
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ця версія macOS не дозволяє Hidden Bar приховувати значки в рядку меню, тому всі значки залишаються видимими. Ваші налаштування збережено.";
 "New icons hidden: %d" = "Приховані нові значки: %d";
 "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS приховує цю програму, бо її немає в папці «Програми» (/Applications). Перемістіть її туди й відкрийте знову, щоб вибрати її розділ.";
-"macOS hides this app because it runs from outside /Applications. Only “%@” in Advanced keeps it visible, and then nothing is hidden while it runs." = "macOS приховує цю програму, бо вона працює поза /Applications. Лише «%@» у розділі «Додатково» залишає її видимою, і тоді нічого не приховується, поки вона працює.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS приховує цю програму, бо вона працює поза /Applications. Щоб вона залишалася видимою, увімкніть «Призупиняти приховування» у розділі «Додатково».";
 "macOS hides this app" = "macOS приховує цю програму";
 "Show in Finder" = "Показати у Finder";
