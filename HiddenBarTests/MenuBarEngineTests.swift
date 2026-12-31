@@ -3821,6 +3821,49 @@ final class NotificationCenterSessionTests: XCTestCase {
         XCTAssertFalse(session.isActive)
     }
 
+    // The clock is a toggle: a second press while the panel is still on its way
+    // closes it again (#674).
+    func testSlowPanelIsNotPressedShut() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        time.advance(to: 0.33)
+        presses[0].finished(.noPanel)
+        time.advance(to: 0.9)
+        panelOpen = true
+        time.advance(to: 5)
+        XCTAssertEqual(log, ["expand", "press"], "pressed once, and the bar stays while the panel is open")
+        XCTAssertTrue(session.isActive)
+        panelOpen = false
+        time.advance(to: 5.2)
+        XCTAssertEqual(log, ["expand", "press", "collapse"])
+    }
+
+    // No press went out because Accessibility did not answer in time: the click
+    // is not lost, and the bar does not flash for nothing (#674).
+    func testClockThatCouldNotBeLookedUpIsTriedAgain() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        time.advance(to: 0.53)
+        presses[0].finished(.noClock)
+        time.advance(to: 0.7)
+        XCTAssertEqual(presses.map(\.mode), [.restoreAfterPress, .restoreAfterPress])
+        panelOpen = true
+        presses.last?.finished(.panelShown)
+        time.advance(to: 3)
+        XCTAssertEqual(log, ["expand", "press", "press"])
+    }
+
+    func testClockThatIsNotThereIsGivenUpAfterTwoMoreTries() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        for step in 1...5 {
+            presses.last?.finished(.noClock)
+            time.advance(to: Double(step))
+        }
+        XCTAssertEqual(log, ["expand", "press", "press", "press", "collapse"])
+        XCTAssertFalse(session.isActive)
+    }
+
     func testRetryThatOpensThePanelWaitsForItToClose() {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
