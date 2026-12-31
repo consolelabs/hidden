@@ -6442,6 +6442,18 @@ final class ArrowPlacementWatchTests: XCTestCase {
         XCTAssertEqual(read(inBar.offsetBy(dx: 0, dy: 60), shown: false), .placed, "slid off the top with a hidden bar")
     }
 
+    // Given an arrow macOS moved into its « button, parked off screen at (0, -30)
+    // When a second display lies below the main one, so that point is on it
+    // Then the arrow counts as placed: this note's advice would be wrong
+    func test_read_anArrowInTheOverflowButtonIsNotMissing() {
+        let parked = CGRect(x: 0, y: -30, width: 32, height: 30)
+        let stacked = MenuBarDisplay.displays(screenFrames: [CGRect(x: 0, y: 0, width: 1920, height: 1080), CGRect(x: 0, y: -900, width: 1600, height: 900)])
+        for screens in [displays, stacked, []] {
+            XCTAssertEqual(ArrowPlacement.read(arrow: parked, displays: screens, menuBarIsShown: true, isMovingItems: false), .placed)
+        }
+        XCTAssertEqual(ArrowPlacement.read(arrow: unplaced, displays: stacked, menuBarIsShown: true, isMovingItems: false), .missing)
+    }
+
     // Given an arrow without a place
     // When it stays so for five looks
     // Then the note is due, and gone at the first check that finds the arrow placed

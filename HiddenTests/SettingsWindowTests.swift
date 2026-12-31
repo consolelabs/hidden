@@ -836,6 +836,60 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    // Given General on a Mac where it needs no scrolling, with Settings open, then closed
+    // When the note about the arrow comes, and goes
+    // Then the window has the height the pane needs each time
+    func test_arrowNote_fitsTheOpenWindow() throws { try checkArrowNoteFits(open: true) }
+    func test_arrowNote_fitsTheClosedWindow() throws { try checkArrowNoteFits(open: false) }
+
+    private func checkArrowNoteFits(open: Bool) throws {
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.settingsWindowHeight)
+        var context = fullContext(nil)
+        context.build = .appStore
+        context.osMajorVersion = 26
+        context.hasNotch = false
+        let controller = PreferencesWindowController(context: context)
+        controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
+        controller.select(.general, animate: false)
+        let window = try XCTUnwrap(controller.window)
+        if open { window.orderFront(nil) }
+        var placement = ArrowPlacement.missing
+        let watch = ArrowPlacementWatch.shared
+        watch.start(arrowWindow: nil) { placement }
+        defer {
+            placement = .placed
+            watch.check()
+            window.orderOut(nil)
+        }
+        func check(_ status: SettingsStatus) throws -> CGFloat {
+            let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
+            XCTAssertEqual(general.statusCard.status, status)
+            XCTAssertNil(controller.paneScroll.documentView, "negative control: a pane that scrolls keeps its height")
+            window.layoutIfNeeded()
+            XCTAssertEqual(window.frame.height, PreferencesWindowController.tabBarHeight + general.view.fittingSize.height, accuracy: 1, "\(status)")
+            return window.frame.height
+        }
+        let before = try check(.working)
+        for _ in 0..<ArrowPlacementWatch.looksUntilMissing { watch.look() }
+        XCTAssertGreaterThan(try check(.arrowMissing), before + 20)
+        placement = .placed
+        watch.check()
+        XCTAssertEqual(try check(.working), before, accuracy: 1)
+    }
+
+    // Given "Show this window when Hidden Bar opens" off
+    // When the user opens Hidden Bar again
+    // Then Settings shows only while its note says the arrow is missing
+    func test_reopen_showsSettingsOnlyWhileTheArrowNoteIsUp() {
+        Preferences.isShowPreference = false
+        for status in [SettingsStatus.arrowMissing, .working, .needsAccessibility, .outsideApplications, .appStoreOnMacOS27, .macOSBlocksHiding] {
+            var shown = false
+            let leftToAppKit = AppDelegate.handleReopen(status: status) { shown = true }
+            XCTAssertEqual(shown, status == .arrowMissing, "\(status)")
+            XCTAssertEqual(leftToAppKit, status != .arrowMissing, "\(status)")
+        }
+    }
+
     // Given an arrow macOS gives no place
     // When each build shows the note
     // Then only the direct build offers to open Hidden Bar again; the App Store text names ⌘Q, which the app's menu has

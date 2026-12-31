@@ -104,6 +104,19 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         #endif
     }
     
+    // Opening Hidden Bar again shows Settings while its note says the arrow is
+    // missing: without the arrow there is no other way in.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Self.handleReopen(status: SettingsContext.live.status) {
+            PreferencesWindowController.shared.select(.general, animate: false)
+            Util.showPrefWindow()
+        }
+    }
+
+    static func handleReopen(status: SettingsStatus, showSettings: () -> Void) -> Bool {
+        return true
+    }
+
     func openPreferencesIfNeeded() {
         if Preferences.isShowPreference {
             Util.showPrefWindow()
