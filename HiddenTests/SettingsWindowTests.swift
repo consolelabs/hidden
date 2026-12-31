@@ -878,6 +878,111 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(clip.bounds.minY, end, accuracy: 1)
     }
 
+    private func setArrowMissing(_ missing: Bool) {
+        ArrowPlacementWatch.shared.start(arrowWindow: nil) { missing ? .missing : .placed }
+        if missing { (0..<ArrowPlacementWatch.looksUntilMissing).forEach { _ in ArrowPlacementWatch.shared.look() } }
+    }
+
+    // Given the window dragged so tall that General fits without scrolling, by 10 pt or by 200 pt
+    // When the note about the arrow comes, the user goes to the end of the pane, and the note goes
+    // Then the window keeps its height, every row can be reached, and the pane is back at the top with no gap
+    func test_arrowNote_cutsNothingInAWindowDraggedTall() throws {
+        defer { setArrowMissing(false) }
+        for spare in [CGFloat(10), 200] {
+            var context = fullContext(nil)
+            context.osMajorVersion = 26
+            AppDefaults.store.removeObject(forKey: UserDefaults.Key.settingsWindowHeight)
+            let controller = PreferencesWindowController(context: context)
+            windows.append(controller)
+            controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 3000) }
+            controller.select(.general, animate: false)
+            let window = try XCTUnwrap(controller.window), root = try XCTUnwrap(window.contentView)
+            let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
+            let clip = controller.paneScroll.contentView
+            let tall = PreferencesWindowController.tabBarHeight + general.view.fittingSize.height + spare
+            try drag(controller, to: tall)
+            window.orderFront(nil)
+            defer { window.orderOut(nil) }
+
+            func check(_ status: SettingsStatus, _ step: String) throws {
+                window.layoutIfNeeded()
+                let name = "\(step), \(spare) pt to spare"
+                XCTAssertEqual(general.statusCard.status, status, name)
+                XCTAssertEqual(window.frame.height, tall, accuracy: 0.5, name)
+                XCTAssertEqual(general.view.frame.height, general.view.fittingSize.height, accuracy: 1, "\(name): the pane is squeezed or stretched")
+                // The clip view ends at the window's edge and the pane can be scrolled through it to its last point.
+                XCTAssertEqual(clip.convert(clip.bounds, to: root).minY, 0, accuracy: 0.5, name)
+                let content = try XCTUnwrap(controller.paneScroll.documentView)
+                XCTAssertEqual(content.frame.height, general.view.frame.height, accuracy: 1, name)
+                clip.scroll(to: clip.constrainBoundsRect(NSRect(x: 0, y: 10_000, width: clip.bounds.width, height: clip.bounds.height)).origin)
+                XCTAssertGreaterThanOrEqual(clip.bounds.maxY, content.frame.maxY - 0.5, "\(name): the end can not be reached")
+            }
+            func assertAtTop(_ step: String) {
+                let gap = root.bounds.height - general.view.convert(general.view.bounds, to: root).maxY
+                XCTAssertEqual(gap, PreferencesWindowController.tabBarHeight, accuracy: 0.5, "\(step), \(spare) pt to spare: the pane is not at the top")
+            }
+            try check(.working, "before")
+            assertAtTop("before")
+            let before = general.view.frame.height
+            setArrowMissing(true)
+            try check(.arrowMissing, "note")
+            let grown = general.view.frame.height - before
+            XCTAssertGreaterThan(grown, 20)
+            XCTAssertEqual(clip.bounds.minY, max(0, grown - spare), accuracy: 1, "the note asks for scrolling only where the room ends")
+            setArrowMissing(false)
+            window.layoutIfNeeded()
+            assertAtTop("after")
+            try check(.working, "after")
+            assertAtTop("after, at the end")
+        }
+    }
+
+    // Given a Mac that always shows scroll bars, and the note in the direct build with its two buttons
+    // When the card carries the texts of each language the app ships
+    // Then both buttons have the width they need, side by side inside the card, and no text is cut
+    func test_arrowNote_buttonsFitInEveryLanguage() throws {
+        let controller = PreferencesWindowController(context: fullContext(.arrowMissing))
+        windows.append(controller)
+        controller.select(.general, animate: false)
+        let window = try XCTUnwrap(controller.window)
+        forceAlwaysVisibleScrollers(in: try XCTUnwrap(window.contentView))
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        let keys = ["Open Menu Bar Settings", "Open Hidden Bar Again"]
+        let buttons = try keys.map { key in
+            try XCTUnwrap(Self.subviews(of: card).compactMap { $0 as? NSButton }.first { $0.title == key.localized })
+        }
+        let labels = Self.subviews(of: card).compactMap { $0 as? NSTextField }
+        let labelKeys = try labels.map { label in
+            try XCTUnwrap(["The Hidden Bar arrow is not in your menu bar",
+                           "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons."]
+                .first { $0.localized == label.stringValue })
+        }
+        XCTAssertEqual(labels.count, 2)
+        let languages = Bundle.main.localizations.filter { $0 != "Base" }
+        XCTAssertGreaterThanOrEqual(languages.count, 16)
+        for language in languages {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language))
+            let table = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+            for (button, key) in zip(buttons, keys) { button.title = try XCTUnwrap(table[key], "\(language): \(key)") }
+            for (label, key) in zip(labels, labelKeys) { label.stringValue = try XCTUnwrap(table[key], "\(language): \(key)") }
+            window.layoutIfNeeded()
+            window.layoutIfNeeded()
+            XCTAssertLessThan(card.frame.width, SettingsMetrics.contentWidth, "negative control: the scroll bar takes room")
+            let frames = buttons.map { $0.convert($0.bounds, to: card) }
+            for (button, frame) in zip(buttons, frames) {
+                XCTAssertGreaterThanOrEqual(frame.width, button.intrinsicContentSize.width - 0.5, "\(language): \(button.title) is cut")
+                XCTAssertGreaterThanOrEqual(frame.minX, 14, language)
+                XCTAssertLessThanOrEqual(frame.maxX, card.bounds.width - 14, "\(language): \(button.title) leaves the card")
+            }
+            XCTAssertFalse(frames[0].intersects(frames[1]), "\(language): the buttons overlap")
+            for label in labels {
+                let needed = try XCTUnwrap(label.cell).cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: .greatestFiniteMagnitude)).height
+                XCTAssertLessThanOrEqual(needed, label.frame.height + 0.5, "\(language): \(label.stringValue) is cut")
+                XCTAssertLessThanOrEqual(label.convert(label.bounds, to: card).maxX, card.bounds.width - 13.5, language)
+            }
+        }
+    }
+
     // Given "Show this window when Hidden Bar opens" off
     // When the user opens Hidden Bar again
     // Then Settings shows only while its note says the arrow is missing
