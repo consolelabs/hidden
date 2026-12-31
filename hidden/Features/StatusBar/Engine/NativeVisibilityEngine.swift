@@ -52,6 +52,9 @@ import AppKit
 //   Preferences option, on by default). Hiding is never blocked: apps such as
 //   dictation tools keep the microphone open all day, so a collapse while
 //   capture continues hides as usual, and only the next start expands again.
+// - It hides AirDrop's Accept and Decline banner as well (#699). With "Show all
+//   icons during AirDrop" on, the bar opens for the transfer and then goes back
+//   to how it was.
 // - Presentation mode (F4) is a second allow-list held through the same
 //   restriction: every app hidden, or the hidden section shown minus the
 //   sensitive apps. Every change to what is held goes through `hold(whenBar:)`
@@ -93,6 +96,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private let visibility: NativeVisibilityProviding
     private let clock: MenuBarClockProviding
     private let captureActivity: CaptureActivityMonitoring
+    private let airDropActivity: AirDropActivityMonitoring
     private let ownBundleIdentifier: String?
     private let itemFrame: (NSStatusItem) -> CGRect?
     private let displays: () -> [MenuBarDisplay]
@@ -138,6 +142,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // already running at launch is not a start.
     private var isCaptureActive: Bool
     private let expandsWhenCaptureStarts: () -> Bool
+    private let showsBarDuringAirDrop: () -> Bool
+    // The bar to go back to after the AirDrop it was opened for.
+    private var barBeforeAirDrop: MenuBarEngineState?
+    // The AirDrop in progress opened the bar. It does so once: a bar the user
+    // closes after that stays closed.
+    private var hasShownAirDrop = false
+    private var missedAirDropPoll = false
     private let sensitiveApps: () -> Set<String>
     private var presentation = PresentationState()
     private var seenPhase: PresentationPhase = .off
@@ -248,6 +259,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
          visibility: NativeVisibilityProviding = NativeVisibilityBridge(),
          clock: MenuBarClockProviding = SystemMenuBarClock(),
          captureActivity: CaptureActivityMonitoring = NoCaptureActivity(),
+         airDropActivity: AirDropActivityMonitoring = NoAirDropActivity(),
          ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
          itemFrame: @escaping (NSStatusItem) -> CGRect? = { $0.button?.window?.frame },
          displays: @escaping () -> [MenuBarDisplay] = MenuBarDisplay.current,
@@ -257,6 +269,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
          pausesHidingForUnkeepableItems: @escaping () -> Bool = { false },
          defersAuthorizationPrompt: @escaping () -> Bool = { false },
          expandsWhenCaptureStarts: @escaping () -> Bool = { true },
+         showsBarDuringAirDrop: @escaping () -> Bool = { false },
          sensitiveApps: @escaping () -> Set<String> = { [] },
          terminationNotifications: NotificationCenter = .default,
          sectionMemory: MenuBarSectionMemory = InMemorySectionMemory(),
@@ -281,8 +294,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
         self.visibility = visibility
         self.clock = clock
         self.captureActivity = captureActivity
+        self.airDropActivity = airDropActivity
         isCaptureActive = captureActivity.isActive
         self.expandsWhenCaptureStarts = expandsWhenCaptureStarts
+        self.showsBarDuringAirDrop = showsBarDuringAirDrop
         self.sensitiveApps = sensitiveApps
         self.ownBundleIdentifier = ownBundleIdentifier
         self.itemFrame = itemFrame
@@ -493,7 +508,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     private func applyExpandedPresentation() {
         if isHidingBlockedByOS { return revealAll() }
         let presenting = holdsPresentationList
-        guard hidesAlwaysHiddenSection || presenting, visibility.isAvailable, runsFromApplicationsFolder() else {
+        guard (hidesAlwaysHiddenSection && barBeforeAirDrop == nil) || presenting, visibility.isAvailable, runsFromApplicationsFolder() else {
             return revealAll()
         }
         guard inventory.isAuthorized else {
@@ -802,6 +817,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 }
                 old?.invalidate()
                 self.watchClock()
+                self.watchAirDrop()
                 completion(true)
                 self.scheduleHeldClockClick()
             case .failure(let error):
@@ -921,6 +937,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
         assertion?.invalidate()
         assertion = nil
         watchClock()
+        watchAirDrop()
     }
 
     // A start expands the bar the way the arrow does (state, arrow, auto-hide),
@@ -934,11 +951,58 @@ final class NativeVisibilityEngine: MenuBarEngine {
         isCaptureActive = isActive
         guard isActive, expandsWhenCaptureStarts() else { return }
         NSLog("NativeVisibility: a microphone or camera turned on; showing the whole menu bar once")
+        showWholeBar()
+    }
+
+    private func showWholeBar() {
         if state == .collapsed {
             if let expandBar = expandBarForCapture { expandBar() } else { expand() }
         }
         if state == .expanded {
             revealAll()
+        }
+    }
+
+    // Polls only while a restriction hides the banner, or until an AirDrop that
+    // opened the bar is over. The controller calls this too, for a flip of the switch.
+    func watchAirDrop() {
+        let enabled = !presentation.isOn && showsBarDuringAirDrop()
+        if !enabled { hasShownAirDrop = false }
+        let watches = barBeforeAirDrop != nil || (enabled && (assertion != nil || hasShownAirDrop))
+        guard watches != (airDropActivity.onPoll != nil) else { return }
+        airDropActivity.onPoll = watches ? { [weak self] in self?.pollAirDrop() } : nil
+    }
+
+    private func pollAirDrop() {
+        // With the switch off, only retry a restore that was waiting for a menu.
+        let active = showsBarDuringAirDrop() ? airDropActivity.isActive : false
+        // Give a failed read one retry, without leaving always-hidden icons exposed indefinitely.
+        if active == nil, hasShownAirDrop, !missedAirDropPoll {
+            missedAirDropPoll = true
+            return
+        }
+        missedAirDropPoll = false
+        if active != true {
+            guard hasShownAirDrop || barBeforeAirDrop != nil else { return }
+            hasShownAirDrop = false
+            restoreBarAfterAirDrop()
+            watchAirDrop()
+        } else if !hasShownAirDrop, !presentation.isOn, state != .calibrating, inFlightHold == nil {
+            // Let a collapse or icon search finish before releasing its restriction.
+            hasShownAirDrop = true
+            barBeforeAirDrop = barBeforeAirDrop ?? state
+            showWholeBar()
+        }
+    }
+
+    // A bar in use is left alone; the next poll tries again.
+    private func restoreBarAfterAirDrop() {
+        guard let before = barBeforeAirDrop, !isBarInUse() else { return }
+        barBeforeAirDrop = nil
+        if before == .collapsed {
+            if let collapseBar = collapseBar { collapseBar() } else { collapse { _ in } }
+        } else if state == .expanded {
+            applyExpandedPresentation()
         }
     }
 
@@ -958,6 +1022,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // The controller's expand for a microphone or camera turning on, which must
     // not take focus from the app that turned it on.
     var expandBarForCapture: (() -> Void)?
+    // The controller's reasons not to close the bar now (the pointer, an open menu).
+    var isBarInUse: () -> Bool = { false }
     // A collapse in flight ignores every other collapse, so one macOS never
     // answers (the section read or the restriction) would leave the arrow and
     // auto-collapse dead (#523, #524). Past this the engine gives up and shows
@@ -998,6 +1064,12 @@ final class NativeVisibilityEngine: MenuBarEngine {
         },
         collapse: { [weak self] in
             guard let self = self else { return }
+            // Notification Center opened a collapsed bar. If AirDrop still
+            // needs it open, pass the collapse on to the end of the transfer.
+            if self.barBeforeAirDrop != nil {
+                self.barBeforeAirDrop = .collapsed
+                return
+            }
             if let collapseBar = self.collapseBar { collapseBar() } else { self.collapse { _ in } }
         })
 
@@ -1041,9 +1113,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
         return holdsPresentationList && sensitiveApps().contains(bundle)
     }
 
-    // Auto-collapse waits while Notification Center, opened from the clock, is open.
+    // Auto-collapse waits while Notification Center, opened from the clock, is open,
+    // and while an AirDrop it was opened for is in progress.
     var defersAutoCollapse: Bool {
-        return notificationCenter.isActive
+        return notificationCenter.isActive || (hasShownAirDrop && barBeforeAirDrop != nil)
     }
 
     // The last read, plus apps an overflowing menu bar left out of it.
@@ -1063,6 +1136,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
     var onUserChangedBar: (() -> Void)?
 
     func userChangedBar() {
+        barBeforeAirDrop = nil
+        watchAirDrop()
         // The user's own expand or collapse ends the palette's lift: its app must
         // not ride along in every list after this (the session, which stops
         // restoring, never calls endTemporaryAllow).
@@ -1636,6 +1711,9 @@ final class NativeVisibilityEngine: MenuBarEngine {
         let phase = currentPhase()
         scheduleResumeCheck()
         guard phase != previous else { return }
+        // A presentation decides what shows, so an AirDrop no longer puts the bar back.
+        barBeforeAirDrop = nil
+        watchAirDrop()
         seenPhase = phase
         NSLog("NativeVisibility: presentation mode \(previous) -> \(phase)")
         onPresentationChange?(phase)
@@ -1668,12 +1746,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // the app that uses it, so it is lifted once.
     private func liftForCapture() {
         NSLog("NativeVisibility: presentation mode paused: a microphone or camera is on; showing the whole menu bar")
-        if state == .collapsed {
-            if let expandBar = expandBarForCapture { expandBar() } else { expand() }
-        }
-        if state == .expanded {
-            revealAll()
-        }
+        showWholeBar()
     }
 
     // Capture goes quiet before the resume delay ends, so no event follows it.

@@ -101,6 +101,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | Advanced | Make room for icons while they are shown: the app turns "regular" while expanded, so the frontmost app's menus give way | `useFullStatusBarOnExpandEnabled` |
 | Advanced | Right-click on the arrow: Show menu (default) or Show always-hidden icons, which moves the menu to Option-right-click | `rightClickAction` (`showMenu`, `showAlwaysHidden`) |
 | Advanced (notch Macs) | Reach icons behind the camera notch | `notchOverflowEnabled` |
+| Advanced (macOS 27, direct) | Show all icons during AirDrop: opens the bar so you can accept or decline a request, then restores it. Sending also reveals all icons, including always-hidden ones. Off by default | `showBarDuringAirDrop` |
 | Advanced (macOS 27, direct) | Pause hiding while macOS shows Now Playing, Focus and similar items: macOS 27 hides these items whenever an app hides icons, so while one shows, Hidden Bar hides nothing | `pauseHidingForUnkeepableItems` |
 | About (direct) | Check for updates automatically, Check for Updates… | Sparkle's `SUEnableAutomaticChecks` |
 
@@ -212,6 +213,7 @@ This change affects every menu bar app on your Mac and requires logging out and 
 | Nothing hides on a macOS 27 beta | Known (issue #360); the menu bar re-architecture broke the hiding mechanism, fix under investigation |
 | A new or just-updated app's icon shows up already hidden | macOS 26 and earlier, or the App Store build: expected, see "Why new icons start hidden" below; ⌘-drag it to the right of the separator once. macOS 27 direct build: new and relaunched apps start visible (Pinned sections, beta) |
 | An app jumps into the hidden section by itself (BitBar, SwiftBar) | macOS 27 direct build: in Settings > Icons, tick "Ignore drags" on that app; it then keeps the section you picked |
+| An incoming AirDrop shows no Accept or Decline (macOS 27 direct build) | macOS hides the banner while an app hides icons. Turn on Settings > Advanced > "Show all icons during AirDrop" |
 | An app set to Visible (iStat Menus, or an app run from `~/Applications` or Downloads) still disappears when the bar collapses (macOS 27 direct build) | macOS hides apps that run from outside `/Applications`, whatever Hidden Bar allows. Move the app into `/Applications` and relaunch it. iStat Menus keeps its menu bar part in Application Support, so for it only Settings > Advanced > "Pause hiding while macOS shows Now Playing, Focus and similar items" helps, and then nothing hides while iStat runs. See [macOS 27 known limits](macos27-known-limits.md) |
 | Date disappears from the clock when collapsed (macOS 26 and earlier) | The collapsed bar takes the space macOS measures; set System Settings > Control Center > Clock > Show date to Always. macOS 27 with the direct build is not affected |
 

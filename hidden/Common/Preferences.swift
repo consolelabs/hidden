@@ -329,6 +329,16 @@ enum Preferences {
         }
     }
 
+    // macOS 27, direct build: open the bar while an AirDrop is in progress, so its
+    // Accept and Decline show (#699). Off by default: always-hidden icons show too.
+    static var showBarDuringAirDrop: Bool {
+        get { AppDefaults.store.bool(forKey: UserDefaults.Key.showBarDuringAirDrop) }
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.showBarDuringAirDrop)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
+    }
+
     // macOS 27, direct build: expand the bar once when a microphone or camera
     // turns on, so the capsule naming the app shows. On by default.
     static var showWholeBarWhenCaptureStarts: Bool {

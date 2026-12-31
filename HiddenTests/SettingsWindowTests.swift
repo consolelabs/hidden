@@ -33,6 +33,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.notchOverflowEnabled,             // Enable Notch Overflow (notch Macs)
         UserDefaults.Key.pauseHidingForUnkeepableItems,    // macOS 27 direct only
         UserDefaults.Key.showWholeBarWhenCaptureStarts,    // macOS 27 direct only
+        UserDefaults.Key.showBarDuringAirDrop,             // macOS 27 direct only
         UserDefaults.Key.doublePressRevealsSystemOverflow, // Also open « on a double click, macOS 27 direct only
         UserDefaults.Key.pinnedSectionsEnabled,            // Pinned sections (beta), macOS 27 direct only
         UserDefaults.Key.presentationAutoMirrorEnabled,    // Presentation mode: turn on while a display is mirrored, macOS 27 direct only
@@ -324,6 +325,7 @@ final class SettingsWindowTests: XCTestCase {
         context.build = .appStore
         let views = allViews(PreferencesWindowController(context: context))
         for key in [UserDefaults.Key.pauseHidingForUnkeepableItems, UserDefaults.Key.showWholeBarWhenCaptureStarts,
+                    UserDefaults.Key.showBarDuringAirDrop,
                     UserDefaults.Key.doublePressRevealsSystemOverflow, UserDefaults.Key.pinnedSectionsEnabled,
                     UserDefaults.Key.revealOnEmptyClickEnabled, UserDefaults.Key.newAppDefaultSection,
                     UserDefaults.Key.findHiddenIconShortcut, UserDefaults.Key.presentationAutoMirrorEnabled,
