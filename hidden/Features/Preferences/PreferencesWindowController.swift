@@ -30,6 +30,7 @@ struct SettingsContext {
     var osMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     var hasNotch: Bool = NotchOverflowController.hasNotch
     var permission: PermissionWording = .current
+    var accessibilityIsMissing: () -> Bool = { AccessibilityPermission.shared.isMissing }
     var statusOverride: SettingsStatus?
     /// Draw the preview with this always-hidden state instead of the stored one.
     var previewAlwaysHidden: Bool?
@@ -50,7 +51,7 @@ struct SettingsContext {
     var status: SettingsStatus {
         statusOverride ?? SettingsStatus.resolve(build: build, osMajorVersion: osMajorVersion,
                                                  runsFromApplicationsFolder: MenuBarEngineFactory.runsFromApplicationsFolder(),
-                                                 accessibilityMissing: AccessibilityPermission.shared.isMissing,
+                                                 accessibilityMissing: accessibilityIsMissing(),
                                                  hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS,
                                                  arrowIsMissing: ArrowPlacementWatch.shared.isMissing,
                                                  nothingIsHidden: nothingIsHidden)

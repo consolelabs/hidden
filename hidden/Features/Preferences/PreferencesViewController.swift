@@ -123,17 +123,22 @@ class PreferencesViewController: SettingsPaneController {
         refreshAll()
         // The first hidden app changes the card while the window is open.
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
-        if !context.usesNativeEngine {
-            NotificationCenter.default.addObserver(self, selector: #selector(windowMoved), name: NSWindow.didMoveNotification, object: nil)
-        }
     }
 
-    // An icon dragged across the separator moves Hidden Bar's own items, the only sign of it on the
-    // separator engine. Read once they stand still.
-    @objc private func windowMoved(_ notification: Notification) {
-        guard (notification.object as? NSWindow)?.level == .statusBar else { return }
-        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(refreshAll), object: nil)
-        perform(#selector(refreshAll), with: nil, afterDelay: 0.5)
+    // With the separator engine nothing tells the app that an icon came to the hidden side, so the
+    // card looks again while it is on screen.
+    private var statusTimer: Timer?
+
+    private func watchHiddenSide() {
+        guard !context.usesNativeEngine, statusTimer == nil else { return }
+        statusTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            guard let self, self.view.window?.isVisible == true else {
+                timer.invalidate()
+                self?.statusTimer = nil
+                return
+            }
+            if self.context.status != self.statusCard.status { self.refreshStatus() }
+        }
     }
 
     // macOS follows the system language already; this is the override for the
@@ -315,6 +320,7 @@ class PreferencesViewController: SettingsPaneController {
         super.viewWillAppear()
         ArrowPlacementWatch.shared.check()
         refreshAll()
+        watchHiddenSide()
     }
 
     private func refreshStatus() {

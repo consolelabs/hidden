@@ -928,11 +928,12 @@ final class SettingsWindowTests: XCTestCase {
     // When the first app is hidden, and shown again
     // Then the card changes at once
     func test_nothingHidden_cardFollowsTheFirstHiddenApp() throws {
-        try XCTSkipIf(AccessibilityPermission.shared.isMissing, "macOS 27 without the permission shows that card")
         Preferences.pinnedSectionsEnabled = true
         let pinned = UserDefaultsPinnedSections()
         pinned.sections = ["com.test.a": .visible]
-        let controller = PreferencesWindowController(context: fullContext(nil))
+        var context = fullContext(nil)
+        context.accessibilityIsMissing = { false }
+        let controller = PreferencesWindowController(context: context)
         windows.append(controller)
         let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
         XCTAssertEqual(card.status, .nothingHidden)
@@ -940,6 +941,30 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(card.status, .working)
         PinnedSectionEdits.set(.visible, for: "com.test.a", in: pinned)
         XCTAssertEqual(card.status, .nothingHidden)
+    }
+
+    // Given General on screen with the separator engine, where macOS tells the app nothing about other icons
+    // When an icon comes to the hidden side
+    // Then the card changes by itself within a few seconds
+    func test_nothingHidden_separatorEngineLooksAgain() throws {
+        let before = HiddenSide.isEmpty
+        var isEmpty = true
+        HiddenSide.isEmpty = { isEmpty }
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.window?.orderFront(nil)
+        defer {
+            HiddenSide.isEmpty = before
+            controller.window?.orderOut(nil)
+        }
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        XCTAssertEqual(card.status, .nothingHidden)
+        isEmpty = false
+        let end = Date().addingTimeInterval(6)
+        while card.status != .working, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        XCTAssertEqual(card.status, .working)
     }
 
     // Given Settings open on General, scrolled to its end, in the build with the fewest rows
