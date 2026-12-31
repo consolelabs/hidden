@@ -173,8 +173,7 @@ final class SystemOverflowNotice {
     // The run loop block does not.
     private func present() {
         RunLoop.main.perform(inModes: [.default]) { [weak self] in
-            self?.runAlert(Self.makeAlert(title: "Your menu bar is full".localized,
-                                          text: "macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow.".localized))
+            self?.runAlert(Self.makeArrowAlert(shortcut: Preferences.globalKey?.description))
             self?.policy.recordShown()
             self?.isChecking = false
         }
@@ -188,6 +187,13 @@ final class SystemOverflowNotice {
             self?.runAlert(Self.makeExpandAlert())
             self?.isCheckingExpand = false
         }
+    }
+
+    /// `shortcut` is nil when the user has set none.
+    static func makeArrowAlert(shortcut: String?) -> NSAlert {
+        makeAlert(title: "Your menu bar is full".localized,
+                  text: shortcut.map { String(format: "macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow.".localized, $0) }
+                      ?? "macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow.".localized)
     }
 
     static func makeExpandAlert() -> NSAlert {

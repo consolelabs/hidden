@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Postavke …";
 "Toggle Auto Collapse" = "Uklj/Isklj automatsko sklapanje";
-"Enable Auto Collapse" = "Uključi automatsko sklapanje";
-"Disable Auto Collapse" = "Isključi automatsko sklapanje";
+"Hide Icons Again Automatically" = "Automatski ponovno sakrij ikone";
 "Quit" = "Zatvori program";
 "Set Shortcut" = "Postavi prečac";
 "Show Notch Items" = "Prikaži stavke iza ureza";
@@ -112,7 +110,7 @@
 "Each preview shows the arrow with icons hidden, then shown." = "Svaki pregled prikazuje strelicu sa skrivenim, a zatim s prikazanim ikonama.";
 "Show this window when Hidden Bar opens" = "Prikaži ovaj prozor kad se Hidden Bar otvori";
 "Make room for icons while they are shown" = "Oslobodi mjesto za ikone dok su prikazane";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Skriva izbornike aplikacije koju koristiš dok su skrivene ikone prikazane, kako bi stalo više ikona.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Skriva izbornike aplikacije koju koristiš dok su skrivene ikone prikazane, kako bi stalo više ikona. Hidden Bar se tada prikazuje u Docku i postaje aktivna aplikacija.";
 "Reach icons behind the camera notch" = "Dosegni ikone iza ureza kamere";
 "Right-click the arrow to list icons the notch covers." = "Desni klik na strelicu prikazuje popis ikona koje urez prekriva.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Pauziraj skrivanje dok macOS prikazuje „Trenutno se reproducira”, „Fokus” i slične stavke";
@@ -133,7 +131,8 @@
 "Updates come from the Mac App Store." = "Ažuriranja dolaze iz trgovine Mac App Store.";
 "Help and feedback" = "Pomoć i povratne informacije";
 "Report a problem" = "Prijavi problem";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "Na GitHubu. Navedi verziju sustava macOS i koju verziju programa Hidden Bar koristiš.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Otvara obrazac na GitHubu s već upisanim verzijama. Sve vidiš prije slanja.";
+"What macOS 27 does not allow" = "Što macOS 27 ne dopušta";
 "Email" = "E-pošta";
 "Source code" = "Izvorni kôd";
 "Free and open source, MIT license." = "Besplatno i otvorenog koda, MIT licenca.";
@@ -171,7 +170,8 @@
 "Visible" = "Vidljivo";
 "Show Everything" = "Prikaži sve";
 "Your menu bar is full" = "Traka izbornika je puna";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS je premjestio strelicu aplikacije Hidden Bar u gumb «. Klikni « za pristup strelici ili upotrijebi tipkovnički prečac aplikacije Hidden Bar. Da strelica ostane vidljiva, premjesti neke ikone lijevo od strelice.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS je premjestio strelicu aplikacije Hidden Bar u gumb «. Klikni « za pristup strelici ili pritisni %@. Da strelica ostane vidljiva, premjesti neke ikone lijevo od strelice.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS je premjestio strelicu aplikacije Hidden Bar u gumb «. Klikni « za pristup strelici. Da strelica ostane vidljiva, premjesti neke ikone lijevo od strelice.";
 "Some icons are in the « button" = "Neke ikone su u gumbu «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Neke ikone ne stanu u traku izbornika pa ih je macOS premjestio u vlastiti gumb «. Klikni « da ih vidiš. Da oslobodiš mjesto, premjesti ikone koje rijetko koristiš u uvijek skriveni odjeljak.";
 "Also used by %@" = "Prečac koristi i %@";
@@ -219,7 +219,8 @@
 "No hidden icon matches \"%@\"" = "Nijedna skrivena ikona ne odgovara \"%@\"";
 "Nothing is hidden right now" = "Trenutačno ništa nije skriveno";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Drži ⌘ i povuci ikonu lijevo od strelice ili odaberi odjeljke u Postavkama.";
-"Open Menu Bar Apps" = "Otvori aplikacije trake izbornika";
+"Open Icons" = "Otvori Ikone";
+"Open Settings" = "Otvori Postavke";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Čita koje su aplikacije u traci izbornika i otvara njihove izbornike. Nikad ne čita što je na tvojem zaslonu.";
 "%@ can't be opened from here" = "%@ se ne može otvoriti odavde";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS skriva Fokus, Siri i Trenutno se reproducira kad god Hidden Bar skriva ikone. Klikni strelicu da prikažeš sve.";
