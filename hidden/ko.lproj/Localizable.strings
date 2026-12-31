@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "설정...";
 "Toggle Auto Collapse" = "자동 숨기기 켜기/끄기";
-"Enable Auto Collapse" = "자동 숨기기 켜기";
-"Disable Auto Collapse" = "자동 숨기기 끄기";
+"Hide Icons Again Automatically" = "자동으로 아이콘 다시 숨기기";
 "Quit" = "종료";
 "macOS 27: get the working version..." = "macOS 27: 동작하는 버전 받기...";
 "Hidden Bar cannot hide icons on macOS 27" = "Hidden Bar가 macOS 27에서 아이콘을 숨길 수 없습니다";
@@ -139,7 +137,7 @@
 "Each preview shows the arrow with icons hidden, then shown." = "미리보기마다 아이콘을 숨겼을 때와 보일 때의 화살표를 보여 줍니다.";
 "Show this window when Hidden Bar opens" = "Hidden Bar를 열 때 이 창 보기";
 "Make room for icons while they are shown" = "아이콘이 보이는 동안 자리 만들기";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "숨긴 아이콘이 보이는 동안 사용 중인 앱의 메뉴를 가려서 아이콘이 더 많이 들어가게 합니다.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "숨긴 아이콘이 보이는 동안 사용 중인 앱의 메뉴를 가려서 아이콘이 더 많이 들어가게 합니다. 그동안 Hidden Bar가 Dock에 나타나고 활성 앱이 됩니다.";
 "Reach icons behind the camera notch" = "카메라 노치 뒤 아이콘 보기";
 "Right-click the arrow to list icons the notch covers." = "화살표를 우클릭하면 노치에 가려진 아이콘 목록이 나옵니다.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "macOS가 지금 재생 중, 집중 모드 같은 항목을 보이는 동안 숨기기 멈추기";
@@ -160,7 +158,8 @@
 "Updates come from the Mac App Store." = "업데이트는 Mac App Store에서 받습니다.";
 "Help and feedback" = "도움말 및 의견";
 "Report a problem" = "문제 신고";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "GitHub에서 받습니다. macOS 버전과 사용 중인 Hidden Bar 종류를 적어 주세요.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "버전이 미리 채워진 양식을 GitHub에서 엽니다. 제출하기 전에 모든 내용을 볼 수 있습니다.";
+"What macOS 27 does not allow" = "macOS 27에서 허용되지 않는 것";
 "Email" = "이메일";
 "Source code" = "소스 코드";
 "Free and open source, MIT license." = "무료 오픈 소스, MIT 라이선스.";
@@ -198,7 +197,8 @@
 "Visible" = "보임";
 "Show Everything" = "모두 보기";
 "Your menu bar is full" = "메뉴 막대가 꽉 찼습니다";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS가 Hidden Bar 화살표를 « 버튼 안으로 옮겼습니다. «를 클릭하거나 Hidden Bar 단축키를 쓰세요. 화살표가 계속 보이게 하려면 아이콘 몇 개를 화살표 왼쪽으로 옮기세요.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS가 Hidden Bar 화살표를 « 버튼 안으로 옮겼습니다. «를 클릭하거나 %@ 키를 누르세요. 화살표가 계속 보이게 하려면 아이콘 몇 개를 화살표 왼쪽으로 옮기세요.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS가 Hidden Bar 화살표를 « 버튼 안으로 옮겼습니다. «를 클릭하면 나타납니다. 화살표가 계속 보이게 하려면 아이콘 몇 개를 화살표 왼쪽으로 옮기세요.";
 "Some icons are in the « button" = "일부 아이콘이 « 버튼 안에 있습니다";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "메뉴 막대에 다 들어가지 않는 아이콘은 macOS가 자체 « 버튼 안으로 옮겼습니다. «를 클릭하면 보입니다. 자리를 만들려면 자주 안 쓰는 아이콘을 항상 숨김 구역으로 옮기세요.";
 "Also used by %@" = "%@에서도 사용 중";
@@ -244,7 +244,8 @@
 "No hidden icon matches \"%@\"" = "\"%@\"와(과) 맞는 숨긴 아이콘이 없습니다";
 "Nothing is hidden right now" = "지금은 아무것도 숨기지 않았습니다";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "⌘를 누른 채 아이콘을 화살표 왼쪽으로 끌거나, 설정에서 구역을 고르세요.";
-"Open Menu Bar Apps" = "메뉴 막대 앱 열기";
+"Open Icons" = "아이콘 탭 열기";
+"Open Settings" = "설정 열기";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "메뉴 막대에 어떤 앱이 있는지 읽고 그 메뉴를 엽니다. 화면 내용은 절대 읽지 않습니다.";
 "%@ can't be opened from here" = "여기서는 %@을(를) 열 수 없습니다";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "Hidden Bar가 아이콘을 숨길 때마다 macOS가 집중 모드, Siri, 지금 재생 중도 숨깁니다. 화살표를 클릭하면 모두 보입니다.";

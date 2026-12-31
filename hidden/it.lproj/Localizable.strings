@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Preferenze...";
 "Toggle Auto Collapse" = "Contrazione automatica";
-"Enable Auto Collapse" = "Abilita contrazione automatica";
-"Disable Auto Collapse" = "Disabilita contrazione automatica";
+"Hide Icons Again Automatically" = "Nascondi di nuovo le icone automaticamente";
 "Quit" = "Chiudi";
 "Set Shortcut" = "Imposta scorciatoia";
 "Show Notch Items" = "Mostra elementi dietro il notch";
@@ -114,7 +112,7 @@ Passi per mostrare le icone sempre nascoste:
 "Each preview shows the arrow with icons hidden, then shown." = "Ogni anteprima mostra la freccia con le icone nascoste e poi mostrate.";
 "Show this window when Hidden Bar opens" = "Mostra questa finestra all’apertura di Hidden Bar";
 "Make room for icons while they are shown" = "Libera spazio per le icone mentre sono mostrate";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Nasconde i menu dell’app che stai usando mentre le icone nascoste sono mostrate, così ne entrano di più.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Nasconde i menu dell’app che stai usando mentre le icone nascoste sono mostrate, così ne entrano di più. Hidden Bar appare allora nel Dock e diventa l’app attiva.";
 "Reach icons behind the camera notch" = "Raggiungi le icone dietro il notch della fotocamera";
 "Right-click the arrow to list icons the notch covers." = "Clicca con il tasto destro sulla freccia per elencare le icone coperte dal notch.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Sospendi il nascondimento mentre macOS mostra In riproduzione, Focus e simili";
@@ -135,7 +133,8 @@ Passi per mostrare le icone sempre nascoste:
 "Updates come from the Mac App Store." = "Gli aggiornamenti arrivano dal Mac App Store.";
 "Help and feedback" = "Aiuto e feedback";
 "Report a problem" = "Segnala un problema";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "Su GitHub. Indica la tua versione di macOS e quale Hidden Bar usi.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Apre un modulo su GitHub con le tue versioni già compilate. Vedi tutto prima di inviarlo.";
+"What macOS 27 does not allow" = "Cosa non consente macOS 27";
 "Email" = "Email";
 "Source code" = "Codice sorgente";
 "Free and open source, MIT license." = "Gratuita e open source, licenza MIT.";
@@ -173,7 +172,8 @@ Passi per mostrare le icone sempre nascoste:
 "Visible" = "Visibile";
 "Show Everything" = "Mostra tutto";
 "Your menu bar is full" = "La tua barra dei menu è piena";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS ha spostato la freccia di Hidden Bar nel pulsante «. Clicca su « per raggiungerla, oppure usa la scorciatoia di Hidden Bar. Per tenere la freccia in vista, sposta alcune icone a sinistra della freccia.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS ha spostato la freccia di Hidden Bar nel pulsante «. Clicca su « per raggiungerla, oppure premi %@. Per tenere la freccia in vista, sposta alcune icone a sinistra della freccia.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS ha spostato la freccia di Hidden Bar nel pulsante «. Clicca su « per raggiungerla. Per tenere la freccia in vista, sposta alcune icone a sinistra della freccia.";
 "Some icons are in the « button" = "Alcune icone sono nel pulsante «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Alcune icone non entrano nella barra dei menu, quindi macOS le ha spostate nel suo pulsante «. Clicca su « per vederle. Per fare spazio, sposta le icone che usi di rado nella sezione sempre nascosta.";
 "Also used by %@" = "Usata anche da %@";
@@ -221,7 +221,8 @@ Passi per mostrare le icone sempre nascoste:
 "No hidden icon matches \"%@\"" = "Nessuna icona nascosta corrisponde a \"%@\"";
 "Nothing is hidden right now" = "Al momento non è nascosto nulla";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Tieni premuto ⌘ e trascina un’icona a sinistra della freccia, oppure scegli le sezioni in Impostazioni.";
-"Open Menu Bar Apps" = "Apri app della barra dei menu";
+"Open Icons" = "Apri Icone";
+"Open Settings" = "Apri Impostazioni";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Legge quali app sono nella barra dei menu e ne apre i menu. Non legge mai ciò che c’è sullo schermo.";
 "%@ can't be opened from here" = "Impossibile aprire %@ da qui";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS nasconde Focus, Siri e In riproduzione ogni volta che Hidden Bar nasconde le icone. Clicca sulla freccia per mostrare tutto.";

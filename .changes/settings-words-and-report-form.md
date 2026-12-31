@@ -1,0 +1,3 @@
+- app: the arrow's menu says "Settings…" with Command-Comma, and one item with a check mark, "Hide Icons Again Automatically", replaces Enable and Disable Auto Collapse.
+- app: "Report a problem" in About opens a form on GitHub with your macOS and Hidden Bar versions filled in, and About links to the page of what macOS 27 does not allow.
+- app: the search panel has buttons that open Icons and Settings, the note for a full menu bar names your keyboard shortcut only when you set one, and "Make room for icons" says that Hidden Bar then shows in the Dock.

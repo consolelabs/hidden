@@ -37,6 +37,7 @@ final class PalettePanelTests: XCTestCase {
         var moves: [String] = []
         var accessibilityOpened = 0
         var appsOpened = 0
+        var settingsOpened = 0
 
         var host: PaletteHost {
             PaletteHost(environment: { [unowned self] in environment },
@@ -44,6 +45,7 @@ final class PalettePanelTests: XCTestCase {
                         open: { [unowned self] bundle, done in opened.append(bundle); finish = done },
                         move: { [unowned self] section, bundle in moves.append("\(bundle)=\(section)") },
                         openAccessibilitySettings: { [unowned self] in accessibilityOpened += 1 },
+                        openSettings: { [unowned self] in settingsOpened += 1 },
                         openMenuBarApps: { [unowned self] in appsOpened += 1 })
         }
     }
@@ -269,11 +271,14 @@ final class PalettePanelTests: XCTestCase {
     // Given an engine that cannot lift one app
     // When the host answers unavailable
     // Then the palette says Hidden Bar is not hiding icons
-    func test_engineUnavailable_showsTheEdgeState() {
+    func test_engineUnavailable_showsTheEdgeStateAndOpensSettings() throws {
         palette.show()
         palette.perform(.open)
         fake.finish?(.unavailable)
         XCTAssertTrue(texts.contains("Hidden Bar is not hiding icons right now"))
+        try XCTUnwrap(buttons().first { $0.title == "Open Settings" }).performClick(nil)
+        XCTAssertEqual(fake.settingsOpened, 1)
+        XCTAssertFalse(palette.isVisible)
     }
 
     // Given no Accessibility
@@ -291,12 +296,12 @@ final class PalettePanelTests: XCTestCase {
 
     // Given every app visible
     // When the palette opens
-    // Then "nothing is hidden" with a button to Menu Bar Apps
+    // Then "nothing is hidden" with a button to Icons
     func test_nothingHidden_buttonOpensMenuBarApps() throws {
         catalog.record(layout: MenuBarLayout(sections: ["com.paste": .visible, "com.1password": .visible, "com.amphetamine": .visible]), inventory: [])
         palette.show()
         XCTAssertTrue(texts.contains("Nothing is hidden right now"))
-        let button = try XCTUnwrap(buttons().first { $0.title == "Open Menu Bar Apps" })
+        let button = try XCTUnwrap(buttons().first { $0.title == "Open Icons" })
         button.performClick(nil)
         XCTAssertEqual(fake.appsOpened, 1)
     }

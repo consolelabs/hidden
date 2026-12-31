@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "تفضيلات...";
 "Toggle Auto Collapse" = "بدل حالة الطي التلقائي";
-"Enable Auto Collapse" = "مكن الطي التلقائي";
-"Disable Auto Collapse" = "عطل الطي التلقائي";
+"Hide Icons Again Automatically" = "إخفاء الأيقونات مجددًا تلقائيًا";
 "Quit" = "إنهاء";
 "Set Shortcut" = "عين اختصارا";
 "Show Notch Items" = "إظهار عناصر الشق";
@@ -113,7 +111,7 @@
 "Each preview shows the arrow with icons hidden, then shown." = "تعرض كل معاينة السهم والأيقونات مخفية، ثم ظاهرة.";
 "Show this window when Hidden Bar opens" = "إظهار هذه النافذة عند فتح Hidden Bar";
 "Make room for icons while they are shown" = "توفير مساحة للأيقونات أثناء عرضها";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "يخفي قوائم التطبيق الذي تستخدمه أثناء عرض الأيقونات المخفية، لتتسع لأيقونات أكثر.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "يخفي قوائم التطبيق الذي تستخدمه أثناء عرض الأيقونات المخفية، لتتسع لأيقونات أكثر. يظهر Hidden Bar عندئذٍ في Dock ويصبح التطبيق النشط.";
 "Reach icons behind the camera notch" = "الوصول إلى الأيقونات خلف شق الكاميرا";
 "Right-click the arrow to list icons the notch covers." = "انقر بالزر الأيمن على السهم لعرض قائمة الأيقونات التي يغطيها الشق.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "إيقاف الإخفاء مؤقتًا أثناء إظهار macOS لـ “قيد التشغيل الآن” و“التركيز” وعناصر مشابهة";
@@ -134,7 +132,8 @@
 "Updates come from the Mac App Store." = "تأتي التحديثات من Mac App Store.";
 "Help and feedback" = "المساعدة والملاحظات";
 "Report a problem" = "الإبلاغ عن مشكلة";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "على GitHub. يرجى ذكر إصدار macOS الذي تستخدمه ونسخة Hidden Bar التي تستخدمها.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "يفتح نموذجًا على GitHub بإصداراتك معبأة مسبقًا. ترى كل شيء قبل إرساله.";
+"What macOS 27 does not allow" = "ما لا يسمح به macOS 27";
 "Email" = "البريد الإلكتروني";
 "Source code" = "الشفرة المصدرية";
 "Free and open source, MIT license." = "مجاني ومفتوح المصدر، بترخيص MIT.";
@@ -172,7 +171,8 @@
 "Visible" = "ظاهر";
 "Show Everything" = "إظهار كل شيء";
 "Your menu bar is full" = "شريط القائمة ممتلئ";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "نقل macOS سهم Hidden Bar إلى الزر «. انقر على « للوصول إليه، أو استخدم اختصار Hidden Bar. لإبقاء السهم ظاهرًا، انقل بعض الأيقونات إلى يمين السهم.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "نقل macOS سهم Hidden Bar إلى الزر «. انقر على « للوصول إليه، أو اضغط %@. لإبقاء السهم ظاهرًا، انقل بعض الأيقونات إلى يمين السهم.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "نقل macOS سهم Hidden Bar إلى الزر «. انقر على « للوصول إليه. لإبقاء السهم ظاهرًا، انقل بعض الأيقونات إلى يمين السهم.";
 "Some icons are in the « button" = "بعض الأيقونات في الزر «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "لا تتسع بعض الأيقونات في شريط القائمة، فنقلها macOS إلى الزر « الخاص به. انقر على « لرؤيتها. لتوفير مساحة، انقل الأيقونات التي نادرًا ما تستخدمها إلى القسم المخفي دائمًا.";
 "Also used by %@" = "يستخدمه أيضًا %@";
@@ -220,7 +220,8 @@
 "No hidden icon matches \"%@\"" = "لا توجد أيقونة مخفية تطابق \"%@\"";
 "Nothing is hidden right now" = "لا شيء مخفي حاليًا";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "استمر بالضغط على ⌘ واسحب أيقونة إلى يمين السهم، أو اختر الأقسام في الإعدادات.";
-"Open Menu Bar Apps" = "فتح تطبيقات شريط القائمة";
+"Open Icons" = "فتح الأيقونات";
+"Open Settings" = "فتح الإعدادات";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "يقرأ أي التطبيقات موجودة في شريط القائمة ويفتح قوائمها. ولا يقرأ أبدًا ما يظهر على شاشتك.";
 "%@ can't be opened from here" = "لا يمكن فتح %@ من هنا";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "يخفي macOS “التركيز” وSiri و“قيد التشغيل الآن” كلما أخفى Hidden Bar الأيقونات. انقر على السهم لإظهار كل شيء.";

@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Réglages...";
 "Toggle Auto Collapse" = "Activer la réduction automatique";
-"Enable Auto Collapse" = "Activer la réduction automatique";
-"Disable Auto Collapse" = "Désactiver la réduction automatique";
+"Hide Icons Again Automatically" = "Masquer à nouveau les icônes automatiquement";
 "Quit" = "Quitter";
 "Set Shortcut" = "Définir un raccourci";
 "Show Notch Items" = "Afficher les éléments sous l’encoche";
@@ -31,7 +29,6 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Show all icons while macOS would also hide one right of the arrow" = "Afficher toutes les icônes lorsque macOS en masquerait aussi une à droite de la flèche";
 "Check for Updates..." = "Rechercher des mises à jour...";
 "Automatically check for updates" = "Rechercher automatiquement les mises à jour";
-"Disable Auto Collapse" = "Désactiver la réduction automatique";
 "Arrow style" = "Style de la flèche";
 "Arrow" = "Flèche";
 "Chevron" = "Chevron";
@@ -114,7 +111,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Each preview shows the arrow with icons hidden, then shown." = "Chaque aperçu montre la flèche avec les icônes masquées, puis affichées.";
 "Show this window when Hidden Bar opens" = "Afficher cette fenêtre à l’ouverture de Hidden Bar";
 "Make room for icons while they are shown" = "Faire de la place aux icônes lorsqu’elles sont affichées";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Masque les menus de l’app que vous utilisez lorsque les icônes masquées sont affichées, pour que plus d’icônes tiennent.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Masque les menus de l’app que vous utilisez lorsque les icônes masquées sont affichées, pour que plus d’icônes tiennent. Hidden Bar apparaît alors dans le Dock et devient l’app active.";
 "Reach icons behind the camera notch" = "Accéder aux icônes derrière l’encoche de la caméra";
 "Right-click the arrow to list icons the notch covers." = "Faites un clic droit sur la flèche pour lister les icônes que l’encoche recouvre.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Suspendre le masquage lorsque macOS affiche Lecture en cours, Concentration et éléments similaires";
@@ -135,7 +132,8 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Updates come from the Mac App Store." = "Les mises à jour proviennent du Mac App Store.";
 "Help and feedback" = "Aide et commentaires";
 "Report a problem" = "Signaler un problème";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "Sur GitHub. Indiquez votre version de macOS et la version de Hidden Bar que vous utilisez.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Ouvre un formulaire sur GitHub où vos versions sont déjà remplies. Vous voyez tout avant de l’envoyer.";
+"What macOS 27 does not allow" = "Ce que macOS 27 ne permet pas";
 "Email" = "E-mail";
 "Source code" = "Code source";
 "Free and open source, MIT license." = "Libre et open source, licence MIT.";
@@ -173,7 +171,8 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Visible" = "Visible";
 "Show Everything" = "Tout afficher";
 "Your menu bar is full" = "Votre barre des menus est pleine";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS a déplacé la flèche de Hidden Bar dans le bouton «. Cliquez sur « pour y accéder, ou utilisez le raccourci de Hidden Bar. Pour garder la flèche visible, déplacez quelques icônes à gauche de la flèche.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS a déplacé la flèche de Hidden Bar dans le bouton «. Cliquez sur « pour y accéder, ou appuyez sur %@. Pour garder la flèche visible, déplacez quelques icônes à gauche de la flèche.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS a déplacé la flèche de Hidden Bar dans le bouton «. Cliquez sur « pour y accéder. Pour garder la flèche visible, déplacez quelques icônes à gauche de la flèche.";
 "Some icons are in the « button" = "Certaines icônes sont dans le bouton «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Certaines icônes ne tiennent pas dans la barre des menus, donc macOS les a déplacées dans son propre bouton «. Cliquez sur « pour les voir. Pour faire de la place, déplacez les icônes que vous utilisez rarement dans la section toujours masquée.";
 "Also used by %@" = "Également utilisé par %@";
@@ -221,7 +220,8 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "No hidden icon matches \"%@\"" = "Aucune icône masquée ne correspond à \"%@\"";
 "Nothing is hidden right now" = "Rien n’est masqué pour le moment";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Maintenez ⌘ et faites glisser une icône à gauche de la flèche, ou choisissez des sections dans les Réglages.";
-"Open Menu Bar Apps" = "Ouvrir les apps de la barre des menus";
+"Open Icons" = "Ouvrir Icônes";
+"Open Settings" = "Ouvrir les Réglages";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Elle lit quelles apps se trouvent dans la barre des menus et ouvre leurs menus. Elle ne lit jamais le contenu de votre écran.";
 "%@ can't be opened from here" = "%@ ne peut pas être ouverte d’ici";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS masque Concentration, Siri et Lecture en cours chaque fois que Hidden Bar masque des icônes. Cliquez sur la flèche pour tout afficher.";

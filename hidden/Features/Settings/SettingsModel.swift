@@ -186,7 +186,7 @@ enum PreviewBoundary: Equatable {
 
 /// One popup for the old "Automatically hide icon after" checkbox and its
 /// delay popup. "Never" turns isAutoHide off and keeps the stored delay, so the
-/// menu's "Enable Auto Collapse" still comes back with the delay the user had.
+/// menu's "Hide Icons Again Automatically" still comes back with the delay the user had.
 enum AutoHideChoice: Equatable {
     case never
     case after(seconds: Double)
