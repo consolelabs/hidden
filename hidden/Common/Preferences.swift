@@ -24,8 +24,8 @@ enum Preferences {
         }
     }
     
-    /// The global shortcut that opens the type-to-find palette. Unset means the
-    /// feature is off; the registry binds it, so setting it needs no other call.
+    /// The global shortcut that opens the type-to-find palette. Unset, the menu of the
+    /// arrow still opens it; the registry binds it, so setting it needs no other call.
     static var findHiddenIconShortcut: GlobalKeybindPreferences? {
         get {
             guard let data = AppDefaults.store.data(forKey: UserDefaults.Key.findHiddenIconShortcut) else { return nil }
