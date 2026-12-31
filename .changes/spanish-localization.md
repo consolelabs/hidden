@@ -1,0 +1,1 @@
+- app: add a Spanish (es) translation.
