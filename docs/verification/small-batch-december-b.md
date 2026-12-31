@@ -31,12 +31,22 @@ XCTAssertEqual failed: ("nothingHidden") is not equal to ("working")
 ran 1 failures 1
 Verdict: RED, as expected
 
+The test of the key hints also counts the hints on the first line: three in English, two in German. With the panel forced to two and two:
+
+Command: PalettePanelTests/test_keyHints_fitInEveryLanguage, in the app host in the VM
+Exit: 1
+Output:
+XCTAssertEqual failed: ("2") is not equal to ("3") - en: hints on the first line
+ran 1 failures 1
+Verdict: RED, as expected
+
 ## Green, with the repairs
 
 Command: the five tests above, and test_nothingHidden_separatorEngineLooksAgain, test_nothingHidden_cardFollowsTheFirstHiddenApp, test_keyHints
 Exit: 0
 Output:
 ran 8 failures 0
+After the review, the three tests it changed: ran 3 failures 0
 Verdict: PASS
 
 ## Live (Debug build, macOS 27.2.1 in a VM)

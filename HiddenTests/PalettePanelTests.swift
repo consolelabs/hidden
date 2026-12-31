@@ -140,7 +140,7 @@ final class PalettePanelTests: XCTestCase {
 
     // Given each language of the app, with the two move hints and without them
     // When the list lays out
-    // Then every key hint shows in full inside the panel, on two lines and on one
+    // Then every key hint shows in full inside the panel, on two lines and on one, three hints first where three fit
     func test_keyHints_fitInEveryLanguage() throws {
         let locales = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
         XCTAssertEqual(locales.count, 16)
@@ -168,8 +168,11 @@ final class PalettePanelTests: XCTestCase {
                     let frame = hint.convert(hint.bounds, to: view)
                     XCTAssertTrue(frame.minX >= 14 && frame.maxX <= PaletteContentView.width - 14 + 0.5, "\(locale): \(hint.stringValue) at \(frame)")
                 }
-                let lines = Set(hints.map { $0.convert($0.bounds, to: view).midY.rounded() })
-                XCTAssertEqual(lines.count, pinsSections ? 2 : 1, locale)
+                let lines = hints.map { $0.convert($0.bounds, to: view).midY.rounded() }
+                XCTAssertEqual(Set(lines).count, pinsSections ? 2 : 1, locale)
+                if pinsSections, let first = ["en": 3, "de": 2][locale] {
+                    XCTAssertEqual(lines.filter { $0 == lines.first }.count, first, "\(locale): hints on the first line")
+                }
             }
         }
     }

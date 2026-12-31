@@ -44,6 +44,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.globalKey,                                               // global shortcut
         UserDefaults.Key.findHiddenIconShortcut,                                  // Find a hidden icon shortcut, direct on macOS 27
         UserDefaultsPinnedSections.key,                                           // Icons section popups (beta)
+        UserDefaultsSectionMemory.key,                                            // Where each app was last read, for the status card
         UserDefaults.Key.newAppDefaultSection,                                    // Icons: when an app adds a new icon
         UserDefaults.Key.presentationShortcut,                                    // Presentation mode shortcut, macOS 27 direct only
         UserDefaults.Key.presentationSensitiveApps,                               // Presentation mode sensitive apps, macOS 27 direct only
@@ -984,6 +985,8 @@ final class SettingsWindowTests: XCTestCase {
 
         pinned.sections = [MenuBarLayoutResolver.systemExtrasBundle: .hidden]
         XCTAssertNil(try card().1.buttonTitle, "the row for the macOS items is no app to choose")
+        pinned.sections = [MenuBarLayoutResolver.systemExtrasBundle: .hidden, "com.test.a": .visible]
+        XCTAssertEqual(try card().1.buttonTitle, "Choose Icons…".localized, "one app beside that row is enough")
 
         pinned.sections = ["com.test.a": .visible]
         let (controller, filled) = try card()
