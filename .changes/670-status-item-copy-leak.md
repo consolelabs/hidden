@@ -1,0 +1,1 @@
+- app: on macOS 26, memory no longer grows each time macOS shows the menu bar on another display while icons are hidden.

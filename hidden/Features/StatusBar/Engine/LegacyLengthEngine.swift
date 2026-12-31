@@ -31,12 +31,52 @@ final class LegacyLengthEngine: MenuBarEngine {
     // nothing changes there.
     private let osMajorVersion: Int
 
+    private let blankedCopies = NSHashTable<NSWindow>.weakObjects()
+    private var copyObservers: [NSObjectProtocol] = []
+
     init(items: MenuBarItemProvider,
          screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } },
          osMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion) {
         self.items = items
         self.screenWidths = screenWidths
         self.osMajorVersion = osMajorVersion
+        if osMajorVersion == 26 { blankWideCopies() }
+    }
+
+    deinit {
+        copyObservers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    // macOS 26 builds a copy of each status item for another menu bar (a second
+    // display, full screen, Universal Control). When the copy goes away its drawing
+    // stays charged to the app, about 1 MB for each collapsed separator (#670).
+    // The copy is a window of this app, so its content is hidden while it is wide:
+    // nothing is drawn, nothing is left behind, and its width still hides the icons.
+    private func blankWideCopies() {
+        let names = [NSWindow.didChangeScreenNotification, NSWindow.didResizeNotification,
+                     NSWindow.didChangeOcclusionStateNotification]
+        copyObservers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                guard let window = note.object as? NSWindow else { return }
+                self?.updateBlanking(of: window)
+            }
+        }
+    }
+
+    // Only an inflated separator is wider than every display.
+    private func updateBlanking(of window: NSWindow) {
+        let isWide = window.frame.width > (screenWidths().max() ?? 1728)
+        if isWide, window.level == .statusBar, !isOwnItemWindow(window), window.contentView?.isHidden == false {
+            window.contentView?.isHidden = true
+            blankedCopies.add(window)
+        } else if !isWide, blankedCopies.contains(window) {
+            window.contentView?.isHidden = false
+            blankedCopies.remove(window)
+        }
+    }
+
+    private func isOwnItemWindow(_ window: NSWindow) -> Bool {
+        return [items?.separatorItem, items?.alwaysHiddenItem].contains { $0?.button?.window === window }
     }
 
     private var appliesRecoveryPatches: Bool {
