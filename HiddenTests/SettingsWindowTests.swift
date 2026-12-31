@@ -316,6 +316,42 @@ final class SettingsWindowTests: XCTestCase {
             .flatMap { try? JSONDecoder().decode(GlobalKeybindPreferences.self, from: $0) })
     }
 
+    // Given every tab of the fullest window, with three apps in the Icons list and a stored shortcut
+    // When VoiceOver reads the controls
+    // Then each has a name that no other control of its tab has, and the chosen arrow style says so
+    func test_everyTab_namesEachControlForVoiceOver() throws {
+        Preferences.globalKey = GlobalKeybindPreferences(function: false, control: false, command: true, shift: true, option: false,
+                                                         capsLock: false, carbonFlags: 0, characters: "k", keyCode: 40)
+        Preferences.arrowStyle = .chevron
+        var context = fullContext()
+        context.menuBarAppsAvailable = true
+        let store = FakeAppsStore(bundles: ["com.test.a", "com.test.b", "com.test.gone"], running: ["com.test.a", "com.test.b"])
+        store.reasons = ["com.test.b": .helper(URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))]
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        XCTAssertEqual(controller.tabs.count, 5)
+        for tab in controller.tabs {
+            var seen: [String: String] = [:]
+            for control in Self.subviews(of: controller.pane(tab).view).compactMap({ $0 as? NSControl })
+            where !(control is NSTextField || control is NSImageView || control is NSScroller) {
+                let what = control.identifier?.rawValue ?? "\(type(of: control))"
+                guard let name = control.accessibilityLabel(), !name.isEmpty else {
+                    XCTFail("\(tab): \(what) has no name")
+                    continue
+                }
+                if let other = seen.updateValue(what, forKey: name) { XCTFail("\(tab): \(what) and \(other) are both \"\(name)\"") }
+            }
+        }
+        let general = try XCTUnwrap(controller.pane(.general) as? PreferencesViewController)
+        XCTAssertEqual(general.shortcutRecorder.button.accessibilityLabel(), "Keyboard shortcut: " + general.shortcutRecorder.button.title)
+        general.shortcutRecorder.clear()
+        XCTAssertEqual(general.shortcutRecorder.button.accessibilityLabel(), "Keyboard shortcut: Set Shortcut")
+        let tiles = try XCTUnwrap(controller.pane(.appearance) as? AppearanceSettingsViewController).tiles
+        XCTAssertEqual(tiles.map { $0.cell?.accessibilityValue() as? Int }, tiles.map { $0.style == .chevron ? 1 : 0 })
+        XCTAssertEqual(tiles.map { $0.cell?.accessibilityRole() }, tiles.map { _ in .radioButton })
+    }
+
     // Given the window built for each build
     // When looking for the controls that only one build has
     // Then the App Store build has no macOS 27 rows, no updater and no Check for Updates
