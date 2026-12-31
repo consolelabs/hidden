@@ -84,6 +84,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Could not update the login item" = "Oturum açma öğesi güncellenemedi";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Sistem Ayarları > Genel > Oturum Açma Öğeleri’ni kontrol edin ve Hidden Bar’a izin verildiğinden emin olun.";
 "Hide icons again" = "Simgeleri yeniden gizle";
+"Hide icons when you click elsewhere" = "Başka bir yere tıklayınca simgeleri gizle";
 "Never" = "Asla";
 "After %d seconds" = "%d saniye sonra";
 "After 1 minute" = "1 dakika sonra";

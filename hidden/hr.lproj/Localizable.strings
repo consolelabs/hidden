@@ -83,6 +83,7 @@
 "Could not update the login item" = "Nije moguće ažurirati stavku za prijavu";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Provjeri Postavke sustava > Općenito > Stavke za prijavu i provjeri je li Hidden Bar dopušten.";
 "Hide icons again" = "Ponovno sakrij ikone";
+"Hide icons when you click elsewhere" = "Sakrij ikone kad klikneš negdje drugdje";
 "Never" = "Nikad";
 "After %d seconds" = "Nakon %d sekundi";
 "After 1 minute" = "Nakon 1 minute";

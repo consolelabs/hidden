@@ -110,6 +110,7 @@ Pasos para ver los iconos siempre ocultos:
 "Could not update the login item" = "No se ha podido actualizar el ítem de inicio";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Revisa Ajustes del Sistema > General > Ítems de inicio y extensiones y comprueba que Hidden Bar tiene permiso.";
 "Hide icons again" = "Volver a ocultar los iconos";
+"Hide icons when you click elsewhere" = "Ocultar los iconos al hacer clic en otro sitio";
 "Never" = "Nunca";
 "After %d seconds" = "Tras %d segundos";
 "After 1 minute" = "Tras 1 minuto";

@@ -83,6 +83,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Could not update the login item" = "Anmeldeobjekt konnte nicht aktualisiert werden";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Prüfe unter Systemeinstellungen > Allgemein > Anmeldeobjekte, ob Hidden Bar erlaubt ist.";
 "Hide icons again" = "Symbole wieder ausblenden";
+"Hide icons when you click elsewhere" = "Symbole ausblenden, wenn du woanders klickst";
 "Never" = "Nie";
 "After %d seconds" = "Nach %d Sekunden";
 "After 1 minute" = "Nach 1 Minute";

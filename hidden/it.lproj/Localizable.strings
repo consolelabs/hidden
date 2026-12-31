@@ -85,6 +85,7 @@ Passi per mostrare le icone sempre nascoste:
 "Could not update the login item" = "Impossibile aggiornare l’elemento login";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Controlla Impostazioni di Sistema > Generali > Elementi login e assicurati che Hidden Bar sia consentita.";
 "Hide icons again" = "Nascondi di nuovo le icone";
+"Hide icons when you click elsewhere" = "Nascondi le icone quando clicchi altrove";
 "Never" = "Mai";
 "After %d seconds" = "Dopo %d secondi";
 "After 1 minute" = "Dopo 1 minuto";

@@ -160,6 +160,18 @@ final class AutoCollapsePopupGuard {
         return popupWindow() != nil
     }
 
+    // For a click in a window: on macOS 26 Control Center owns every item's window, so
+    // `popupWindow` cannot know a menu-bar app's plain panel by its owner. A narrow window
+    // under the bar that came after the expansion is taken for one.
+    func isPanelUnderBar(_ number: Int) -> Bool {
+        guard baseline?.contains(number) == false,
+              let window = windows.onScreenWindows().first(where: { $0.number == number }), window.layer >= 0 else { return false }
+        return displays().contains {
+            Self.hangs(window.frame, from: $0.menuBarBand) && window.frame.width <= $0.menuBarBand.width / 2
+                && !Self.spansFullHeight(window.frame, of: $0)
+        }
+    }
+
     // The first window that counts as a popup hanging from the menu bar.
     private func popupWindow() -> OnScreenWindow? {
         let displays = self.displays()

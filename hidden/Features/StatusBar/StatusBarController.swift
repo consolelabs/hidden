@@ -79,7 +79,13 @@ class StatusBarController: MenuBarItemProvider {
                 guard let self = self, !self.defersCollapseApartFromPointer else { return }
                 self.menuBarEngine.userChangedBar()
                 self.collapseMenuBar()
-            }),
+            },
+            hidesOnClickElsewhere: { Preferences.hideOnClickElsewhere },
+            holdsBar: { [weak self] window in
+                guard let self = self else { return false }
+                return self.appShowedBar || self.defersCollapseApartFromPointer || self.popupGuard.isPanelUnderBar(window)
+            },
+            showsOnHover: { Preferences.hoverToExpand }),
         isEnabled: { trigger in
             switch trigger {
             case .scroll: return Preferences.revealOnScrollEnabled
@@ -89,6 +95,9 @@ class StatusBarController: MenuBarItemProvider {
         },
         isSuspended: { [weak self] in self?.isPresenting ?? false },
         screens: ScreenBand.live)
+    // The app expanded the bar itself, such as for a microphone or camera turning on.
+    // "Hide icons when you click elsewhere" leaves it out: the user is to see who uses it.
+    private var appShowedBar = false
     // Tests stand in for presentation mode, which would hold a real restriction.
     var presentingOverride: Bool?
     // True while the arrow's context menu is up.
@@ -390,7 +399,10 @@ class StatusBarController: MenuBarItemProvider {
         if let native = menuBarEngine as? NativeVisibilityEngine {
             native.expandBar = { [weak self] in self?.expandMenubar() }
             native.collapseBar = { [weak self] in self?.collapseMenuBar() }
-            native.expandBarForCapture = { [weak self] in self?.expandMenubar(activatingApp: false) }
+            native.expandBarForCapture = { [weak self] in
+                self?.appShowedBar = true
+                self?.expandMenubar(activatingApp: false)
+            }
             pinnedSectionsObserver = NotificationCenter.default.addObserver(forName: .pinnedSectionsChanged, object: nil, queue: .main) { [weak native] note in
                 // The engine posts after a ⌘-drag, having applied it already.
                 guard let native = native, note.object as AnyObject? !== native else { return }
@@ -724,6 +736,7 @@ class StatusBarController: MenuBarItemProvider {
             deactivateAfterCollapse()
         }
         fullBarThisExpansion = false
+        appShowedBar = false
         revealController.barDidCollapse()
         newHiddenIconsBarCollapsed()
         #if HIDDENBAR_NATIVE_VISIBILITY
