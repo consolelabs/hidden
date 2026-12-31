@@ -99,7 +99,9 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     /// `paneScroll`, so the window still fits a laptop screen.
     static let maxWindowHeight = SettingsWindowHeight.unchosenMax
     /// What the window can use of the screen it is on. A test puts another screen here.
-    var screenHeight: (NSWindow) -> CGFloat = { ($0.screen ?? .main)?.visibleFrame.height ?? .greatestFiniteMagnitude }
+    var visibleFrame: (NSWindow) -> NSRect? = { ($0.screen ?? .main)?.visibleFrame }
+    /// Whether the user may be dragging the window right now.
+    var isMouseDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
     /// The window height that shows the whole pane.
     private var neededHeight: CGFloat = 0
     private var heightBeforeDrag: CGFloat = 0
@@ -176,6 +178,11 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func select(_ tab: SettingsTab, animate: Bool = true) {
+        select(tab, animate: animate, fittingTo: nil)
+    }
+
+    /// `visible` is the part of a screen the window has to end up in, nil to keep its top edge where it is.
+    private func select(_ tab: SettingsTab, animate: Bool, fittingTo visible: NSRect?) {
         guard let index = tabs.firstIndex(of: tab), let window else { return }
         let old = pane(selectedTab)
         selectedTab = tab
@@ -202,9 +209,8 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         ] + (scrolls ? [host.bottomAnchor.constraint(equalTo: paneHost.bottomAnchor)] : []))
         let height = updateHeightLimits(of: window)
         // Resize around the new pane, keeping the top edge where it was.
-        var newFrame = window.frame
-        newFrame.origin.y += newFrame.height - height
-        newFrame.size.height = height
+        let newFrame = visible.map { SettingsWindowHeight.fitted(window.frame, to: height, in: $0) }
+            ?? SettingsWindowHeight.resized(window.frame, to: height)
         window.setFrame(newFrame, display: true, animate: animate && window.isVisible)
         (controller as? SettingsPaneController)?.refreshAll()
         givePaneItsSpace()
@@ -212,6 +218,8 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     // MARK: Height
+
+    private func screenHeight(_ window: NSWindow) -> CGFloat { visibleFrame(window)?.height ?? .greatestFiniteMagnitude }
 
     /// How far the window can be dragged on its screen with this pane. Returns the height it should have there.
     private func updateHeightLimits(of window: NSWindow) -> CGFloat {
@@ -227,14 +235,16 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// The window moved to another screen, or its screen changed: back to the chosen height,
-    /// or as much of it as fits, and in view. The chosen height itself stays.
+    /// or as much of it as fits, and in view. The chosen height itself stays. Waits for the end of
+    /// a drag: between two screens a new height can change which one the window is on.
     @objc func fitToScreen() {
-        guard let window, !window.inLiveResize else { return }
-        guard abs(updateHeightLimits(of: window) - window.frame.height) > 0.5 else { return }
-        select(selectedTab, animate: false)
-        if let visible = window.screen?.visibleFrame, window.frame.minY < visible.minY {
-            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: visible.minY))
+        guard let window else { return }
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(fitToScreen), object: nil)
+        guard !isMouseDown(), !window.inLiveResize else {
+            return perform(#selector(fitToScreen), with: nil, afterDelay: 0.1, inModes: [.common])
         }
+        guard abs(updateHeightLimits(of: window) - window.frame.height) > 0.5 else { return }
+        select(selectedTab, animate: false, fittingTo: visibleFrame(window))
     }
 
     func windowDidChangeScreen(_ notification: Notification) { fitToScreen() }

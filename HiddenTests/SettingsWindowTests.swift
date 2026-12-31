@@ -590,7 +590,7 @@ final class SettingsWindowTests: XCTestCase {
         context.menuBarAppsAvailable = true
         let controller = PreferencesWindowController(context: context)
         windows.append(controller)
-        controller.screenHeight = { _ in screen }
+        controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: screen) }
         controller.fitToScreen()
         return controller
     }
@@ -621,6 +621,7 @@ final class SettingsWindowTests: XCTestCase {
         let controller = window(screen: 1200)
         let window = try XCTUnwrap(controller.window)
         XCTAssertTrue(window.styleMask.contains(.resizable))
+        XCTAssertFalse(try XCTUnwrap(window.standardWindowButton(.zoomButton)).isEnabled)
         for tab in controller.tabs {
             let height = try height(controller, on: tab)
             let pane = controller.currentPane.view.fittingSize.height + PreferencesWindowController.tabBarHeight
@@ -641,7 +642,7 @@ final class SettingsWindowTests: XCTestCase {
         try drag(controller, to: 1000)
         let restarted = PreferencesWindowController(context: controller.context)
         windows.append(restarted)
-        restarted.screenHeight = { _ in 1200 }
+        restarted.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
         restarted.fitToScreen()
         for each in [controller, restarted] {
             for tab in each.tabs {
@@ -671,14 +672,41 @@ final class SettingsWindowTests: XCTestCase {
         let controller = window(screen: 1200, chosen: 1000)
         let window = try XCTUnwrap(controller.window)
         for tab in controller.tabs {
-            controller.screenHeight = { _ in 600 }
+            controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 600) }
             controller.select(tab, animate: false)
             XCTAssertEqual(window.frame.height, 600, "\(tab)")
             XCTAssertEqual(window.contentMaxSize.height, 600, "\(tab)")
-            controller.screenHeight = { _ in 1200 }
+            controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
             controller.fitToScreen()
             XCTAssertEqual(window.frame.height, 1000, "\(tab)")
         }
+        XCTAssertEqual(Preferences.settingsWindowHeight, 1000)
+    }
+
+    // Given a chosen height of 1000 and a small screen below a large one
+    // When the window is dragged across until most of it is on the small screen, and let go
+    // Then it keeps its height during the drag, and is resized once after it, to lie on the small screen
+    func test_height_changesOnceAfterADragToAnotherScreen() throws {
+        let controller = window(screen: 1200, chosen: 1000)
+        let window = try XCTUnwrap(controller.window)
+        let large = NSRect(x: 0, y: 800, width: 2000, height: 1200), small = NSRect(x: 0, y: 0, width: 2000, height: 800)
+        var isMouseDown = true
+        controller.isMouseDown = { isMouseDown }
+        controller.visibleFrame = { $0.frame.intersection(large).height > $0.frame.intersection(small).height ? large : small }
+        window.setFrameOrigin(NSPoint(x: 100, y: 290)) // 510 pt on the small screen, 490 on the large one
+        var heights: [CGFloat] = []
+        let resized = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: nil) { _ in
+            heights.append(window.frame.height)
+            // As when AppKit reports the other screen from inside the resize.
+            controller.windowDidChangeScreen(Notification(name: NSWindow.didChangeScreenNotification))
+        }
+        defer { NotificationCenter.default.removeObserver(resized) }
+        controller.windowDidChangeScreen(Notification(name: NSWindow.didChangeScreenNotification))
+        XCTAssertEqual(heights, [], "resized during the drag")
+        isMouseDown = false
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        XCTAssertEqual(heights, [800])
+        XCTAssertEqual(window.frame.minY, 0)
         XCTAssertEqual(Preferences.settingsWindowHeight, 1000)
     }
 
@@ -706,7 +734,7 @@ final class SettingsWindowTests: XCTestCase {
         MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: controller.context, store: FakeAppsStore(bundles: bundles, running: Set(bundles))) }
         let few = PreferencesWindowController(context: controller.context)
         windows.append(few)
-        few.screenHeight = { _ in 1400 }
+        few.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1400) }
         few.select(.menuBarApps, animate: false)
         try drag(few, to: 1300)
         let card = try listCard(few)

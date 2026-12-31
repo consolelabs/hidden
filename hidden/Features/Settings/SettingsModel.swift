@@ -73,6 +73,20 @@ enum SettingsWindowHeight {
     static func height(needed: CGFloat, chosen: CGFloat, screen: CGFloat) -> CGFloat {
         min(max(smallest(needed: needed, screen: screen), chosen), screen)
     }
+
+    /// `frame` with a new height and the same top edge.
+    static func resized(_ frame: CGRect, to height: CGFloat) -> CGRect {
+        CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
+    /// The same, moved into `visible`, the usable part of the screen the window is on. All of it
+    /// lands there, so its new height can not put most of the window on another screen.
+    static func fitted(_ frame: CGRect, to height: CGFloat, in visible: CGRect) -> CGRect {
+        var fitted = resized(frame, to: height)
+        fitted.origin.x = max(visible.minX, min(fitted.minX, visible.maxX - fitted.width))
+        fitted.origin.y = max(visible.minY, min(fitted.minY, visible.maxY - height))
+        return fitted
+    }
 }
 
 /// The card at the top of General. One state at a time, most blocking first.

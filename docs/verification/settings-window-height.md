@@ -4,7 +4,7 @@ The user can drag the height of the Settings window. The height is stored in `se
 
 ## Green run
 
-CI of the pull request, run 52930836085, on the app code of this branch (later commits change documents and pictures only):
+CI of the pull request, run 52930836085, before the repair in "Between two screens":
 
 Command: scripts/test.sh --scheme direct; scripts/test.sh --scheme appstore
 Exit: 0
@@ -28,6 +28,31 @@ Test case 'SettingsModelTests.test_windowHeight_untouched()' passed on 'My Mac -
 Verdict: RED, as expected
 
 Broke: sed -i '' 's/min(max(smallest(needed: needed, screen: screen), chosen), screen)/smallest(needed: needed, screen: screen)/' hidden/Features/Settings/SettingsModel.swift (changed: hidden/Features/Settings/SettingsModel.swift). Restored with git checkout; the tree is clean and the test is green again (exit 0).
+
+## Between two screens
+
+Between a large and a small screen, a new height with the top edge fixed can put most of the window back on the screen it came from, which asks for the other height again. The new test ran first with that logic:
+
+Command: bash <scratch>/unit.sh
+Exit: 65
+Output:
+SettingsModelTests.test_windowHeight_settlesBetweenTwoScreens()
+** TEST FAILED **
+Test case 'SettingsModelTests.test_windowHeight_chosen()' passed on 'My Mac - xctest (7268)' (0.000 seconds)
+Test case 'SettingsModelTests.test_windowHeight_settlesBetweenTwoScreens()' failed on 'My Mac - xctest (7268)' (0.491 seconds)
+Test case 'SettingsModelTests.test_windowHeight_untouched()' passed on 'My Mac - xctest (7268)' (0.000 seconds)
+Verdict: RED, as expected
+
+The window now waits for the end of a drag, and is then resized once to lie inside the screen most of it is on. The same command after the repair:
+
+Command: bash <scratch>/unit.sh
+Exit: 0
+Output:
+** TEST SUCCEEDED **
+Test case 'SettingsModelTests.test_windowHeight_settlesBetweenTwoScreens()' passed on 'My Mac - xctest (22425)' (0.001 seconds)
+Verdict: PASS
+
+`test_height_changesOnceAfterADragToAnotherScreen` checks the same on the window itself, in CI.
 
 ## Live check (macOS 27.3 in a VM, Debug build of this branch, 40 apps in Icons)
 
@@ -58,6 +83,6 @@ About, the shortest pane:
 
 ## Not proven
 
-- The window on a second display. A virtual display was added to the VM, but the window was not moved onto it, so dragging the window to a smaller display and losing the display it stands on were not seen. Both use the code of the screen change above (`fitToScreen`).
+- The window on a second display. A virtual display was added to the VM, but the window was not moved onto it, so dragging the window to a smaller display and losing the display it stands on were not seen. Tests cover the first with made-up screens. The live check ran before the repair of "Between two screens".
 - The tests of the window itself (`SettingsWindowTests`) ran in CI only, and not against a broken build.
 - App Store build and macOS 26: tests in CI only, no live window.
