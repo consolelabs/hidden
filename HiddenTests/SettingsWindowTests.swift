@@ -403,8 +403,8 @@ final class SettingsWindowTests: XCTestCase {
     }
 
     // Given the pinned sections beta with two known apps
-    // When picking a section in an app's popup, then clicking Reset
-    // Then the table under the pinnedSections key follows, and nothing else is written
+    // When picking a section in an app's popup, then clicking Reset, answering Cancel, then Show All Apps
+    // Then the table under the pinnedSections key follows, only Show All Apps resets it, and a second Reset asks nothing
     func test_menuBarApps_popupsAndResetWriteThePinnedTable() throws {
         AppDefaults.store.set(true, forKey: UserDefaults.Key.pinnedSectionsEnabled)
         AppDefaults.store.set(["com.test.a": MenuBarSection.hidden.rawValue, "com.test.b": MenuBarSection.visible.rawValue],
@@ -425,9 +425,47 @@ final class SettingsWindowTests: XCTestCase {
 
         let views2 = Self.subviews(of: controller.pane(.menuBarApps).view)
         let reset = try XCTUnwrap(views2.compactMap { $0 as? NSButton }.first { $0.identifier?.rawValue == "pinnedSectionsReset" })
+        let pane = try XCTUnwrap(controller.pane(.menuBarApps) as? MenuBarAppsSettingsViewController)
+        controller.select(.menuBarApps, animate: false)
+        var answers: [NSApplication.ModalResponse] = [.alertSecondButtonReturn, .alertFirstButtonReturn]
+        var asked: [String] = []
+        pane.ask = { alert, window, done in
+            XCTAssertTrue(window === controller.window)
+            asked.append(alert.informativeText)
+            done(answers.removeFirst())
+        }
+        let stored = { AppDefaults.store.dictionary(forKey: UserDefaultsPinnedSections.key) as? [String: Int] }
         reset.performClick(nil)
-        XCTAssertEqual(AppDefaults.store.dictionary(forKey: UserDefaultsPinnedSections.key) as? [String: Int],
-                       ["com.test.a": 0, "com.test.b": 0])
+        XCTAssertEqual(stored(), ["com.test.a": MenuBarSection.alwaysHidden.rawValue, "com.test.b": 0], "Cancel loses nothing")
+        reset.performClick(nil)
+        XCTAssertEqual(stored(), ["com.test.a": 0, "com.test.b": 0])
+        XCTAssertEqual(asked, Array(repeating: "The section you picked for 1 app is lost. You can't undo this.".localized, count: 2),
+                       "only the app that is not Visible counts")
+
+        let again = try XCTUnwrap(control("pinnedSectionsReset", in: Self.subviews(of: pane.view)) as? NSButton)
+        again.performClick(nil)
+        XCTAssertEqual(asked.count, 2, "every app is Visible: nothing to ask")
+    }
+
+    // Given the question before a reset of 3 apps
+    // When pressing Return, then Escape
+    // Then both press Cancel, and never Show All Apps
+    func test_menuBarApps_resetQuestion_returnAndEscapeAreCancel() throws {
+        let alert = MenuBarAppsSettingsViewController.resetQuestion(lost: 3)
+        XCTAssertEqual(alert.buttons.map(\.title), ["Show All Apps".localized, "Cancel".localized])
+        XCTAssertTrue(alert.informativeText.contains("3"))
+        let pressed = ButtonPresses()
+        for button in alert.buttons {
+            button.target = pressed
+            button.action = #selector(ButtonPresses.press(_:))
+        }
+        for (key, code) in [("\r", UInt16(36)), ("\u{1b}", 53)] {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                       windowNumber: alert.window.windowNumber, context: nil, characters: key,
+                                                       charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+            XCTAssertTrue(alert.window.performKeyEquivalent(with: event))
+        }
+        XCTAssertEqual(pressed.titles, ["Cancel".localized, "Cancel".localized])
     }
 
     // Given a running app, one that is not, and the macOS extras row (never an app)
@@ -621,6 +659,40 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(try isOn("com.test.a"), [true, true, true])
         XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.visible.rawValue)
         XCTAssertEqual(store.written, 0)
+    }
+
+    // Given the row of the macOS extras, with the pause switch off, then on
+    // When the Icons list lays out
+    // Then only "off" has the mark, the row can be used both times, and the button of the note opens Advanced
+    func test_menuBarApps_extrasRowHasTheMarkAndStaysUsable() throws {
+        let extras = MenuBarLayoutResolver.systemExtrasBundle
+        let saved = Preferences.pauseHidingForUnkeepableItems
+        addTeardownBlock { Preferences.pauseHidingForUnkeepableItems = saved }
+        AppDefaults.store.set(true, forKey: UserDefaults.Key.pinnedSectionsEnabled)
+        AppDefaults.store.set([extras: MenuBarSection.visible.rawValue], forKey: UserDefaultsPinnedSections.key)
+        var context = fullContext()
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context) }
+        context.menuBarAppsAvailable = true
+        for paused in [false, true] {
+            Preferences.pauseHidingForUnkeepableItems = paused
+            let controller = PreferencesWindowController(context: context)
+            windows.append(controller)
+            controller.select(.menuBarApps, animate: false)
+            let pane = try XCTUnwrap(controller.currentPane as? MenuBarAppsSettingsViewController)
+            let views = Self.subviews(of: pane.view)
+            let popup = try XCTUnwrap(control(MenuBarAppsSettingsViewController.popupIdentifier(for: extras), in: views) as? NSPopUpButton)
+            XCTAssertTrue(popup.isEnabled)
+            XCTAssertEqual(popup.selectedTag(), MenuBarSection.visible.rawValue)
+            XCTAssertEqual(control(MenuBarAppsSettingsViewController.lockIdentifier(for: extras), in: views)?.isEnabled, true)
+            let mark = control(MenuBarAppsSettingsViewController.markIdentifier(for: extras), in: views)
+            XCTAssertEqual(mark?.accessibilityLabel(), paused ? nil : "macOS extras (Focus, Now Playing...): macOS hides these items")
+            guard !paused else { continue }
+            let note = HiddenByMacOSNote(reason: .systemExtras) { pane.follow(.systemExtras) }
+            let button = try XCTUnwrap(control(HiddenByMacOSNote.showIdentifier.rawValue, in: Self.subviews(of: note.view)) as? NSButton)
+            XCTAssertEqual(button.title, "Open Advanced")
+            click(button)
+            XCTAssertEqual(controller.selectedTab, .advanced)
+        }
     }
 
     // Given Settings open on Icons with a locked row
@@ -1112,6 +1184,11 @@ final class SettingsWindowTests: XCTestCase {
         _ = legacy.view
         XCTAssertEqual(legacy.preview.boundary, .separator)
     }
+}
+
+private final class ButtonPresses: NSObject {
+    private(set) var titles: [String] = []
+    @objc func press(_ sender: NSButton) { titles.append(sender.title) }
 }
 
 /// A store with fixed apps and a running set the test can change.

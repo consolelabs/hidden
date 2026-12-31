@@ -339,3 +339,11 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS blendet diese App aus, weil sie außerhalb von /Applications läuft. Damit sie sichtbar bleibt, aktiviere „Ausblenden pausieren“ unter „Erweitert“.";
 "macOS hides this app" = "macOS blendet diese App aus";
 "Show in Finder" = "Im Finder zeigen";
+"Show every app again?" = "Alle Apps wieder anzeigen?";
+"The sections you picked for %d apps are lost. You can't undo this." = "Die gewählten Sektionen von %d Apps gehen verloren. Du kannst das nicht widerrufen.";
+"The section you picked for 1 app is lost. You can't undo this." = "Die gewählte Sektion von 1 App geht verloren. Du kannst das nicht widerrufen.";
+"Show All Apps" = "Alle Apps anzeigen";
+"macOS extras (Focus, Now Playing...)" = "macOS-Extras (Fokus, Aktuelle Wiedergabe …)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS blendet „Fokus“, „Aktuelle Wiedergabe“, Live-Aktivitäten und Siri immer aus, wenn Symbole ausgeblendet sind. Steht diese Zeile auf „Sichtbar“, behält „Ausblenden pausieren“ unter „Erweitert“ sie, aber dann wird nichts ausgeblendet, solange eines davon angezeigt wird.";
+"macOS hides these items" = "macOS blendet diese Objekte aus";
+"Open Advanced" = "„Erweitert“ öffnen";

@@ -339,3 +339,11 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS ukrywa tę aplikację, ponieważ działa ona spoza folderu /Applications. Aby pozostała widoczna, włącz „Wstrzymaj ukrywanie” w sekcji Zaawansowane.";
 "macOS hides this app" = "macOS ukrywa tę aplikację";
 "Show in Finder" = "Pokaż w Finderze";
+"Show every app again?" = "Pokazać znowu wszystkie aplikacje?";
+"The sections you picked for %d apps are lost. You can't undo this." = "Wybrane sekcje zostaną utracone. Liczba aplikacji: %d. Tego nie można cofnąć.";
+"The section you picked for 1 app is lost. You can't undo this." = "Sekcja wybrana dla 1 aplikacji zostanie utracona. Tego nie można cofnąć.";
+"Show All Apps" = "Pokaż wszystkie aplikacje";
+"macOS extras (Focus, Now Playing...)" = "Dodatki macOS (Tryb skupienia, Odtwarzane...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS ukrywa Tryb skupienia, „Odtwarzane”, aktywności na żywo i Siri zawsze, gdy ikony są ukryte. Gdy ten wiersz jest ustawiony na Widoczne, „Wstrzymaj ukrywanie” w sekcji Zaawansowane je zachowuje, ale wtedy nic nie jest ukrywane, dopóki któryś z nich jest widoczny.";
+"macOS hides these items" = "macOS ukrywa te elementy";
+"Open Advanced" = "Otwórz Zaawansowane";

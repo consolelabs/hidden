@@ -338,3 +338,11 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "이 앱은 /Applications 밖에서 실행되어 macOS가 숨깁니다. 계속 보이게 하려면 고급에서 “숨기기 멈추기”를 켜세요.";
 "macOS hides this app" = "macOS가 이 앱을 숨깁니다";
 "Show in Finder" = "Finder에서 보기";
+"Show every app again?" = "모든 앱을 다시 표시할까요?";
+"The sections you picked for %d apps are lost. You can't undo this." = "앱 %d개에 고른 구역이 사라집니다. 이 동작은 되돌릴 수 없습니다.";
+"The section you picked for 1 app is lost. You can't undo this." = "앱 1개에 고른 구역이 사라집니다. 이 동작은 되돌릴 수 없습니다.";
+"Show All Apps" = "모든 앱 보기";
+"macOS extras (Focus, Now Playing...)" = "macOS 추가 항목(집중 모드, 지금 재생 중...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "아이콘이 숨겨져 있을 때마다 macOS가 집중 모드, 지금 재생 중, 실시간 현황, Siri도 숨깁니다. 이 행을 보임으로 두면 고급의 “숨기기 멈추기”가 이 항목들을 유지하지만, 하나라도 보이는 동안에는 아무것도 숨겨지지 않습니다.";
+"macOS hides these items" = "macOS가 이 항목들을 숨깁니다";
+"Open Advanced" = "고급 열기";

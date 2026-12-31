@@ -1,0 +1,2 @@
+- app: Reset in Icons asks before it shows every app again, and says how many apps lose their section.
+- app: the row of the macOS extras in Icons says why macOS hides them and leads to the switch that helps.

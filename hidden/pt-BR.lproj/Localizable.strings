@@ -338,3 +338,11 @@ Passos para ver os ícones sempre ocultos:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "O macOS oculta este app porque ele é executado fora de /Applications. Para mantê-lo visível, ative “Pausar a ocultação” em Avançado.";
 "macOS hides this app" = "O macOS oculta este app";
 "Show in Finder" = "Mostrar no Finder";
+"Show every app again?" = "Mostrar todos os apps novamente?";
+"The sections you picked for %d apps are lost. You can't undo this." = "As seções escolhidas para %d apps serão perdidas. Não é possível desfazer esta ação.";
+"The section you picked for 1 app is lost. You can't undo this." = "A seção escolhida para 1 app será perdida. Não é possível desfazer esta ação.";
+"Show All Apps" = "Mostrar Todos os Apps";
+"macOS extras (Focus, Now Playing...)" = "Extras do macOS (Foco, Reproduzindo...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "O macOS oculta Foco, Reproduzindo, Atividades ao Vivo e Siri sempre que há ícones ocultos. Com esta linha em Visíveis, “Pausar a ocultação” em Avançado os mantém, mas nada é ocultado enquanto um deles estiver visível.";
+"macOS hides these items" = "O macOS oculta estes itens";
+"Open Advanced" = "Abrir Avançado";

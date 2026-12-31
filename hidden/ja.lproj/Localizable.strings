@@ -338,3 +338,11 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "このアプリは /Applications の外から実行されているため、macOS によって非表示になります。表示したままにするには、「詳細設定」で「非表示を一時停止」をオンにしてください。";
 "macOS hides this app" = "macOS がこのアプリを非表示にしています";
 "Show in Finder" = "Finder に表示";
+"Show every app again?" = "すべてのアプリを再び表示しますか？";
+"The sections you picked for %d apps are lost. You can't undo this." = "%d 件のアプリに選んだセクションが失われます。この操作は取り消せません。";
+"The section you picked for 1 app is lost. You can't undo this." = "1 件のアプリに選んだセクションが失われます。この操作は取り消せません。";
+"Show All Apps" = "すべてのアプリを表示";
+"macOS extras (Focus, Now Playing...)" = "macOS の追加項目（集中モード、再生中など）";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "アイコンが非表示の間、macOS は集中モード、「再生中」、ライブアクティビティ、Siri を非表示にします。この行を「表示」にすると、「詳細設定」の「非表示を一時停止」でこれらを残せますが、いずれかが表示されている間は何も非表示になりません。";
+"macOS hides these items" = "macOS がこれらの項目を非表示にしています";
+"Open Advanced" = "「詳細設定」を開く";

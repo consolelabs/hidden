@@ -95,6 +95,8 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | General (macOS 27, direct) | Presentation mode: Keyboard shortcut that starts and stops it; unset means no shortcut | `presentationShortcut` |
 | Icons (macOS 27, direct) | When an app adds a new icon: Ask Me, Show It (default) or Hide It | `newAppDefaultSection` |
 | Icons (macOS 27, direct) | A warning mark and locked controls: the app runs from outside `/Applications`, so macOS hides it whatever its section says. The stored section stays. The row unlocks when the app runs from `/Applications` or the pause switch in Advanced is on | none |
+| Icons (macOS 27, direct) | A warning mark on "macOS extras (Focus, Now Playing...)" while the pause switch in Advanced is off: macOS hides these items whenever icons are hidden. The row stays usable, because Visible works with the switch on | none |
+| Icons (macOS 27, direct) | Reset all to visible: asks first and names the number of apps that are not Visible now. Return and Escape are Cancel | `pinnedSections` |
 | Appearance | Arrow style tiles | `arrowStyle` |
 | Appearance | Fade the arrow when icons are hidden | `stealthExpandIconEnabled` |
 | Advanced | Show this window when Hidden Bar opens | `isShowPreferences` |
