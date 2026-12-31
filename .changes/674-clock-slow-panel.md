@@ -1,0 +1,1 @@
+- app: on macOS 27, a click on the clock no longer closes Notification Center again when it is slow to appear, and is no longer lost when the menu bar answers late.

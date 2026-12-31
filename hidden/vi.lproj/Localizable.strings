@@ -334,3 +334,8 @@ Các bước xem biểu tượng luôn ẩn:
 "Settings restored: %d" = "Đã khôi phục cài đặt: %d";
 "macOS blocks hiding on this version" = "Phiên bản macOS này chặn việc ẩn";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Phiên bản macOS này không cho Hidden Bar ẩn các biểu tượng trên thanh menu, nên mọi biểu tượng vẫn hiển thị. Cài đặt của bạn được giữ nguyên.";
+"New icons hidden: %d" = "Biểu tượng mới đã ẩn: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS ẩn ứng dụng này vì nó không nằm trong thư mục Ứng dụng (/Applications). Hãy chuyển nó vào đó rồi mở lại để chọn khu vực cho nó.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS ẩn ứng dụng này vì nó chạy từ bên ngoài /Applications. Để nó luôn hiển thị, hãy bật “Tạm dừng ẩn” trong Nâng cao.";
+"macOS hides this app" = "macOS ẩn ứng dụng này";
+"Show in Finder" = "Hiển thị trong Finder";

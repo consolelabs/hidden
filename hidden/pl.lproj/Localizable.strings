@@ -334,3 +334,8 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Settings restored: %d" = "Przywrócone ustawienia: %d";
 "macOS blocks hiding on this version" = "Ta wersja macOS blokuje ukrywanie";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Ta wersja macOS nie pozwala Hidden Bar ukrywać ikon na pasku menu, więc wszystkie ikony pozostają widoczne. Twoje ustawienia zostają zachowane.";
+"New icons hidden: %d" = "Ukryte nowe ikony: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS ukrywa tę aplikację, ponieważ nie ma jej w folderze Programy (/Applications). Przenieś ją tam i otwórz ponownie, aby wybrać jej sekcję.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS ukrywa tę aplikację, ponieważ działa ona spoza folderu /Applications. Aby pozostała widoczna, włącz „Wstrzymaj ukrywanie” w sekcji Zaawansowane.";
+"macOS hides this app" = "macOS ukrywa tę aplikację";
+"Show in Finder" = "Pokaż w Finderze";

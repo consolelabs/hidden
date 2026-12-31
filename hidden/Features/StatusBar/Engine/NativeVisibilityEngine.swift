@@ -168,20 +168,40 @@ final class NativeVisibilityEngine: MenuBarEngine {
 
     // An app that starts while a restriction is held is not in any read until the
     // next collapse from an unrestricted bar, which pinned sections with an
-    // always-hidden app never allow (#618). So its own items are read, alone: at
-    // these waits after the launch (1, 3, 10, 30, 90, 210 and 450 s since it
-    // started), until they are found, the app quits, or the restriction is gone.
+    // always-hidden app never allow (#618). So the apps that started with no
+    // saved section are read on their own, together in one read: every
+    // `launchReadInterval` for the first `launchReadFastPeriod`, then every
+    // `launchReadLateInterval`, until each one's items are found, it quits, a
+    // whole read places it, or `launchReadLimit` has passed since it started.
     // An app that signs in or syncs first puts its icon up well after the start
-    // (#612); a read costs one process, so the waits grow.
-    static let launchReadWaits: [TimeInterval] = [1, 2, 7, 20, 60, 120, 240]
+    // (#612). The read asks MenuBarAgent, which lists an allowed app's items
+    // also while the menu bar is auto-hidden, so an icon is found (and Hide It
+    // applied) before the user sees the bar. While nothing is held the reads
+    // wait: the next collapse reads every app.
+    static let launchReadInterval: TimeInterval = 2
+    static let launchReadFastPeriod: TimeInterval = 60
+    static let launchReadLateInterval: TimeInterval = 6
+    static let launchReadLimit: TimeInterval = 450
     var scheduleLaunchRead: (TimeInterval, @escaping () -> Void) -> Void = {
         DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
     }
     // Told what a targeted read found, with the sections it settled, for the
     // catalog behind Settings › Icons. Not an unrestricted read: it lists one app.
     var onLaunchRead: ((MenuBarLayout, [MenuBarInventoryItem]) -> Void)?
-    private var launchReads: [String: Int] = [:]
-    private var launchReadCount = 0
+    // Told when a read gives an app that started with no pinned section its
+    // first one, and that one is not visible (Settings: "When an app adds a new
+    // icon" › Hide It): the arrow counts it as a new hidden icon.
+    var onNewAppHidden: ((String) -> Void)?
+    // The apps waited for, with the process that started and how long it has
+    // been waited for. One timer serves them all (`launchTickPending`).
+    private struct LaunchWait {
+        let pid: pid_t
+        var waited: TimeInterval
+    }
+    private var launchReads: [String: LaunchWait] = [:]
+    private var launchTickPending = false
+    // The section a launched app with no pinned section gets once a read lists it.
+    private let newAppSection: () -> MenuBarSection
 
     // An overflowing read lists only the icons that fit the whole bar: macOS
     // keeps the rest out of Accessibility until a collapse makes room. An app
@@ -245,8 +265,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
          pinsSections: @escaping () -> Bool = { false },
          ignoredDrags: @escaping () -> Set<String> = { [] },
          agentLaunches: NotificationCenter? = nil,
-         rearrange: MenuBarRearrangeWatching = NoRearrangeWatching()) {
+         rearrange: MenuBarRearrangeWatching = NoRearrangeWatching(),
+         newAppSection: @escaping () -> MenuBarSection = { PinnedSectionResolver.newAppSection }) {
         self.items = items
+        self.newAppSection = newAppSection
         self.ignoredDrags = ignoredDrags
         self.rearrange = rearrange
         self.agentLaunches = agentLaunches
@@ -627,13 +649,17 @@ final class NativeVisibilityEngine: MenuBarEngine {
             var tableChanged = false
             if self.pinsSections() {
                 var observed = self.sectionMemory.sections
+                var leftOfArrow = self.sectionMemory.leftOfArrow
                 var table = self.pinnedSections.sections
                 let tableBefore = table
                 layout.sections = PinnedSectionResolver.resolve(read: layout.sections,
                                                                 launchedSinceRead: self.launchedSinceRead,
                                                                 ignoringDrags: self.ignoredDrags(),
                                                                 knowsAlwaysHidden: alwaysHiddenBoundaryKnown,
-                                                                observed: &observed, table: &table)
+                                                                newAppSection: self.newAppSection(),
+                                                                observed: &observed,
+                                                                observedLeftOfArrow: &leftOfArrow,
+                                                                table: &table)
                 let edited = table.filter { tableBefore[$0.key] != nil && tableBefore[$0.key] != $0.value }
                 if !edited.isEmpty {
                     NSLog("NativeVisibility: the read moved pinned sections: \(edited.keys.sorted().map { "\($0) \(tableBefore[$0]!) to \(table[$0]!)" })")
@@ -644,10 +670,13 @@ final class NativeVisibilityEngine: MenuBarEngine {
                     layout.countSystemExtrasAsVisible()
                 }
                 self.sectionMemory.sections = observed
+                self.sectionMemory.leftOfArrow = leftOfArrow
                 self.pinnedSections.sections = table
                 tableChanged = table != tableBefore
+                self.reportNewAppsHidden(before: tableBefore, after: table)
             } else {
                 self.sectionMemory.sections.merge(layout.sections) { _, read in read }
+                self.sectionMemory.leftOfArrow.subtract(layout.sections.keys)
             }
             self.launchedSinceRead.subtract(layout.sections.keys)
             // What the read listed, before apps that only started are filled in:
@@ -1100,11 +1129,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // is in flight (the one an expand starts, say): lifting would cancel it.
     private func pressClock(at location: CGPoint, mode: ClockPressMode,
                             finished: @escaping (ClockPressOutcome) -> Void) -> Bool {
-        guard assertion != nil else {
+        guard assertion != nil || inFlightHold != nil else {
             clock.press(at: location, mode: mode, restore: {}, finished: finished)
             return true
         }
-        guard generation == assertionGeneration, state != .calibrating else { return false }
+        guard assertion != nil, generation == assertionGeneration, state != .calibrating else { return false }
         NSLog("NativeVisibility: lifting the restriction for a click on the clock")
         #if DEBUG
         ClockFlashTimeline.mark(mode == .restoreAfterPress ? "liftRequested" : "retryLiftRequested")
@@ -1263,6 +1292,7 @@ final class NativeVisibilityEngine: MenuBarEngine {
             let positions = read.sections.filter { shown.contains($0.key) }
             guard !positions.isEmpty else { return }
             var observed = self.sectionMemory.sections
+            var leftOfArrow = self.sectionMemory.leftOfArrow
             var table = self.pinnedSections.sections
             let before = table
             // Read with the always-hidden separator out of the bar.
@@ -1270,13 +1300,19 @@ final class NativeVisibilityEngine: MenuBarEngine {
                                               launchedSinceRead: self.launchedSinceRead,
                                               ignoringDrags: self.ignoredDrags(),
                                               knowsAlwaysHidden: !self.alwaysHiddenEnabled,
-                                              observed: &observed, table: &table)
+                                              newAppSection: self.newAppSection(),
+                                              observed: &observed,
+                                              observedLeftOfArrow: &leftOfArrow,
+                                              table: &table)
             self.sectionMemory.sections = observed
+            self.sectionMemory.leftOfArrow = leftOfArrow
+            let newlyHidden = self.newAppsHidden(before: before, after: table)
             self.launchedSinceRead.subtract(positions.keys)
             let changed = table.filter { before[$0.key] != $0.value }
             guard !changed.isEmpty else { return }
             NSLog("NativeVisibility: a ⌘-drag moved \(changed.keys.sorted().map { "\($0) to \(table[$0]!)" })")
             self.pinnedSections.sections = table
+            newlyHidden.forEach { self.onNewAppHidden?($0) }
             self.pinnedSectionsDidChange()
             // Settings › Icons and the catalog follow the table; the controller,
             // which passes this notification on to the engine, skips its own.
@@ -1318,44 +1354,74 @@ final class NativeVisibilityEngine: MenuBarEngine {
     }
 
     private func scheduleLaunchReads(of bundle: String, pid: pid_t) {
-        // Held back: with nothing restricted the next collapse reads every app.
-        guard assertion != nil, inventory.isAuthorized, !holdsPresentationList else { return }
-        launchReadCount += 1
-        launchReads[bundle] = launchReadCount
-        attemptLaunchRead(of: bundle, pid: pid, token: launchReadCount, attempt: 0)
+        guard inventory.isAuthorized else { return }
+        // A relaunch starts the wait again, for its new process.
+        launchReads[bundle] = LaunchWait(pid: pid, waited: 0)
+        scheduleLaunchTick()
     }
 
-    private func attemptLaunchRead(of bundle: String, pid: pid_t, token: Int, attempt: Int) {
-        guard attempt < Self.launchReadWaits.count else {
-            if launchReads[bundle] == token { launchReads[bundle] = nil }
-            NSLog("NativeVisibility: no status item found for a launched app after \(Self.launchReadWaits.count) reads; the next collapse reads it")
-            return
+    // One timer for every app waited for; none while nothing is.
+    private func scheduleLaunchTick() {
+        guard !launchTickPending, !launchReads.isEmpty else { return }
+        let early = launchReads.values.contains { $0.waited < Self.launchReadFastPeriod }
+        let interval = early ? Self.launchReadInterval : Self.launchReadLateInterval
+        launchTickPending = true
+        scheduleLaunchRead(interval) { [weak self] in
+            guard let self = self else { return }
+            self.launchTickPending = false
+            self.launchTick(after: interval)
         }
-        scheduleLaunchRead(Self.launchReadWaits[attempt]) { [weak self] in
-            guard let self = self, self.launchReads[bundle] == token else { return }
-            // Nothing held any more: the next collapse reads every app.
-            guard self.assertion != nil else {
-                self.launchReads[bundle] = nil
-                return
-            }
-            // A swap, collapse or presentation in flight, or a bar that is not
-            // placed: wait for the next read rather than give up.
-            guard self.state != .calibrating, self.inFlightHold == nil, self.generation == self.assertionGeneration,
-                  !self.holdsPresentationList, self.inventory.isAuthorized,
-                  let arrow = self.items?.toggleItem, let boundary = self.itemFrame(arrow),
-                  Self.isPlaced(arrow: boundary, displays: self.displays()) else {
-                return self.attemptLaunchRead(of: bundle, pid: pid, token: token, attempt: attempt + 1)
-            }
-            self.inventory.snapshot(pid: pid) { [weak self] found in
-                guard let self = self, self.launchReads[bundle] == token else { return }
-                let ours = found.filter { $0.bundleIdentifier == bundle }
-                guard !ours.isEmpty, self.assertion != nil else {
-                    return self.attemptLaunchRead(of: bundle, pid: pid, token: token, attempt: attempt + 1)
-                }
+    }
+
+    private func launchTick(after interval: TimeInterval) {
+        // Every wait counts, also one spent without a read.
+        for bundle in Array(launchReads.keys) {
+            launchReads[bundle]?.waited += interval
+        }
+        let lapsed = launchReads.filter { $0.value.waited > Self.launchReadLimit }.keys.sorted()
+        if !lapsed.isEmpty {
+            lapsed.forEach { launchReads[$0] = nil }
+            NSLog("NativeVisibility: no status item found for \(lapsed.count) launched app(s) within \(Int(Self.launchReadLimit)) s; the next collapse reads them")
+        }
+        // A whole read placed it meanwhile.
+        launchReads = launchReads.filter { !isRemembered($0.key) }
+        guard !launchReads.isEmpty else { return }
+        // Nothing held (the next collapse reads every app), a swap, collapse or
+        // presentation in flight, or a bar that is not placed: wait for the next
+        // tick rather than give up.
+        guard assertion != nil, state != .calibrating, inFlightHold == nil, generation == assertionGeneration,
+              !holdsPresentationList, inventory.isAuthorized,
+              let arrow = items?.toggleItem, let boundary = itemFrame(arrow),
+              Self.isPlaced(arrow: boundary, displays: displays()) else {
+            return scheduleLaunchTick()
+        }
+        let waiting = launchReads
+        // The read in flight holds the next tick back.
+        launchTickPending = true
+        inventory.snapshot(pids: waiting.values.map(\.pid)) { [weak self] found in
+            guard let self = self else { return }
+            self.launchTickPending = false
+            for (bundle, wait) in waiting.sorted(by: { $0.key < $1.key }) {
+                // Quit or relaunched meanwhile.
+                guard self.launchReads[bundle]?.pid == wait.pid else { continue }
+                let ours = (found[wait.pid] ?? []).filter { $0.bundleIdentifier == bundle }
+                guard !ours.isEmpty, self.assertion != nil else { continue }
                 self.launchReads[bundle] = nil
                 self.launchRead(bundle, items: ours, boundary: boundary)
             }
+            self.scheduleLaunchTick()
         }
+    }
+
+    // Launched apps a read just gave their first pinned section, when that one
+    // hides them: the Settings default for new icons said Hide It.
+    private func newAppsHidden(before: [String: MenuBarSection], after table: [String: MenuBarSection]) -> [String] {
+        return table.filter { before[$0.key] == nil && $0.value != .visible && launchedSinceRead.contains($0.key) }
+            .keys.sorted()
+    }
+
+    private func reportNewAppsHidden(before: [String: MenuBarSection], after table: [String: MenuBarSection]) {
+        newAppsHidden(before: before, after: table).forEach { onNewAppHidden?($0) }
     }
 
     // Takes in the items one launched app showed. Its position says little: macOS
@@ -1378,16 +1444,22 @@ final class NativeVisibilityEngine: MenuBarEngine {
                 read = resolved.sections.isEmpty ? read : resolved.sections
             }
             var observed = sectionMemory.sections
+            var leftOfArrow = sectionMemory.leftOfArrow
             var table = pinnedSections.sections
             let before = table
             // Read with the always-hidden separator out of the bar.
             section = PinnedSectionResolver.resolve(read: read, launchedSinceRead: launchedSinceRead,
                                                     ignoringDrags: ignoredDrags(),
                                                     knowsAlwaysHidden: !alwaysHiddenEnabled,
-                                                    observed: &observed, table: &table)[bundle] ?? section
+                                                    newAppSection: newAppSection(),
+                                                    observed: &observed,
+                                                    observedLeftOfArrow: &leftOfArrow,
+                                                    table: &table)[bundle] ?? section
             sectionMemory.sections = observed
+            sectionMemory.leftOfArrow = leftOfArrow
             pinnedSections.sections = table
             tableChanged = table != before
+            reportNewAppsHidden(before: before, after: table)
         }
         var merged = layout ?? MenuBarLayout(sections: [:])
         merged.sections[bundle] = section
@@ -1571,6 +1643,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
         case .paused:
             liftForCapture()
         case .presenting, .couldNotHide:
+            // A late clock press would lift the strict list on a shared screen.
+            notificationCenter.dropDuePress()
             // On, or on again after a pause: the bar goes back to hidden.
             if state == .collapsed {
                 reconcileHold(superseding: true)

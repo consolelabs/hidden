@@ -14,6 +14,85 @@ import XCTest
 /// Mock boundary: none; pure values.
 final class SettingsModelTests: XCTestCase {
 
+    // MARK: apps macOS hides
+
+    // Given apps run from outside /Applications
+    // When asking what the user can do
+    // Then an app they put somewhere can be moved, the outer one of a nested pair, and a helper in a Library folder or a bare executable can not
+    func test_hiddenByMacOS_tellsMovableAppsFromHelpers() {
+        func reason(_ path: String) -> HiddenByMacOS { HiddenByMacOS(bundleURL: URL(fileURLWithPath: path, isDirectory: true)) }
+        func url(_ path: String) -> URL { URL(fileURLWithPath: path, isDirectory: true) }
+        XCTAssertEqual(reason("/Volumes/Data/Applications/Tool.app"), .movable(url("/Volumes/Data/Applications/Tool.app")))
+        XCTAssertEqual(reason("/Volumes/Data/Downloads/Tool.app/Contents/Library/LoginItems/Helper.app"), .movable(url("/Volumes/Data/Downloads/Tool.app")))
+        for path in ["/Volumes/Data/Library/Application Support/iStat Menus 7/iStat Menus Status.app", "/Library/Vendor/Agent.app", "/opt/tool/bin/agent"] {
+            XCTAssertEqual(reason(path), .helper(url(path)))
+        }
+    }
+
+    // Given a downloaded app that Gatekeeper runs from a hidden folder, and one the user put somewhere
+    // When asking whether Finder can show it
+    // Then only the second one can be shown, and both can be moved
+    func test_hiddenByMacOS_showsNoGatekeeperFolderInFinder() {
+        let hidden = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/private/var/folders/ab/cd/T/AppTranslocation/12-34/d/Tool.app", isDirectory: true))
+        let placed = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))
+        XCTAssertFalse(hidden.canShowInFinder)
+        XCTAssertTrue(placed.canShowInFinder)
+        XCTAssertEqual(hidden.note, placed.note)
+    }
+
+    // Given both kinds
+    // When reading the note
+    // Then only the app that can be moved is told to move, and a helper names the pause switch
+    func test_hiddenByMacOS_noteNamesAWayThatWorks() {
+        let movable = HiddenByMacOS.movable(URL(fileURLWithPath: "/a.app")).note, helper = HiddenByMacOS.helper(URL(fileURLWithPath: "/a")).note
+        XCTAssertTrue(movable.contains("Move it there"))
+        XCTAssertFalse(helper.contains("Move"))
+        XCTAssertTrue(helper.contains("Pause hiding"))
+    }
+
+    // MARK: window height
+
+    // Given no chosen height
+    // When a pane is short, long, or on a small screen
+    // Then the window is as tall as the pane, 720 pt, or the screen
+    func test_windowHeight_untouched() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 0, screen: 1000), 450)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 600), 600)
+    }
+
+    // Given a height the user dragged the window to
+    // When a pane opens
+    // Then the window has that height, but never less than untouched and never more than the screen
+    func test_windowHeight_chosen() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 500, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 600), 600)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: -5, screen: 1000), 450)
+    }
+
+    // Given a large screen above a small one, and a window of the chosen height let go anywhere across the two
+    // When it is fitted to the screen most of it is on, until nothing changes
+    // Then one fit is enough and all of it is on that screen
+    func test_windowHeight_settlesBetweenTwoScreens() {
+        let screens = [CGRect(x: 0, y: 870, width: 1920, height: 1170), CGRect(x: 0, y: 0, width: 1440, height: 870)]
+        func screen(of frame: CGRect) -> CGRect {
+            screens.max { $0.intersection(frame).height < $1.intersection(frame).height }!
+        }
+        for y in stride(from: CGFloat(-300), through: 963, by: 10) {
+            var frame = CGRect(x: 400, y: y, width: 640, height: 1077)
+            let first = screen(of: frame)
+            for _ in 0..<2 {
+                let visible = screen(of: frame)
+                XCTAssertEqual(visible, first, "at y \(y) the fit moved the window to the other screen")
+                let height = SettingsWindowHeight.height(needed: 582, chosen: 1077, screen: visible.height)
+                frame = SettingsWindowHeight.fitted(frame, to: height, in: visible)
+            }
+            XCTAssertTrue(first.contains(frame), "at y \(y): \(frame)")
+        }
+    }
+
     // MARK: tabs per build
 
     // Given this test bundle's build flags

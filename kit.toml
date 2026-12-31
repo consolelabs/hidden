@@ -3,6 +3,12 @@
 [repo]
 profile = "public-app"
 
+# Keep repokit's own agent folders (.agents/, .claude/, .codex/, .cursor/, .gemini/) out of git.
+agent_files = "local"
+
+# Changelog fragments live here; only release PRs edit CHANGELOG.md.
+changelog_dir = ".changes/"
+
 # Protected paths where changes are hard to undo. Keep these in step with the protected-paths
 # table in AGENTS.md. Harness paths (scripts/, .github/, .githooks/, .claude/, .agents/,
 # .codex/, .gemini/, .repokit/, .cursor/rules/, .gitattributes, kit.toml) are guarded automatically.
@@ -20,10 +26,25 @@ protected_paths = [
 # via --allow-harness-change=<head sha>.
 maintainers = ["tieubao"]
 
-# Product code paths that should carry a changelog fragment under changelog.d/ when user-facing
+# Files that repokit sync leaves alone: two short workflows from the folder repokit/ of
+# consolelabs/releases, and two about release pull requests. No workflow builds the packages of
+# a release here (scripts/release.sh does), and release-card.yml would need the right to write comments.
+sync_exclude = [
+  ".github/workflows/repokit.yml",
+  ".github/workflows/repokit-docs.yml",
+  ".github/workflows/release-card.yml",
+  ".github/workflows/package-size.yml",
+]
+
+# Product code paths that should carry a changelog fragment under .changes/ when user-facing
 # behavior changes; only release pull requests edit CHANGELOG.md directly.
 changelog_paths = ["hidden/", "Hidden Bar.xcodeproj/"]
 
 # Warn when a pull request workflow runs without path filters or a change-classification job.
 [repo.ci]
 affected_only = "warn"
+
+# Living docs the doc engine keeps in step with the code.
+[docs.engine]
+living_docs = ["docs/SYSTEM-DESIGN.md"]
+surface_severity = "warn"

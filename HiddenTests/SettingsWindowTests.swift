@@ -49,6 +49,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.presentationSensitiveApps,                               // Presentation mode sensitive apps, macOS 27 direct only
         UserDefaults.Key.rightClickAction,                                        // Advanced: right-click on the arrow
         UserDefaults.Key.hoverToExpandDelay,                                      // Wait before showing popup
+        UserDefaults.Key.settingsWindowHeight,                                    // The height the window was dragged to
     ]
 
     private var saved: [String: Any] = [:]
@@ -553,6 +554,78 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == "Pinned sections is off".localized })
     }
 
+    // Given two running apps macOS hides, one set to Visible and one to Always hidden, and one it does not
+    // When the Icons list lays out, and again after the reason is gone
+    // Then their rows have a labelled mark and controls that are off, no section is written, and the stored sections come back
+    func test_menuBarApps_rowOfAnAppMacOSHidesIsLocked() throws {
+        let store = FakeAppsStore(bundles: ["com.test.a", "com.test.b", "com.test.c"], running: ["com.test.a", "com.test.b", "com.test.c"])
+        store.sections = ["com.test.b": .alwaysHidden]
+        let app = URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true)
+        store.reasons = ["com.test.a": .movable(app), "com.test.b": .helper(app)]
+        let pane = MenuBarAppsSettingsViewController(context: fullContext(), store: store)
+        func popup(_ bundle: String) throws -> NSPopUpButton {
+            try XCTUnwrap(control(MenuBarAppsSettingsViewController.popupIdentifier(for: bundle), in: Self.subviews(of: pane.view)) as? NSPopUpButton)
+        }
+        func isOn(_ bundle: String) throws -> [Bool] {
+            let views = Self.subviews(of: pane.view)
+            let lock = try XCTUnwrap(control(MenuBarAppsSettingsViewController.lockIdentifier(for: bundle), in: views))
+            return [try popup(bundle).isEnabled, lock.isEnabled, control(MenuBarAppsSettingsViewController.markIdentifier(for: bundle), in: views) == nil]
+        }
+        XCTAssertEqual(try isOn("com.test.a"), [false, false, false])
+        XCTAssertEqual(try isOn("com.test.b"), [false, false, false])
+        XCTAssertEqual(try isOn("com.test.c"), [true, true, true])
+        XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.hidden.rawValue)
+        XCTAssertEqual(try popup("com.test.b").selectedTag(), MenuBarSection.alwaysHidden.rawValue)
+        let mark = try XCTUnwrap(control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: pane.view)))
+        XCTAssertEqual(mark.accessibilityLabel(), "macOS hides this app: com.test.a")
+        XCTAssertFalse(mark.refusesFirstResponder, "the keyboard reaches the mark")
+
+        store.reasons = [:]
+        pane.refreshAll()
+        XCTAssertEqual(try isOn("com.test.a"), [true, true, true])
+        XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.visible.rawValue)
+        XCTAssertEqual(store.written, 0)
+    }
+
+    // Given Settings open on Icons with a locked row
+    // When the user moves the app, opens it again and comes back to the window
+    // Then the row has no mark any more, without another tab in between
+    func test_menuBarApps_movedAppLosesItsMarkWhenTheWindowIsKeyAgain() throws {
+        var context = fullContext()
+        let store = FakeAppsStore(bundles: ["com.test.a"], running: ["com.test.a"])
+        store.reasons = ["com.test.a": .movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))]
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
+        context.menuBarAppsAvailable = true
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.select(.menuBarApps, animate: false)
+        func mark() -> NSControl? {
+            control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: controller.currentPane.view))
+        }
+        XCTAssertNotNil(mark())
+        store.reasons = [:]
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: controller.window)
+        XCTAssertNil(mark())
+    }
+
+    // Given the note of an app macOS hides
+    // When clicking Show in Finder
+    // Then the note says what its kind says and the app is shown
+    func test_menuBarApps_noteShowsTheAppInFinder() throws {
+        var shown = 0
+        let reason = HiddenByMacOS.movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app"))
+        let note = HiddenByMacOSNote(reason: reason) { shown += 1 }
+        let views = Self.subviews(of: note.view)
+        XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == reason.note })
+        click(try XCTUnwrap(control(HiddenByMacOSNote.showIdentifier.rawValue, in: views)))
+        XCTAssertEqual(shown, 1)
+
+        let downloaded = HiddenByMacOS.movable(URL(fileURLWithPath: "/private/var/folders/ab/T/AppTranslocation/1/d/Tool.app"))
+        let plain = Self.subviews(of: HiddenByMacOSNote(reason: downloaded) {}.view)
+        XCTAssertNil(control(HiddenByMacOSNote.showIdentifier.rawValue, in: plain))
+        XCTAssertTrue(plain.contains { ($0 as? NSTextField)?.stringValue == downloaded.note })
+    }
+
     // Given each tab
     // When selecting it
     // Then the tab control and the (hidden) window title follow, and General stays within the window cap
@@ -575,6 +648,171 @@ final class SettingsWindowTests: XCTestCase {
         controller.select(.about, animate: false)
         XCTAssertNil(controller.paneScroll.documentView)
         XCTAssertNil(controller.paneScroll.superview)
+    }
+
+    // MARK: window height
+
+    /// The window on a screen with `screen` points of room, with 60 apps on the Icons tab.
+    private func window(screen: CGFloat, chosen: Double? = nil) -> PreferencesWindowController {
+        AppDefaults.store.removeObject(forKey: UserDefaults.Key.settingsWindowHeight)
+        if let chosen { Preferences.settingsWindowHeight = chosen }
+        var context = fullContext()
+        let bundles = (0..<60).map { "com.test.app\($0)" }
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: FakeAppsStore(bundles: bundles, running: Set(bundles))) }
+        context.menuBarAppsAvailable = true
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: screen) }
+        controller.fitToScreen()
+        return controller
+    }
+
+    private func height(_ controller: PreferencesWindowController, on tab: SettingsTab) throws -> CGFloat {
+        controller.select(tab, animate: false)
+        return try XCTUnwrap(controller.window).frame.height
+    }
+
+    /// What AppKit does around a drag of the window's bottom edge.
+    private func drag(_ controller: PreferencesWindowController, to height: CGFloat) throws {
+        let window = try XCTUnwrap(controller.window)
+        let note = Notification(name: NSWindow.didResizeNotification, object: window)
+        controller.windowWillStartLiveResize(note)
+        window.setFrame(NSRect(x: window.frame.minX, y: window.frame.maxY - height, width: window.frame.width, height: height), display: false)
+        controller.windowDidEndLiveResize(note)
+        window.layoutIfNeeded()
+    }
+
+    private func listCard(_ controller: PreferencesWindowController) throws -> SettingsScrollCard {
+        try XCTUnwrap(Self.subviews(of: controller.currentPane.view).compactMap { $0 as? SettingsScrollCard }.first)
+    }
+
+    // Given a window nobody has dragged
+    // When opening each tab
+    // Then it is as tall as its pane or 720 pt, that is also the smallest it can be dragged to, and only the height can change
+    func test_height_untouchedWindowFollowsEachPane() throws {
+        let controller = window(screen: 1200)
+        let window = try XCTUnwrap(controller.window)
+        XCTAssertTrue(window.styleMask.contains(.resizable))
+        XCTAssertFalse(try XCTUnwrap(window.standardWindowButton(.zoomButton)).isEnabled)
+        for tab in controller.tabs {
+            let height = try height(controller, on: tab)
+            let pane = controller.currentPane.view.fittingSize.height + PreferencesWindowController.tabBarHeight
+            XCTAssertEqual(height, min(pane, 720), accuracy: 1, "\(tab)")
+            XCTAssertEqual(window.contentMinSize.height, height, accuracy: 0.5, "\(tab)")
+            XCTAssertEqual(window.contentMinSize.width, window.contentMaxSize.width)
+        }
+        _ = try height(controller, on: .menuBarApps)
+        XCTAssertEqual(try listCard(controller).height, MenuBarAppsSettingsViewController.maxListHeight)
+        XCTAssertNil(AppDefaults.store.object(forKey: UserDefaults.Key.settingsWindowHeight), "opening tabs stores nothing")
+    }
+
+    // Given a window dragged taller on one tab
+    // When opening the other tabs, and a new window as after a restart
+    // Then each has that height, with its pane at the top
+    func test_height_draggedHeightStaysAcrossTabsAndRestarts() throws {
+        let controller = window(screen: 1200)
+        try drag(controller, to: 1000)
+        let restarted = PreferencesWindowController(context: controller.context)
+        windows.append(restarted)
+        restarted.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
+        restarted.fitToScreen()
+        for each in [controller, restarted] {
+            for tab in each.tabs {
+                XCTAssertEqual(try height(each, on: tab), 1000, "\(tab)")
+                let root = try XCTUnwrap(each.window?.contentView), pane = each.currentPane.view
+                XCTAssertEqual(root.bounds.height - pane.convert(pane.bounds, to: root).maxY, PreferencesWindowController.tabBarHeight, accuracy: 0.5,
+                               "\(tab): the pane is not at the top")
+            }
+        }
+    }
+
+    // Given a height chosen on a short tab
+    // When opening a tab that needs more, then the short one again
+    // Then the taller tab still shows as much as it always did, and the short one has the chosen height
+    func test_height_neverSmallerThanAnUntouchedWindow() throws {
+        let controller = window(screen: 1200)
+        let about = try height(controller, on: .about)
+        try drag(controller, to: about + 20)
+        XCTAssertEqual(try height(controller, on: .general), 720)
+        XCTAssertEqual(try height(controller, on: .about), about + 20)
+    }
+
+    // Given a chosen height of 1000
+    // When the window lands on a screen with 600 pt of room, then on a large one again
+    // Then it fits the small screen, can not be dragged past it, and has its 1000 back on the large one
+    func test_height_fitsTheScreenAndComesBack() throws {
+        let controller = window(screen: 1200, chosen: 1000)
+        let window = try XCTUnwrap(controller.window)
+        for tab in controller.tabs {
+            controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 600) }
+            controller.select(tab, animate: false)
+            XCTAssertEqual(window.frame.height, 600, "\(tab)")
+            XCTAssertEqual(window.contentMaxSize.height, 600, "\(tab)")
+            controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
+            controller.fitToScreen()
+            XCTAssertEqual(window.frame.height, 1000, "\(tab)")
+        }
+        XCTAssertEqual(Preferences.settingsWindowHeight, 1000)
+    }
+
+    // Given a chosen height of 1000 and a small screen below a large one
+    // When the window is dragged across until most of it is on the small screen, and let go
+    // Then it keeps its height during the drag, and is resized once after it, to lie on the small screen
+    func test_height_changesOnceAfterADragToAnotherScreen() throws {
+        let controller = window(screen: 1200, chosen: 1000)
+        let window = try XCTUnwrap(controller.window)
+        let large = NSRect(x: 0, y: 800, width: 2000, height: 1200), small = NSRect(x: 0, y: 0, width: 2000, height: 800)
+        var isMouseDown = true
+        controller.isMouseDown = { isMouseDown }
+        controller.visibleFrame = { $0.frame.intersection(large).height > $0.frame.intersection(small).height ? large : small }
+        window.setFrameOrigin(NSPoint(x: 100, y: 290)) // 510 pt on the small screen, 490 on the large one
+        var heights: [CGFloat] = []
+        let resized = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: nil) { _ in
+            heights.append(window.frame.height)
+            // As when AppKit reports the other screen from inside the resize.
+            controller.windowDidChangeScreen(Notification(name: NSWindow.didChangeScreenNotification))
+        }
+        defer { NotificationCenter.default.removeObserver(resized) }
+        controller.windowDidChangeScreen(Notification(name: NSWindow.didChangeScreenNotification))
+        XCTAssertEqual(heights, [], "resized during the drag")
+        isMouseDown = false
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        XCTAssertEqual(heights, [800])
+        XCTAssertEqual(window.frame.minY, 0)
+        XCTAssertEqual(Preferences.settingsWindowHeight, 1000)
+    }
+
+    // Given 60 apps on the Icons tab
+    // When the window is dragged taller
+    // Then the list takes all of the new height, the pane still ends with the window, and a click that moves nothing stores nothing
+    func test_height_iconsListTakesTheNewHeight() throws {
+        let controller = window(screen: 1400)
+        let before = try height(controller, on: .menuBarApps)
+        try drag(controller, to: before)
+        XCTAssertNil(AppDefaults.store.object(forKey: UserDefaults.Key.settingsWindowHeight))
+        try drag(controller, to: before + 300)
+        XCTAssertEqual(try listCard(controller).height, MenuBarAppsSettingsViewController.maxListHeight + 300, accuracy: 1.5)
+        XCTAssertEqual(controller.currentPane.view.frame.height, before + 300 - PreferencesWindowController.tabBarHeight, accuracy: 1.5)
+        try drag(controller, to: before)
+        XCTAssertEqual(try listCard(controller).height, MenuBarAppsSettingsViewController.maxListHeight, accuracy: 1.5)
+    }
+
+    // Given 12 apps, a little more than the list shows
+    // When the window is dragged much taller
+    // Then the list ends with its last row
+    func test_height_iconsListEndsWithItsLastRow() throws {
+        let controller = window(screen: 1400)
+        let bundles = (0..<12).map { "com.test.app\($0)" }
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: controller.context, store: FakeAppsStore(bundles: bundles, running: Set(bundles))) }
+        let few = PreferencesWindowController(context: controller.context)
+        windows.append(few)
+        few.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1400) }
+        few.select(.menuBarApps, animate: false)
+        try drag(few, to: 1300)
+        let card = try listCard(few)
+        let rows = try XCTUnwrap(card.scroll.documentView)
+        XCTAssertGreaterThan(card.height, MenuBarAppsSettingsViewController.maxListHeight)
+        XCTAssertEqual(card.scroll.contentView.bounds.height, rows.frame.height, accuracy: 1.5)
     }
 
     // MARK: status card
@@ -772,7 +1010,7 @@ final class SettingsWindowTests: XCTestCase {
         forceAlwaysVisibleScrollers(in: pane.view)
         host.layoutSubtreeIfNeeded()
         // Every frame the pane draws: a group that draws its own, or a scrolling card.
-        let drawn = Self.subviews(of: pane.view).filter { ($0 as? SettingsGroupView)?.drawsFrame == true || $0 is SettingsScrollCard }
+        let drawn = Self.subviews(of: pane.view).filter { $0 is SettingsGroupView || $0 is SettingsScrollCard }
         let frames = drawn.map { $0.convert($0.bounds, to: host) }
         XCTAssertEqual(frames.count, 3, "the new-icon card, the list card and the reset card")
         for frame in frames {
@@ -854,13 +1092,17 @@ private final class FakeAppsStore: MenuBarAppsStore {
 
     var isEnabled: Bool { true }
     func entries() -> [PinnedSectionsList.Entry] {
-        PinnedSectionsList.entries(table: Dictionary(uniqueKeysWithValues: bundles.map { ($0, MenuBarSection.visible) }), name: { $0 })
+        PinnedSectionsList.entries(table: Dictionary(uniqueKeysWithValues: bundles.map { ($0, sections[$0] ?? .visible) }), name: { $0 })
     }
     var captions: [String: String] = [:]
     func identity(for bundle: String) -> MenuBarAppIdentity.Resolved { .init(name: bundle, icon: .generic, caption: captions[bundle]) }
     func icon(for bundle: String) -> NSImage { NSImage() }
     func runningBundles() -> Set<String> { runningReads += 1; return running }
-    func set(_ section: MenuBarSection, for bundle: String) {}
+    var sections: [String: MenuBarSection] = [:]
+    var reasons: [String: HiddenByMacOS] = [:]
+    func hiddenByMacOS() -> [String: HiddenByMacOS] { reasons }
+    private(set) var written = 0
+    func set(_ section: MenuBarSection, for bundle: String) { written += 1 }
     func setIgnoresDrags(_ ignores: Bool, for bundle: String) {}
     func resetAllToVisible() {}
     func remove(_ bundle: String) { removed.append(bundle) }

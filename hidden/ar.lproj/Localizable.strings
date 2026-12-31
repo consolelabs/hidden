@@ -335,3 +335,8 @@
 "Settings restored: %d" = "تمت استعادة الإعدادات: %d";
 "macOS blocks hiding on this version" = "هذا الإصدار من macOS يمنع الإخفاء";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "يمنع هذا الإصدار من macOS تطبيق Hidden Bar من إخفاء أيقونات شريط القوائم، لذا تظل كل الأيقونات ظاهرة. إعداداتك محفوظة.";
+"New icons hidden: %d" = "أيقونات جديدة مخفية: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "يخفي macOS هذا التطبيق لأنه ليس في مجلد التطبيقات (/Applications). انقله إليه وافتحه من جديد لتختار قسمه.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "يخفي macOS هذا التطبيق لأنه يعمل من خارج /Applications. لإبقائه ظاهرًا، شغّل “إيقاف الإخفاء مؤقتًا” في «متقدم».";
+"macOS hides this app" = "يخفي macOS هذا التطبيق";
+"Show in Finder" = "إظهار في Finder";

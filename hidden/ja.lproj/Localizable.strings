@@ -333,3 +333,8 @@
 "Settings restored: %d" = "復元した設定: %d";
 "macOS blocks hiding on this version" = "このバージョンのmacOSでは非表示にできません";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "このバージョンのmacOSでは、Hidden Barがメニューバーのアイコンを非表示にできないため、すべてのアイコンが表示されたままになります。設定は保持されます。";
+"New icons hidden: %d" = "非表示にした新しいアイコン：%d 個";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "このアプリは「アプリケーション」フォルダ（/Applications）にないため、macOS によって非表示になります。セクションを選ぶには、そこに移動して開き直してください。";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "このアプリは /Applications の外から実行されているため、macOS によって非表示になります。表示したままにするには、「詳細設定」で「非表示を一時停止」をオンにしてください。";
+"macOS hides this app" = "macOS がこのアプリを非表示にしています";
+"Show in Finder" = "Finder に表示";

@@ -123,17 +123,23 @@ final class SystemOverflowIndicator {
     static let openPollInterval: TimeInterval = 0.05
     static let defaultOpenWaitLimit: TimeInterval = 2
     private let openWaitLimit: TimeInterval
+    private let schedulePoll: (TimeInterval, @escaping () -> Void) -> Void
 
     /// `root` is read for every « on every display; `openRoot` is where
-    /// `openWhenShown` looks for the one to press.
+    /// `openWhenShown` looks for the one to press. `schedulePoll` runs the next
+    /// poll on the main queue after a delay.
     init(root: @escaping () -> SystemOverflowNode? = SystemOverflowIndicator.menuBarAgentRoot,
          openRoot: @escaping () -> SystemOverflowNode? = SystemOverflowIndicator.activeMenuBarRoot,
          primaryScreenMaxY: @escaping () -> CGFloat? = { NSScreen.screens.first?.frame.maxY },
-         openWaitLimit: TimeInterval = SystemOverflowIndicator.defaultOpenWaitLimit) {
+         openWaitLimit: TimeInterval = SystemOverflowIndicator.defaultOpenWaitLimit,
+         schedulePoll: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, poll in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: poll)
+        }) {
         self.root = root
         self.openRoot = openRoot
         self.primaryScreenMaxY = primaryScreenMaxY
         self.openWaitLimit = openWaitLimit
+        self.schedulePoll = schedulePoll
     }
 
     private func read(primaryScreenMaxY maxY: CGFloat?) -> [SystemOverflowButton] {
@@ -166,39 +172,46 @@ final class SystemOverflowIndicator {
         }
     }
 
-    // Bumped per request on the main queue, so only the latest one presses.
+    // Bumped per request on the main queue; only the latest one keeps polling
+    // and presses.
     private var openGeneration = 0
 
     /// Opens the closed « of the active menu bar (`openRoot`) once it appears, if
     /// `shouldPress` still holds then. Call on the main queue; a later call
-    /// supersedes this one. Nothing is pressed when that « is open already, and
-    /// with none within `openWaitLimit` it gives up with one log line.
-    /// AXPress opens « on 27.2 without moving the pointer or closing a menu that is
-    /// open; 27.0 refused the action. It presses once two reads in a row agree on
-    /// the frame, so a « still being placed is not pressed; on 27.2 it was in place
-    /// on the first read, so this costs one poll.
+    /// supersedes this one and ends its polling. Nothing is pressed when that « is
+    /// open already, and with none within `openWaitLimit` it gives up with one log
+    /// line. AXPress opens « on 27.2 without moving the pointer or closing a menu
+    /// that is open; 27.0 refused the action.
     func openWhenShown(if shouldPress: @escaping () -> Bool) {
         openGeneration += 1
-        let generation = openGeneration
+        pollToOpen(generation: openGeneration,
+                   deadline: Date().addingTimeInterval(openWaitLimit),
+                   shouldPress: shouldPress)
+    }
+
+    // One poll for the closed «. Starts and ends on the main queue; only the
+    // Accessibility read runs on `queue`. A superseded request stops before the
+    // read, or drops the result of one that was already under way.
+    private func pollToOpen(generation: Int, deadline: Date, shouldPress: @escaping () -> Bool) {
+        guard generation == openGeneration else { return }
         queue.async { [weak self] in
             guard let self else { return }
-            let deadline = Date().addingTimeInterval(self.openWaitLimit)
-            var lastFrame: CGRect?
-            while Date() < deadline {
-                let button = self.openRoot().flatMap { SystemOverflowMatcher.closedButtonToOpen(in: $0) }
-                if let button, let frame = button.frame, frame == lastFrame {
-                    DispatchQueue.main.async {
-                        guard generation == self.openGeneration, shouldPress() else { return }
-                        if !button.press() {
-                            NSLog("SystemOverflow: macOS did not open the « button with AXPress")
-                        }
+            let button = self.openRoot().flatMap { SystemOverflowMatcher.closedButtonToOpen(in: $0) }
+            DispatchQueue.main.async {
+                guard generation == self.openGeneration else { return }
+                if let button {
+                    guard shouldPress() else { return }
+                    if !button.press() {
+                        NSLog("SystemOverflow: macOS did not open the « button with AXPress")
                     }
-                    return
+                } else if Date() < deadline {
+                    self.schedulePoll(Self.openPollInterval) {
+                        self.pollToOpen(generation: generation, deadline: deadline, shouldPress: shouldPress)
+                    }
+                } else {
+                    NSLog("SystemOverflow: no closed « in the active menu bar; it fits, or « is open already")
                 }
-                lastFrame = button?.frame
-                Thread.sleep(forTimeInterval: Self.openPollInterval)
             }
-            NSLog("SystemOverflow: no closed « in the active menu bar; it fits, or « is open already")
         }
     }
 

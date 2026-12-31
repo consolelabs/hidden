@@ -2,6 +2,10 @@
 
 For a new contributor. This page gets you from a fresh clone to green local checks and your first PR.
 
+## First-time setup
+
+Run `bash scripts/doctor.sh --fix` once per clone: it turns the git hooks on. In a repo that keeps agent files local (`agent_files = "local"`), the skills and the command guard are not in git; get them with `brew install consolelabs/tap/repokit && repokit sync`. Without repokit, the rules in `AGENTS.md` and `bash scripts/check.sh` still apply.
+
 ## Prerequisites
 
 Tools required for building and running local verification checks:

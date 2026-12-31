@@ -672,6 +672,8 @@ stage_build() {
     || { fail_row "Export" "xcodebuild -exportArchive, method developer-id" "failed, see export.log"; finish 1; }
   row "Export" "xcodebuild -exportArchive, method developer-id" "EXPORT SUCCEEDED"
   r="$(check_tree_unchanged "$ROOT" "$PRE_STATE")" || { fail_row "Tree after export" "git rev-parse HEAD; git status --porcelain" "$r"; finish 1; }
+  r="$("$ROOT/scripts/size-budget" "$OUT/export/Hidden Bar.app" 2>&1)" || { fail_row "Size budget" "scripts/size-budget" "$r"; finish 1; }
+  row "Size budget" "scripts/size-budget" "$r"
   TREE_NOTE="clean; HEAD and tree re-checked after archive and export"
   row "Tree after build" "git rev-parse HEAD; git status --porcelain" "unchanged since preflight ($HEAD_SHA)"
 }

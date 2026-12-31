@@ -1,0 +1,1 @@
+- app: drag the Settings window taller to see more at once, for example more apps in Icons. The height is remembered.
