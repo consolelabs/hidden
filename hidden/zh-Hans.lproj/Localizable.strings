@@ -270,7 +270,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "摄像头或麦克风开启时，隐藏会继续，与“设置”中的选择一致。";
 "Got it" = "知道了";
 "How it works" = "工作原理";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "可通过上方的快捷键、箭头的右键菜单启动，或在显示器镜像时自动启动。";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "可通过它的键盘快捷键、箭头的右键菜单启动，或在显示器镜像时自动启动。";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "开启期间，所有第三方 App 图标都会被隐藏。macOS 自带项目会保留。显示手势和新 App 询问会暂缓。";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"查找隐藏的图标\" 的列表中也不会出现敏感 App。";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "如果开启了 \"麦克风或摄像头开启时显示所有图标\"，则在您演示期间开启的摄像头或麦克风会让隐藏暂停一次，以便 macOS 显示是哪个 App 在使用。在此期间不会隐藏任何内容，包括敏感 App。当您点按“再次隐藏”或折叠栏，或摄像头和麦克风关闭时，隐藏会恢复。开始时已开启的摄像头或麦克风不会使其暂停。关闭该开关后，隐藏永不暂停。";

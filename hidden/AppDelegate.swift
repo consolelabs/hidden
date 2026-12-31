@@ -20,6 +20,9 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     let hotKeys = HotKeyRegistry.shared
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        // Only now: an alert further down would replace the event.
+        let openedAtLogin = Self.isLoginItemLaunch(NSAppleEventManager.shared().currentAppleEvent)
+        NSLog("Launch: \(openedAtLogin ? "by macOS at login" : "by the user or another app")")
         #if DEBUG
         if SettingsSnapshot.runIfRequested() { return }
         #endif
@@ -38,7 +41,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         setupAutoStartApp()
         registerDefaultValues()
         setupHotKey()
-        openPreferencesIfNeeded()
+        if Self.showsSettings(wanted: Preferences.isShowPreference, openedAtLogin: openedAtLogin) { Util.showPrefWindow() }
         detectLTRLang()
         // A test host never starts Sparkle or takes the move and migration
         // offers: they act on the machine's real install.
@@ -119,11 +122,14 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         return false
     }
 
-    func openPreferencesIfNeeded() {
-        if Preferences.isShowPreference {
-            Util.showPrefWindow()
-        }
+    /// macOS marks the open event of a login item. An event without the mark, or none, is the user's.
+    static func isLoginItemLaunch(_ event: NSAppleEventDescriptor?) -> Bool {
+        event?.eventClass == AEEventClass(kCoreEventClass) && event?.eventID == AEEventID(kAEOpenApplication)
+            && event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
+
+    /// Nobody asked for a window when macOS starts the app at login.
+    static func showsSettings(wanted: Bool, openedAtLogin: Bool) -> Bool { wanted && !openedAtLogin }
     
     func setupAutoStartApp() {
         LegacyLoginItem.migrateUnlessTesting(autoStart: Preferences.isAutoStart)

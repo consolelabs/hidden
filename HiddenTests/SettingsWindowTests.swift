@@ -1018,6 +1018,38 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    // Given General and Advanced
+    // When looking for "Show this window when Hidden Bar opens"
+    // Then it stands in General, right under "Open Hidden Bar at login"
+    func test_showWindowSwitch_standsUnderOpenAtLogin() throws {
+        let controller = PreferencesWindowController(context: fullContext())
+        windows.append(controller)
+        let general = Self.subviews(of: controller.pane(.general).view).compactMap { ($0 as? PrefSwitch)?.identifier?.rawValue }
+        XCTAssertEqual(general.prefix(2), [UserDefaults.Key.isAutoStart, UserDefaults.Key.isShowPreference])
+        XCTAssertNil(control(UserDefaults.Key.isShowPreference, in: Self.subviews(of: controller.pane(.advanced).view)))
+    }
+
+    // Given the event macOS opens the app with
+    // When it carries the mark of a login item, another mark, or none, or there is no event
+    // Then only the login item keeps Settings closed, whatever the switch says
+    func test_launch_opensNoWindowAtLogin() {
+        func open(_ mark: Int?, id: Int = Int(kAEOpenApplication)) -> NSAppleEventDescriptor {
+            let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(id), targetDescriptor: nil,
+                                               returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+            if let mark { event.setParam(NSAppleEventDescriptor(enumCode: OSType(mark)), forKeyword: AEKeyword(keyAEPropData)) }
+            return event
+        }
+        XCTAssertTrue(AppDelegate.isLoginItemLaunch(open(Int(keyAELaunchedAsLogInItem))))
+        XCTAssertFalse(AppDelegate.isLoginItemLaunch(open(Int(keyAELaunchedAsServiceItem))))
+        XCTAssertFalse(AppDelegate.isLoginItemLaunch(open(nil)))
+        XCTAssertFalse(AppDelegate.isLoginItemLaunch(open(Int(keyAELaunchedAsLogInItem), id: Int(kAEReopenApplication))))
+        XCTAssertFalse(AppDelegate.isLoginItemLaunch(nil))
+        for wanted in [true, false] {
+            XCTAssertFalse(AppDelegate.showsSettings(wanted: wanted, openedAtLogin: true))
+            XCTAssertEqual(AppDelegate.showsSettings(wanted: wanted, openedAtLogin: false), wanted)
+        }
+    }
+
     // Given "Show this window when Hidden Bar opens" off
     // When the user opens Hidden Bar again
     // Then Settings shows only while its note says the arrow is missing
@@ -1221,7 +1253,7 @@ final class SettingsWindowTests: XCTestCase {
     // Given a Mac set to always show scroll bars, which narrows every pane
     // When each Settings tab lays out
     // Then no label is clipped: each label ends inside the visible width and is tall enough for its text at the
-    // width it actually has, and the Presentation mode "How it works" lines are among those checked
+    // width it actually has
     func test_everyTab_noTextIsClippedWhenScrollersAreAlwaysVisible() throws {
         var context = fullContext()
         let bundles = (0..<30).map { "com.test.app\($0)" }
@@ -1230,7 +1262,6 @@ final class SettingsWindowTests: XCTestCase {
         context.menuBarAppsAvailable = true
         let controller = PreferencesWindowController(context: context)
         windows.append(controller)
-        var checkedLines = Set<String>()
         var checked = 0
         for tab in controller.tabs {
             controller.select(tab, animate: false)
@@ -1248,14 +1279,10 @@ final class SettingsWindowTests: XCTestCase {
                 let needed = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: field.frame.width, height: .greatestFiniteMagnitude)).height
                 XCTAssertLessThanOrEqual(needed, field.frame.height + 0.5,
                                          "\(tab): \"\(text.prefix(40))...\" needs \(needed) pt at width \(field.frame.width) but has \(field.frame.height)")
-                checkedLines.insert(text)
                 checked += 1
             }
         }
         XCTAssertGreaterThan(checked, 20)
-        for line in PreferencesViewController.howItWorksLines {
-            XCTAssertTrue(checkedLines.contains(line), "How it works line was not checked: \(line)")
-        }
     }
 
     // Given an Icons list that scrolls

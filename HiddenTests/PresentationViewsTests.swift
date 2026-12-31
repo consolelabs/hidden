@@ -69,19 +69,28 @@ final class PresentationViewsTests: XCTestCase {
         XCTAssertNotNil(control(UserDefaults.Key.presentationAutoMirrorEnabled, in: all))
         XCTAssertNotNil(control(UserDefaults.Key.presentationSensitiveApps, in: all), "the Edit button carries the key")
         XCTAssertNotNil(control(UserDefaults.Key.presentationShortcut, in: all), "the recorder button carries the key")
-        XCTAssertTrue(texts(all).contains("How it works"), "the how-it-works block heads the group's footnote")
+        XCTAssertFalse(texts(all).contains("How it works"), "the long text is behind the ? button")
+        XCTAssertNotNil(control(PreferencesViewController.presentationHelpIdentifier.rawValue, in: all))
         XCTAssertTrue(texts(all).contains("Stay hidden while presenting, even when you click the arrow, except while hiding is paused for the camera or microphone."),
                       "the Sensitive apps caption carries the same exception")
     }
 
     // Given the direct build on macOS 27
-    // When General draws
-    // Then the group says how presentation mode works: how to start it, what stays, the
+    // When the ? button of the group opens its text
+    // Then it says how presentation mode works: how to start it, what stays, the
     // camera or microphone pause with its switch, and how to stop, each fact once
     func test_group_saysHowItWorks() throws {
         let all = texts(views())
         let lines = PreferencesViewController.howItWorksLines
-        for line in lines { XCTAssertTrue(all.contains(line), "missing: \(line)") }
+        let help = PreferencesViewController.presentationHelp()
+        help.layoutSubtreeIfNeeded()
+        let fields = Self.subviews(of: help).compactMap { $0 as? NSTextField }
+        XCTAssertEqual(fields.map(\.stringValue), ["How it works"] + lines)
+        for field in fields {
+            let needed = try XCTUnwrap(field.cell).cellSize(forBounds: NSRect(x: 0, y: 0, width: field.frame.width, height: .greatestFiniteMagnitude)).height
+            XCTAssertLessThanOrEqual(needed, field.frame.height + 0.5, "cut: \(field.stringValue)")
+        }
+        for line in lines { XCTAssertFalse(all.contains(line), "still stands in General: \(line)") }
         let start = try XCTUnwrap(lines.first { $0.hasPrefix("Start it with") })
         XCTAssertTrue(start.contains("shortcut") && start.contains("right-click menu") && start.contains("display is mirrored"))
         let camera = try XCTUnwrap(lines.first { $0.contains("microphone or camera turns on") })
