@@ -16,15 +16,30 @@ test_nothingHidden_offersIconsOnlyWhenItHasApps: ("nil") is not equal to ("Optio
 test_permission_cardAndRowUseTheNameOfThisMacOS: ("Hidden Bar needs Accessibility access") is not equal to ("Allow Hidden Bar to read the menu bar")
 Verdict: RED, as expected
 
+## Red, two repairs after the review
+
+The two new tests without their repairs. CI run 52967601240, macOS 27.0.1:
+
+Command: scripts/test.sh --scheme direct
+Exit: 1
+Output:
+Hidden Bar                   68.5    105.2    173.7    1101       2  TESTS FAILED
+test_separator_anUnreadableListSaysNothing: XCTAssertFalse failed
+test_nothingHidden_looksAgainAfterTheDock: XCTAssertNotNil failed - NSWindowDidDeminiaturizeNotification
+Verdict: RED, as expected
+
+- An empty list of menu bar items was not read, because the clock is always in it. The card then no longer says that nothing is hidden.
+- The look every 2 seconds ends while the window is in the Dock. A first form of the Dock test, with a real trip to the Dock and back, passed without the repair: on that macOS the view appears anew by itself. The repair is for a macOS where it does not, so the test also asks the notification alone to start the looks.
+
 ## Green
 
-CI run 52964504769, on the last commit that changes code:
+CI run 52967623745, on the last commit that changes code:
 
 Command: scripts/test.sh --scheme direct; scripts/test.sh --scheme appstore
 Exit: 0
 Output:
-Hidden Bar                   67.2     77.4    144.6    1101       0  ok
-Hidden Bar App Store         72.1     38.2    110.3     717       0  ok
+Hidden Bar                   79.9    104.8    184.7    1106       0  ok
+Hidden Bar App Store         68.2     31.8    100.0     719       0  ok
 Verdict: PASS
 
 ## The name
@@ -46,6 +61,7 @@ The builds also held the other pull request of this order (the start at login). 
 
 ## Not proven
 
+- The two repairs after the review ran only in tests, not in a VM.
 - The page and the dialog of macOS 27.3 were not seen live. The VM has a beta of 27.3 that still says "Device Control and Data Access", and the VM with a beta of 27.4 stood in its setup. So a user of such a beta reads a name that is not there.
 - Whether the page needs a switch turned on before the dialog comes.
 - Macs with 27.0 to 27.2 keep the text of today, "Accessibility", although Apple's page has the other name there.
