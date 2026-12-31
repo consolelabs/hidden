@@ -587,6 +587,27 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(store.written, 0)
     }
 
+    // Given Settings open on Icons with a locked row
+    // When the user moves the app, opens it again and comes back to the window
+    // Then the row has no mark any more, without another tab in between
+    func test_menuBarApps_movedAppLosesItsMarkWhenTheWindowIsKeyAgain() throws {
+        var context = fullContext()
+        let store = FakeAppsStore(bundles: ["com.test.a"], running: ["com.test.a"])
+        store.reasons = ["com.test.a": .movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))]
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
+        context.menuBarAppsAvailable = true
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.select(.menuBarApps, animate: false)
+        func mark() -> NSControl? {
+            control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: controller.currentPane.view))
+        }
+        XCTAssertNotNil(mark())
+        store.reasons = [:]
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: controller.window)
+        XCTAssertNil(mark())
+    }
+
     // Given the note of an app macOS hides
     // When clicking Show in Finder
     // Then the note says what its kind says and the app is shown

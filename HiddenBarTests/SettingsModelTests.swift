@@ -29,6 +29,17 @@ final class SettingsModelTests: XCTestCase {
         }
     }
 
+    // Given a downloaded app that Gatekeeper runs from a hidden folder, and one the user put somewhere
+    // When asking whether Finder can show it
+    // Then only the second one can be shown, and both can be moved
+    func test_hiddenByMacOS_showsNoGatekeeperFolderInFinder() {
+        let hidden = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/private/var/folders/ab/cd/T/AppTranslocation/12-34/d/Tool.app", isDirectory: true))
+        let placed = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))
+        XCTAssertFalse(hidden.canShowInFinder)
+        XCTAssertTrue(placed.canShowInFinder)
+        XCTAssertEqual(hidden.note, placed.note)
+    }
+
     // Given both kinds
     // When reading the note
     // Then only the app that can be moved is told to move, and a helper names the pause switch

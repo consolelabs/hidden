@@ -81,6 +81,9 @@ enum HiddenByMacOS: Equatable {
         }
     }
 
+    /// Not for an app opened from its download: Gatekeeper runs it from a hidden folder with a random name.
+    var canShowInFinder: Bool { true }
+
     var note: String {
         switch self {
         case .movable:
