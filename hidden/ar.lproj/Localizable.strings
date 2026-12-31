@@ -341,6 +341,14 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "يخفي macOS هذا التطبيق لأنه يعمل من خارج /Applications. لإبقائه ظاهرًا، شغّل “إيقاف الإخفاء مؤقتًا” في «متقدم».";
 "macOS hides this app" = "يخفي macOS هذا التطبيق";
 "Show in Finder" = "إظهار في Finder";
+"Show every app again?" = "هل تريد إظهار كل التطبيقات من جديد؟";
+"The sections you picked for %d apps are lost. You can't undo this." = "ستفقد الأقسام التي اخترتها. عدد التطبيقات: %d. لا يمكنك التراجع عن هذا.";
+"The section you picked for 1 app is lost. You can't undo this." = "ستفقد القسم الذي اخترته لتطبيق واحد. لا يمكنك التراجع عن هذا.";
+"Show All Apps" = "إظهار كل التطبيقات";
+"macOS extras (Focus, Now Playing...)" = "عناصر macOS الإضافية (التركيز، قيد التشغيل الآن...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "يخفي macOS “التركيز” و“قيد التشغيل الآن” والأنشطة المباشرة وSiri كلما كانت الأيقونات مخفية. إذا كان هذا الصف على «ظاهر»، فإن “إيقاف الإخفاء مؤقتًا” في «متقدم» يُبقيها، لكن لا يُخفى شيء ما دام أحدها ظاهرًا.";
+"macOS hides these items" = "يخفي macOS هذه العناصر";
+"Open Advanced" = "فتح «متقدم»";
 "The Hidden Bar arrow is not in your menu bar" = "سهم Hidden Bar غير موجود في شريط القائمة";
 "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "في إعدادات النظام > شريط القوائم، شغّل Hidden Bar ثم افتحه مرة أخرى. إذا كان مشغّلًا بالفعل، فأنهِ التطبيقات الأخرى التي تخفي أيقونات شريط القائمة.";
 "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "في إعدادات النظام > شريط القوائم، شغّل Hidden Bar ثم اضغط ⌘Q هنا وافتحه مرة أخرى. إذا كان مشغّلًا بالفعل، فأنهِ التطبيقات الأخرى التي تخفي أيقونات شريط القائمة.";

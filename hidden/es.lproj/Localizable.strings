@@ -339,6 +339,14 @@ Pasos para ver los iconos siempre ocultos:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS oculta esta app porque se ejecuta desde fuera de /Applications. Para que siga visible, activa «Pausar la ocultación» en Avanzado.";
 "macOS hides this app" = "macOS oculta esta app";
 "Show in Finder" = "Mostrar en el Finder";
+"Show every app again?" = "¿Mostrar otra vez todas las apps?";
+"The sections you picked for %d apps are lost. You can't undo this." = "Se perderán las secciones que elegiste para %d apps. No puedes deshacer esta acción.";
+"The section you picked for 1 app is lost. You can't undo this." = "Se perderá la sección que elegiste para 1 app. No puedes deshacer esta acción.";
+"Show All Apps" = "Mostrar todas las apps";
+"macOS extras (Focus, Now Playing...)" = "Extras de macOS (Concentración, Ahora suena...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS oculta Concentración, Ahora suena, las actividades en directo y Siri siempre que hay iconos ocultos. Con esta fila en Visible, «Pausar la ocultación» en Avanzado los mantiene, pero entonces no se oculta nada mientras se muestre alguno.";
+"macOS hides these items" = "macOS oculta estos elementos";
+"Open Advanced" = "Abrir Avanzado";
 "The Hidden Bar arrow is not in your menu bar" = "La flecha de Hidden Bar no está en tu barra de menús";
 "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";
 "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar, pulsa ⌘Q aquí y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";

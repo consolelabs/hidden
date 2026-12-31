@@ -366,7 +366,7 @@ enum PinnedSectionsList {
     static func entries(table: [String: MenuBarSection], name: (String) -> String?,
                         ignoringDrags: Set<String> = [], pending: Set<String> = []) -> [Entry] {
         return table.map { bundle, section in
-            let label = bundle == MenuBarLayoutResolver.systemExtrasBundle ? "macOS extras (Focus, Now Playing...)" : (name(bundle) ?? bundle)
+            let label = bundle == MenuBarLayoutResolver.systemExtrasBundle ? "macOS extras (Focus, Now Playing...)".localized : (name(bundle) ?? bundle)
             return Entry(bundle: bundle, name: label, section: section, ignoresDrags: ignoringDrags.contains(bundle),
                          isNew: pending.contains(bundle))
         }.sorted {

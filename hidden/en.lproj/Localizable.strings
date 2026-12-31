@@ -339,6 +339,14 @@ Steps to view always hidden icons:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.";
 "macOS hides this app" = "macOS hides this app";
 "Show in Finder" = "Show in Finder";
+"Show every app again?" = "Show every app again?";
+"The sections you picked for %d apps are lost. You can't undo this." = "The sections you picked for %d apps are lost. You can't undo this.";
+"The section you picked for 1 app is lost. You can't undo this." = "The section you picked for 1 app is lost. You can't undo this.";
+"Show All Apps" = "Show All Apps";
+"macOS extras (Focus, Now Playing...)" = "macOS extras (Focus, Now Playing...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows.";
+"macOS hides these items" = "macOS hides these items";
+"Open Advanced" = "Open Advanced";
 "The Hidden Bar arrow is not in your menu bar" = "The Hidden Bar arrow is not in your menu bar";
 "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons.";
 "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons.";

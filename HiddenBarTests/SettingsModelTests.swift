@@ -50,6 +50,18 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(helper.contains("Pause hiding"))
     }
 
+    // Given the macOS extras
+    // When reading the note and its button
+    // Then it names the switch and its price, opens Advanced and has nothing for Finder; an app keeps Show in Finder
+    func test_hiddenByMacOS_extrasLeadToAdvanced() {
+        let extras = HiddenByMacOS.systemExtras
+        XCTAssertTrue(extras.note.contains("Pause hiding") && extras.note.contains("nothing hides"))
+        XCTAssertEqual(extras.buttonTitle, "Open Advanced")
+        XCTAssertNil(extras.url)
+        XCTAssertFalse(extras.canShowInFinder)
+        XCTAssertEqual(HiddenByMacOS.movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app")).buttonTitle, "Show in Finder")
+    }
+
     // MARK: window height
 
     // Given no chosen height

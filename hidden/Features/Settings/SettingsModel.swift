@@ -57,12 +57,14 @@ enum SettingsTab: String, CaseIterable {
     }
 }
 
-/// Why macOS 27 hides an app whatever its section says: it runs from outside /Applications.
+/// Why macOS 27 hides what a row stands for, whatever its section says.
 enum HiddenByMacOS: Equatable {
     /// An app the user can move to /Applications.
     case movable(URL)
     /// A helper another app installed in a Library folder, or a bare executable. It stays where it is.
     case helper(URL)
+    /// Focus, Now Playing and the like. Not locked: with the pause switch on, Visible works.
+    case systemExtras
 
     init(bundleURL: URL) {
         let parts = bundleURL.standardizedFileURL.pathComponents
@@ -75,14 +77,26 @@ enum HiddenByMacOS: Equatable {
     }
 
     /// What Finder shows.
-    var url: URL {
+    var url: URL? {
         switch self {
         case .movable(let url), .helper(let url): return url
+        case .systemExtras: return nil
         }
     }
 
     /// Not for an app opened from its download: Gatekeeper runs it from a hidden folder with a random name.
-    var canShowInFinder: Bool { !RunningFolder.isTemporary(url) }
+    var canShowInFinder: Bool { url.map { !RunningFolder.isTemporary($0) } ?? false }
+
+    /// The button of the note, nil for none.
+    var buttonTitle: String? {
+        if self == .systemExtras { return "Open Advanced".localized }
+        return canShowInFinder ? "Show in Finder".localized : nil
+    }
+
+    /// The mark, for VoiceOver and as a tooltip.
+    var label: String {
+        (self == .systemExtras ? "macOS hides these items" : "macOS hides this app").localized
+    }
 
     var note: String {
         switch self {
@@ -90,6 +104,8 @@ enum HiddenByMacOS: Equatable {
             return "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section.".localized
         case .helper:
             return "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.".localized
+        case .systemExtras:
+            return "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows.".localized
         }
     }
 }

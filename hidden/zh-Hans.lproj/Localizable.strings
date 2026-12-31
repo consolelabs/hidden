@@ -342,6 +342,14 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "此 App 在 /Applications 之外运行，因此 macOS 会将其隐藏。若要让它保持可见，请在“高级”中打开“暂停隐藏”。";
 "macOS hides this app" = "macOS 会隐藏此 App";
 "Show in Finder" = "在“访达”中显示";
+"Show every app again?" = "重新显示所有 App？";
+"The sections you picked for %d apps are lost. You can't undo this." = "您为 %d 个 App 选择的区域将会丢失。此操作无法撤销。";
+"The section you picked for 1 app is lost. You can't undo this." = "您为 1 个 App 选择的区域将会丢失。此操作无法撤销。";
+"Show All Apps" = "显示所有 App";
+"macOS extras (Focus, Now Playing...)" = "macOS 附加项目（专注模式、播放中等）";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "只要图标处于隐藏状态，macOS 就会隐藏专注模式、“播放中”、实时活动和 Siri。将此行设为“可见”后，“高级”中的“暂停隐藏”会保留它们，但显示其中任何一项时，不会隐藏任何内容。";
+"macOS hides these items" = "macOS 会隐藏这些项目";
+"Open Advanced" = "打开“高级”";
 "The Hidden Bar arrow is not in your menu bar" = "Hidden Bar 的箭头不在您的菜单栏中";
 "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "在“系统设置”>“菜单栏”中打开 Hidden Bar，然后重新打开此 App。如果已经打开，请退出其他隐藏菜单栏图标的 App。";
 "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "在“系统设置”>“菜单栏”中打开 Hidden Bar，然后在此处按 ⌘Q 并重新打开此 App。如果已经打开，请退出其他隐藏菜单栏图标的 App。";

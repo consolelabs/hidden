@@ -341,6 +341,14 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS masque cette app car elle s’exécute hors de /Applications. Pour la garder visible, activez « Suspendre le masquage » dans Avancé.";
 "macOS hides this app" = "macOS masque cette app";
 "Show in Finder" = "Afficher dans le Finder";
+"Show every app again?" = "Afficher à nouveau toutes les apps ?";
+"The sections you picked for %d apps are lost. You can't undo this." = "Les sections choisies pour %d apps seront perdues. Cette action est irréversible.";
+"The section you picked for 1 app is lost. You can't undo this." = "La section choisie pour 1 app sera perdue. Cette action est irréversible.";
+"Show All Apps" = "Afficher toutes les apps";
+"macOS extras (Focus, Now Playing...)" = "Extras de macOS (Concentration, Lecture en cours...)";
+"macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS masque Concentration, Lecture en cours, les activités en direct et Siri dès que des icônes sont masquées. Si cette ligne est sur Visible, « Suspendre le masquage » dans Avancé les garde, mais rien n’est alors masqué tant que l’un d’eux est affiché.";
+"macOS hides these items" = "macOS masque ces éléments";
+"Open Advanced" = "Ouvrir Avancé";
 "The Hidden Bar arrow is not in your menu bar" = "La flèche de Hidden Bar n’est pas dans votre barre des menus";
 "In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Dans Réglages Système > Barre des menus, activez Hidden Bar, puis ouvrez-le à nouveau. S’il est déjà activé, quittez les autres apps qui masquent des icônes de la barre des menus.";
 "In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Dans Réglages Système > Barre des menus, activez Hidden Bar, puis appuyez ici sur ⌘Q et ouvrez-le à nouveau. S’il est déjà activé, quittez les autres apps qui masquent des icônes de la barre des menus.";
