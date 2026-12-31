@@ -70,7 +70,7 @@ struct NoHideNoticeModel: Equatable {
                 action: .openSettings(.advanced))
         case .accessibilityNeeded:
             return NoHideNoticeModel(
-                title: "Hidden Bar needs Accessibility access".localized,
+                title: PermissionWording.current.request,
                 text: "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on.".localized,
                 action: .openSettings(.general))
         case .everythingRightOfArrow:

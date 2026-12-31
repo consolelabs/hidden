@@ -16,6 +16,48 @@ struct SystemAccessibilityTrust: AccessibilityTrustProviding {
     var isTrusted: Bool { return AXIsProcessTrusted() }
 }
 
+/// What this macOS calls the permission. Apple renames it (issues 464, 616, 658), so the name of its
+/// page in System Settings stands only here. Each language uses Apple's own words for it.
+enum PermissionWording: Equatable {
+    case accessibility
+    /// macOS 27.3 moved every app that is no assistive tool to a page of its own, with a list to confirm.
+    case protectionOverride
+
+    static func on(major: Int, minor: Int) -> PermissionWording {
+        (major, minor) >= (27, 3) ? .protectionOverride : .accessibility
+    }
+
+    static let current: PermissionWording = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return on(major: version.majorVersion, minor: version.minorVersion)
+    }()
+
+    var name: String {
+        switch self {
+        case .accessibility: return "Accessibility".localized
+        case .protectionOverride: return "System & App Protection Override".localized
+        }
+    }
+
+    /// The title wherever the app asks for the permission.
+    var request: String {
+        switch self {
+        case .accessibility: return "Hidden Bar needs Accessibility access".localized
+        case .protectionOverride: return "Allow Hidden Bar to read the menu bar".localized
+        }
+    }
+
+    /// The status card's text.
+    var explanation: String {
+        switch self {
+        case .accessibility:
+            return "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on.".localized
+        case .protectionOverride:
+            return String(format: "macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.".localized, name)
+        }
+    }
+}
+
 // macOS 27 native hiding reads the menu-bar sections through Accessibility.
 // Without the permission a collapse hides nothing and the arrow looks broken, so
 // this tells the UI when to explain it, and when a grant should retry the collapse.

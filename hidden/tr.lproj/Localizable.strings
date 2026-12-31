@@ -59,6 +59,12 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Click the arrow in the menu bar to show hidden icons." = "Gizli simgeleri göstermek için menü çubuğundaki oka tıklayın.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar’ın Erişilebilirlik erişimine ihtiyacı var";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27, Hidden Bar’ın simgeleri yalnızca bu izinle gizlemesine izin verir. Siz açana kadar hiçbir şey gizlenmez.";
+"System & App Protection Override" = "Sistem ve Uygulama Korumasını Geçersiz Kılma";
+"Allow Hidden Bar to read the menu bar" = "Hidden Bar’ın menü çubuğunu okumasına izin verin";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS bunu “%@” olarak adlandırır. Her satırda Tamam’ı, ardından İzin Ver’i tıklayın. Hidden Bar menü çubuğunda hangi uygulamaların olduğunu okur ve menülerini açar. Ekranınızda olanları asla okumaz.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar hazır. Henüz gizlenen bir şey yok";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Gizlenecek uygulamaları seçin veya ⌘ tuşunu basılı tutup bir simgeyi okun soluna sürükleyin. Ardından oka tıklayın.";
+"Choose Icons…" = "Simgeleri Seç…";
 "Open System Settings" = "Sistem Ayarları’nı Aç";
 "Move Hidden Bar to Applications" = "Hidden Bar’ı Uygulamalar’a Taşı";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "%@ konumundan çalışıyor. macOS 27 yalnızca Uygulamalar klasöründeki uygulamalar için simgeleri gizlediğinden henüz hiçbir şey gizlenmedi.";
@@ -207,12 +213,11 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Gizle, yeni bir simgeyi hemen Gizli’ye taşır. Hiçbir şey sorulmaz.";
 "Find a hidden icon" = "Gizli bir simge bul";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Okun altında bir arama açar. Birkaç harf yazın, ardından o uygulamanın menüsünü açmak için Return’e basın.";
-"Find a Hidden Icon..." = "Gizli Bir Simge Bul...";
+"Find a Hidden Icon…" = "Gizli Bir Simge Bul…";
 "Open" = "Aç";
 "Opening…" = "Açılıyor…";
 "Open its menu" = "Menüsünü aç";
 "Keep shown" = "Gösterilen kalsın";
-"Always hide" = "Her zaman gizle";
 "Close" = "Kapat";
 "%@ is shown in the menu bar now." = "%@ şu an menü çubuğunda gösteriliyor.";
 "%@ is not running." = "%@ çalışmıyor.";
@@ -249,7 +254,6 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "The menu bar is not in the picture." = "Menü çubuğu görüntüde yer almaz.";
 "Quit sensitive apps before the call" = "Görüşmeden önce hassas uygulamalardan çıkın";
 "Hidden Bar will not quit apps for you." = "Hidden Bar sizin yerinize uygulamalardan çıkmaz.";
-"OK" = "Tamam";
 "Resumes on its own." = "Kendiliğinden devam eder.";
 "Hide again" = "Yeniden gizle";
 "Hidden Bar could not hide your icons" = "Hidden Bar simgelerinizi gizleyemedi";
@@ -269,7 +273,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Ayarlar’da belirlendiği gibi, kamera veya mikrofon açıldığında gizleme devam eder.";
 "Got it" = "Anladım";
 "How it works" = "Nasıl çalışır";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Yukarıdaki kısayolla, okun sağ tık menüsüyle veya bir ekran yansıtıldığında otomatik olarak başlatın.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Klavye kısayoluyla, okun sağ tık menüsüyle veya bir ekran yansıtıldığında otomatik olarak başlatın.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Açıkken her üçüncü taraf uygulama simgesi gizlenir. macOS’in kendi öğeleri kalır. Gösterme hareketleri ve yeni uygulama sorusu beklemeye alınır.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Gizli bir simge bul\" listesinden de hassas uygulamalar çıkarılır.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "\"Mikrofon veya kamera açıldığında tüm simgeleri göster\" açıksa, sunum yaparken açılan bir kamera veya mikrofon gizlemeyi bir kez duraklatır; böylece macOS hangi uygulamanın kullandığını gösterebilir. Bu sırada hiçbir şey gizli değildir, hassas uygulamalar dahil. Gizleme, Yeniden gizle’ye tıkladığınızda, çubuğu daralttığınızda veya kamera ve mikrofon kapandığında devam eder. Başlattığınızda zaten açık olan bir kamera veya mikrofon gizlemeyi duraklatmaz. Anahtar kapalıyken gizleme asla duraklamaz.";

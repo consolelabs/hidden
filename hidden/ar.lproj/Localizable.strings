@@ -59,6 +59,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "انقر على السهم في شريط القائمة لإظهار الأيقونات المخفية.";
 "Hidden Bar needs Accessibility access" = "يحتاج Hidden Bar إلى صلاحية تسهيلات الاستخدام";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "لا يتيح macOS 27 لـ Hidden Bar إخفاء الأيقونات إلا بهذا الإذن. لن يُخفى أي شيء حتى تفعّله.";
+"System & App Protection Override" = "تجاوز حماية النظام والتطبيقات";
+"Allow Hidden Bar to read the menu bar" = "اسمح لـ Hidden Bar بقراءة شريط القائمة";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "يسمي macOS هذا الإذن \"%@\". انقر على \"موافق\" في كل سطر، ثم على \"السماح\". يقرأ Hidden Bar أي التطبيقات موجودة في شريط القائمة ويفتح قوائمها. ولا يقرأ أبدًا ما يظهر على شاشتك.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar جاهز. لا شيء مخفي بعد";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "اختر التطبيقات التي تريد إخفاءها، أو استمر بالضغط على ⌘ واسحب أيقونة إلى يمين السهم. ثم انقر على السهم.";
+"Choose Icons…" = "اختيار الأيقونات…";
 "Open System Settings" = "فتح إعدادات النظام";
 "Move Hidden Bar to Applications" = "نقل Hidden Bar إلى التطبيقات";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "يعمل من %@. لا يخفي macOS 27 الأيقونات إلا للتطبيقات الموجودة في مجلد التطبيقات، لذلك لم يُخفَ شيء بعد.";
@@ -207,12 +213,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "ينقل خيار إخفاء الأيقونة الجديدة إلى المخفي فورًا. لا يُطرح أي سؤال.";
 "Find a hidden icon" = "البحث عن أيقونة مخفية";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "يفتح بحثًا أسفل السهم. اكتب بضعة أحرف، ثم اضغط Return لفتح قائمة ذلك التطبيق.";
-"Find a Hidden Icon..." = "البحث عن أيقونة مخفية...";
+"Find a Hidden Icon…" = "البحث عن أيقونة مخفية…";
 "Open" = "فتح";
 "Opening…" = "جارٍ الفتح…";
 "Open its menu" = "فتح قائمته";
 "Keep shown" = "إبقاء ظاهرة";
-"Always hide" = "إخفاء دائم";
 "Close" = "إغلاق";
 "%@ is shown in the menu bar now." = "%@ ظاهر في شريط القائمة الآن.";
 "%@ is not running." = "%@ لا يعمل.";
@@ -249,7 +254,6 @@
 "The menu bar is not in the picture." = "شريط القائمة ليس ضمن الصورة.";
 "Quit sensitive apps before the call" = "أنهِ التطبيقات الحساسة قبل المكالمة";
 "Hidden Bar will not quit apps for you." = "لن يُنهي Hidden Bar التطبيقات نيابةً عنك.";
-"OK" = "حسنًا";
 "Resumes on its own." = "يستأنف من تلقاء نفسه.";
 "Hide again" = "إخفاء مجددًا";
 "Hidden Bar could not hide your icons" = "تعذّر على Hidden Bar إخفاء أيقوناتك";
@@ -269,7 +273,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "يستمر الإخفاء عند تشغيل الكاميرا أو الميكروفون، وفق ما هو معيّن في الإعدادات.";
 "Got it" = "فهمت";
 "How it works" = "كيف يعمل";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "ابدأه بالاختصار أعلاه، أو من قائمة النقر بالزر الأيمن على السهم، أو تلقائيًا عند مطابقة شاشة.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "ابدأه باختصار لوحة المفاتيح الخاص به، أو من قائمة النقر بالزر الأيمن على السهم، أو تلقائيًا عند مطابقة شاشة.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "أثناء تشغيله، تُخفى أيقونة كل تطبيق تابع لجهة خارجية. تبقى عناصر macOS نفسها. وتتوقف إيماءات الإظهار وسؤال التطبيق الجديد مؤقتًا.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "يستثني \"البحث عن أيقونة مخفية\" التطبيقات الحساسة من قائمته أيضًا.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "إذا كان خيار \"إظهار كل الأيقونات عند تشغيل الميكروفون أو الكاميرا\" مفعّلًا، فإن تشغيل الكاميرا أو الميكروفون أثناء العرض يوقف الإخفاء مرة واحدة ليتمكن macOS من إظهار التطبيق الذي يستخدمه. لا شيء مخفي خلال ذلك، بما في ذلك التطبيقات الحساسة. يُستأنف الإخفاء عند النقر على “إخفاء مجددًا” أو طيّ الشريط، أو عند إيقاف الكاميرا والميكروفون. ولا تؤدي كاميرا أو ميكروفون يعملان أصلًا عند البدء إلى إيقافه. وعندما يكون المفتاح متوقفًا، لا يتوقف الإخفاء أبدًا.";

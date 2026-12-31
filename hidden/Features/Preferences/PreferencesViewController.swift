@@ -65,18 +65,19 @@ class PreferencesViewController: SettingsPaneController {
         let alwaysHidden = boundSwitch(UserDefaults.Key.alwaysHiddenSectionEnabled,
                                        read: { Preferences.alwaysHiddenSectionEnabled },
                                        write: { Preferences.alwaysHiddenSectionEnabled = $0 })
-        let help = NSButton(title: "", target: self, action: #selector(btnAlwayHiddenHelpPressed(_:)))
-        help.bezelStyle = .helpButton
-        help.controlSize = .small
+        let help = helpButton(#selector(btnAlwayHiddenHelpPressed(_:)))
         let alwaysHiddenControls = NSStackView(views: [help, alwaysHidden])
         alwaysHiddenControls.spacing = 10
 
         onRefresh { [weak self] in self?.shortcutRecorder.refresh() }
+        let showWindow = boundSwitch(UserDefaults.Key.isShowPreference, read: { Preferences.isShowPreference },
+                                     write: { Preferences.isShowPreference = $0 })
         let hover = boundSwitch(UserDefaults.Key.hoverToExpand, read: { Preferences.hoverToExpand },
                                 write: { Preferences.hoverToExpand = $0 })
         // One group for everything you set once; the preview above names it.
         var everydayRows = [
             SettingsForm.row("Open Hidden Bar at login".localized, control: login),
+            SettingsForm.row("Show this window when Hidden Bar opens".localized, control: showWindow),
             SettingsForm.row("Hide icons again".localized, control: autoHidePopup),
             SettingsForm.row("Always-hidden section".localized,
                              caption: "A second group, left of the hidden icons, that stays hidden when you click the arrow.".localized,
@@ -111,7 +112,7 @@ class PreferencesViewController: SettingsPaneController {
                                       read: { Preferences.showWholeBarWhenCaptureStarts },
                                       write: { Preferences.showWholeBarWhenCaptureStarts = $0 })
             addSection("Privacy and permissions".localized, rows: [
-                SettingsForm.row("Accessibility".localized, control: value),
+                SettingsForm.row(context.permission.name, control: value),
                 SettingsForm.row("Show all icons when the microphone or camera turns on".localized,
                                  caption: "So you see which app is using it. Click the arrow to hide again.".localized,
                                  control: capture),
@@ -121,6 +122,28 @@ class PreferencesViewController: SettingsPaneController {
         addLanguageSection()
         onRefresh { [weak self] in self?.refreshStatus() }
         refreshAll()
+        // The first hidden app changes the card while the window is open.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        // The view does not appear anew when its window comes back from the Dock or the app is shown again.
+        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(watchHiddenSide), name: name, object: nil)
+        }
+    }
+
+    // With the separator engine nothing tells the app that an icon came to the hidden side, so the
+    // card looks again while it is on screen.
+    private(set) var statusTimer: Timer?
+
+    @objc private func watchHiddenSide() {
+        guard !context.usesNativeEngine, statusTimer == nil else { return }
+        statusTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            guard let self, self.view.window?.isVisible == true else {
+                timer.invalidate()
+                self?.statusTimer = nil
+                return
+            }
+            if self.context.status != self.statusCard.status { self.refreshStatus() }
+        }
     }
 
     // macOS follows the system language already; this is the override for the
@@ -176,7 +199,7 @@ class PreferencesViewController: SettingsPaneController {
     }
 
     // Type-to-find palette: it lists apps from the Accessibility read and opens
-    // their menus, so only the native engine has it. Unset, the feature is off.
+    // their menus, so only the native engine has it. Unset, the menu of the arrow still opens it.
     private func findHiddenIconRows() -> [NSView] {
         guard context.usesNativeEngine else { return [] }
         let recorder: ShortcutRecorderRow
@@ -253,41 +276,47 @@ class PreferencesViewController: SettingsPaneController {
         onRefresh { [weak sensitive] in sensitive?.refresh() }
         let recorder = ShortcutRecorderRow(key: UserDefaults.Key.presentationShortcut)
         onRefresh { [weak recorder] in recorder?.refresh() }
-        addSection("Presentation mode".localized, rows: [
+        let help = helpButton(#selector(presentationHelpPressed(_:)))
+        help.identifier = Self.presentationHelpIdentifier
+        help.setAccessibilityLabel(SettingsForm.spokenLabel("Presentation mode".localized, own: "How it works".localized))
+        addSection("Presentation mode".localized, help: help, rows: [
             SettingsForm.row("Turn on automatically".localized, caption: "When a display is mirrored.".localized, control: mirror),
             SettingsForm.row("Sensitive apps".localized,
                              caption: "Stay hidden while presenting, even when you click the arrow, except while hiding is paused for the camera or microphone.".localized, control: sensitive),
             SettingsForm.row("Keyboard shortcut".localized,
                              spoken: "\("Presentation mode".localized), \("Keyboard shortcut".localized)", control: recorder),
         ])
-        addPresentationHowItWorks()
     }
 
-    // The same facts the first-start tip gives, in full, where people set it up.
+    static let presentationHelpIdentifier = NSUserInterfaceItemIdentifier("presentationHelp")
+
+    // The same facts the first-start tip gives, in full, behind the ? of the group.
     // Each line is one fact; none repeats the Sensitive apps caption above.
     static let howItWorksLines = [
-        "Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored.",
+        "Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored.",
         "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait.",
         "\"Find a hidden icon\" leaves sensitive apps out of its list too.",
         "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses.",
         "Stop it from the Presenting capsule, the shortcut, or the right-click menu. An automatic start also ends when mirroring stops.",
     ]
 
-    private func addPresentationHowItWorks() {
+    static func presentationHelp() -> NSView {
         let title = NSTextField(labelWithString: "How it works".localized)
         title.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
         title.textColor = .secondaryLabelColor
-        let labels = Self.howItWorksLines.map { SettingsForm.caption($0.localized) }
+        let labels = howItWorksLines.map { SettingsForm.caption($0.localized) }
         let stack = NSStackView(views: [title] + labels)
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 4
-        if let last = form.arrangedSubviews.last { form.setCustomSpacing(10, after: last) }
-        addFullWidth(stack)
-        // Each line wraps at the width the pane has, which yields when scroll bars are always shown.
+        stack.spacing = 6
         for label in labels {
-            label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            label.widthAnchor.constraint(equalToConstant: 380).isActive = true
         }
+        return stack
+    }
+
+    @objc private func presentationHelpPressed(_ sender: NSButton) {
+        showHelp(Self.presentationHelp(), from: sender)
     }
 
     @objc private func editSensitiveApps(_ sender: NSButton) {
@@ -302,19 +331,19 @@ class PreferencesViewController: SettingsPaneController {
         super.viewWillAppear()
         ArrowPlacementWatch.shared.check()
         refreshAll()
+        watchHiddenSide()
     }
 
     private func refreshStatus() {
         let status = context.status
         let folder = RunningFolder.displayName(of: Bundle.main.bundleURL)
-        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder, build: context.build)
+        preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
+        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder, build: context.build,
+                             permission: context.permission, boundary: preview.boundary, offersIconsList: context.offersIconsList)
 
         let alwaysHidden = context.previewAlwaysHidden ?? Preferences.alwaysHiddenSectionEnabled
-        preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
         preview.showsAlwaysHidden = alwaysHidden
-        var caption = preview.boundary == .arrow
-            ? "Hold ⌘ and drag an icon left of the arrow to hide it.".localized
-            : "Hold ⌘ and drag an icon left of the | separator to hide it.".localized
+        var caption = preview.boundary.dragHint
         if alwaysHidden {
             caption += " " + "Option-click the arrow to see always-hidden icons.".localized
         }
@@ -336,6 +365,8 @@ class PreferencesViewController: SettingsPaneController {
         switch status {
         case .working:
             break
+        case .nothingHidden:
+            (view.window?.windowController as? PreferencesWindowController)?.select(.menuBarApps)
         case .needsAccessibility:
             AccessibilityPermission.openSystemSettings()
         case .outsideApplications:
@@ -391,16 +422,26 @@ class PreferencesViewController: SettingsPaneController {
 extension PreferencesViewController {
 
     @IBAction func btnAlwayHiddenHelpPressed(_ sender: NSButton) {
+        showHelp(NSTextField(labelWithString: NSLocalizedString(TutorialText.key(), comment: "Step by step tutorial")), from: sender)
+    }
+
+    private func helpButton(_ action: Selector) -> NSButton {
+        let help = NSButton(title: "", target: self, action: action)
+        help.bezelStyle = .helpButton
+        help.controlSize = .small
+        return help
+    }
+
+    private func showHelp(_ content: NSView, from sender: NSButton) {
         let controller = NSViewController()
-        let label = NSTextField(labelWithString: NSLocalizedString(TutorialText.key(), comment: "Step by step tutorial"))
-        label.translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
         let view = NSView()
-        view.addSubview(label)
+        view.addSubview(content)
         NSLayoutConstraint.activate([
-            label.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
-            label.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4),
-            label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
+            content.topAnchor.constraint(equalTo: view.topAnchor, constant: 8),
+            content.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -8),
+            content.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
         ])
         controller.view = view
 

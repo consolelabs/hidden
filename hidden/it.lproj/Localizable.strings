@@ -60,6 +60,12 @@ Passi per mostrare le icone sempre nascoste:
 "Click the arrow in the menu bar to show hidden icons." = "Clicca sulla freccia nella barra dei menu per mostrare le icone nascoste.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar ha bisogno dell’accesso Accessibilità";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 permette a Hidden Bar di nascondere le icone solo con questa autorizzazione. Non viene nascosto nulla finché non la attivi.";
+"System & App Protection Override" = "Ignora protezioni di sistema e app";
+"Allow Hidden Bar to read the menu bar" = "Consenti a Hidden Bar di leggere la barra dei menu";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS lo chiama “%@”. Clicca su OK in ogni riga, poi su Consenti. Hidden Bar legge quali app sono nella barra dei menu e ne apre i menu. Non legge mai ciò che c’è sullo schermo.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar è pronto. Non c’è ancora nulla di nascosto";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Scegli le app da nascondere, oppure tieni premuto ⌘ e trascina un’icona a sinistra della freccia. Poi clicca sulla freccia.";
+"Choose Icons…" = "Scegli icone…";
 "Open System Settings" = "Apri Impostazioni di Sistema";
 "Move Hidden Bar to Applications" = "Sposta Hidden Bar in Applicazioni";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "È in esecuzione da %@. macOS 27 nasconde le icone solo per le app nella cartella Applicazioni, quindi per ora non viene nascosto nulla.";
@@ -208,12 +214,11 @@ Passi per mostrare le icone sempre nascoste:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Nascondi sposta subito la nuova icona in Nascoste. Non viene chiesto nulla.";
 "Find a hidden icon" = "Trova un’icona nascosta";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Apre una ricerca sotto la freccia. Digita qualche lettera, poi premi Invio per aprire il menu di quell’app.";
-"Find a Hidden Icon..." = "Trova un’icona nascosta...";
+"Find a Hidden Icon…" = "Trova un’icona nascosta…";
 "Open" = "Apri";
 "Opening…" = "Apertura…";
 "Open its menu" = "Apri il suo menu";
 "Keep shown" = "Mantieni visibile";
-"Always hide" = "Nascondi sempre";
 "Close" = "Chiudi";
 "%@ is shown in the menu bar now." = "%@ è visibile nella barra dei menu.";
 "%@ is not running." = "%@ non è in esecuzione.";
@@ -250,7 +255,6 @@ Passi per mostrare le icone sempre nascoste:
 "The menu bar is not in the picture." = "La barra dei menu non è nell’immagine.";
 "Quit sensitive apps before the call" = "Chiudi le app sensibili prima della chiamata";
 "Hidden Bar will not quit apps for you." = "Hidden Bar non chiuderà le app al posto tuo.";
-"OK" = "OK";
 "Resumes on its own." = "Riprende da sola.";
 "Hide again" = "Nascondi di nuovo";
 "Hidden Bar could not hide your icons" = "Hidden Bar non è riuscita a nascondere le icone";
@@ -270,7 +274,7 @@ Passi per mostrare le icone sempre nascoste:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Il nascondimento continua quando si attiva la fotocamera o il microfono, come impostato in Impostazioni.";
 "Got it" = "Capito";
 "How it works" = "Come funziona";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Avviala con la scorciatoia qui sopra, il menu del clic destro sulla freccia, oppure automaticamente quando uno schermo è in mirroring.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Avviala con la sua scorciatoia da tastiera, il menu del clic destro sulla freccia, oppure automaticamente quando uno schermo è in mirroring.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Finché è attiva, ogni icona di app di terze parti è nascosta. Gli elementi di macOS restano. I gesti di rivelazione e la domanda sulle nuove app restano in attesa.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Trova un’icona nascosta\" esclude dall’elenco anche le app sensibili.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Se \"Mostra tutte le icone quando si attiva il microfono o la fotocamera\" è attivo, una fotocamera o un microfono che si attiva durante la presentazione mette in pausa il nascondimento una volta, così macOS può mostrare quale app lo usa. Nel frattempo non è nascosto nulla, app sensibili comprese. Il nascondimento riprende quando clicchi su Nascondi di nuovo o contrai la barra, oppure quando fotocamera e microfono si spengono. Una fotocamera o un microfono già attivi all’avvio non lo mettono in pausa. Con l’interruttore disattivato, il nascondimento non va mai in pausa.";

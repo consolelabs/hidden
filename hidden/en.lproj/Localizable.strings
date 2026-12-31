@@ -85,6 +85,12 @@ Steps to view always hidden icons:
 "Click the arrow in the menu bar to show hidden icons." = "Click the arrow in the menu bar to show hidden icons.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar needs Accessibility access";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on.";
+"System & App Protection Override" = "System & App Protection Override";
+"Allow Hidden Bar to read the menu bar" = "Allow Hidden Bar to read the menu bar";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar is ready. Nothing is hidden yet";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow.";
+"Choose Icons…" = "Choose Icons…";
 "Open System Settings" = "Open System Settings";
 "Move Hidden Bar to Applications" = "Move Hidden Bar to Applications";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet.";
@@ -232,12 +238,11 @@ Steps to view always hidden icons:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Hide moves a new icon to Hidden at once. Nothing is asked.";
 "Find a hidden icon" = "Find a hidden icon";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu.";
-"Find a Hidden Icon..." = "Find a Hidden Icon...";
+"Find a Hidden Icon…" = "Find a Hidden Icon…";
 "Open" = "Open";
 "Opening…" = "Opening…";
 "Open its menu" = "Open its menu";
 "Keep shown" = "Keep shown";
-"Always hide" = "Always hide";
 "%@ is shown in the menu bar now." = "%@ is shown in the menu bar now.";
 "%@ is not running." = "%@ is not running.";
 "Only hidden icons are listed. Shown icons are already one click away." = "Only hidden icons are listed. Shown icons are already one click away.";
@@ -292,7 +297,7 @@ Steps to view always hidden icons:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Hiding keeps going when the camera or microphone turns on, as set in Settings.";
 "Got it" = "Got it";
 "How it works" = "How it works";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Find a hidden icon\" leaves sensitive apps out of its list too.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses.";

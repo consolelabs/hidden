@@ -58,6 +58,12 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Click the arrow in the menu bar to show hidden icons." = "Kliknij strzałkę na pasku menu, aby pokazać ukryte ikony.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar potrzebuje dostępu do funkcji Dostępność";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 pozwala Hidden Bar ukrywać ikony tylko z tym uprawnieniem. Dopóki go nie włączysz, nic nie jest ukrywane.";
+"System & App Protection Override" = "Obejście ochrony systemowej i aplikacji";
+"Allow Hidden Bar to read the menu bar" = "Pozwól Hidden Bar odczytywać pasek menu";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS nazywa to „%@”. Kliknij OK w każdym wierszu, a potem Pozwól. Hidden Bar odczytuje, które aplikacje są na pasku menu, i otwiera ich menu. Nigdy nie odczytuje tego, co jest na ekranie.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar jest gotowy. Nic nie jest jeszcze ukryte";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Wybierz aplikacje do ukrycia albo przytrzymaj ⌘ i przeciągnij ikonę na lewo od strzałki. Potem kliknij strzałkę.";
+"Choose Icons…" = "Wybierz ikony…";
 "Open System Settings" = "Otwórz Ustawienia systemowe";
 "Move Hidden Bar to Applications" = "Przenieś Hidden Bar do folderu Programy";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Działa z lokalizacji %@. macOS 27 ukrywa ikony tylko dla aplikacji z folderu Programy, więc nic nie jest jeszcze ukryte.";
@@ -206,12 +212,11 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Opcja Ukryj od razu przenosi nową ikonę do sekcji Ukryte. Nic nie jest pytane.";
 "Find a hidden icon" = "Znajdź ukrytą ikonę";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Otwiera wyszukiwanie pod strzałką. Wpisz kilka liter, a potem naciśnij Return, aby otworzyć menu tej aplikacji.";
-"Find a Hidden Icon..." = "Znajdź ukrytą ikonę...";
+"Find a Hidden Icon…" = "Znajdź ukrytą ikonę…";
 "Open" = "Otwórz";
 "Opening…" = "Otwieranie…";
 "Open its menu" = "Otwórz menu";
 "Keep shown" = "Pozostaw widoczną";
-"Always hide" = "Zawsze ukrywaj";
 "Close" = "Zamknij";
 "%@ is shown in the menu bar now." = "%@ jest teraz widoczna na pasku menu.";
 "%@ is not running." = "%@ nie jest uruchomiona.";
@@ -248,7 +253,6 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "The menu bar is not in the picture." = "Paska menu nie ma w obrazie.";
 "Quit sensitive apps before the call" = "Zakończ poufne aplikacje przed rozmową";
 "Hidden Bar will not quit apps for you." = "Hidden Bar nie zakończy aplikacji za ciebie.";
-"OK" = "OK";
 "Resumes on its own." = "Wznawia się samo.";
 "Hide again" = "Ukryj ponownie";
 "Hidden Bar could not hide your icons" = "Hidden Bar nie mógł ukryć ikon";
@@ -268,7 +272,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Ukrywanie trwa nadal po włączeniu kamery lub mikrofonu, zgodnie z ustawieniem w Ustawieniach.";
 "Got it" = "Rozumiem";
 "How it works" = "Jak to działa";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Uruchom je skrótem powyżej, menu strzałki pod prawym przyciskiem albo automatycznie, gdy ekran jest powielany.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Uruchom je jego skrótem klawiszowym, menu strzałki pod prawym przyciskiem albo automatycznie, gdy ekran jest powielany.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Gdy jest włączony, ukryta jest ikona każdej aplikacji innej firmy. Elementy samego macOS pozostają. Gesty odkrywania i pytanie o nowe aplikacje czekają.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Znajdź ukrytą ikonę\" pomija na swojej liście także poufne aplikacje.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Jeśli włączono \"Pokaż wszystkie ikony po włączeniu mikrofonu lub kamery\", kamera lub mikrofon włączone podczas prezentacji jednorazowo wstrzymują ukrywanie, aby macOS mógł pokazać, która aplikacja z nich korzysta. W tym czasie nic nie jest ukryte, także poufne aplikacje. Ukrywanie wznawia się po kliknięciu „Ukryj ponownie”, po zwinięciu paska lub po wyłączeniu kamery i mikrofonu. Kamera lub mikrofon włączone już przy starcie nie wstrzymują ukrywania. Przy wyłączonym przełączniku ukrywanie nigdy się nie wstrzymuje.";

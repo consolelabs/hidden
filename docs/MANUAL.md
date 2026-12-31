@@ -29,7 +29,8 @@ section is enabled.
 
 - Needs **Accessibility** permission (System Settings › Privacy & Security ›
   Accessibility) to see where your icons are. Without it the bar stays
-  expanded.
+  expanded. From macOS 27.3 on, the page is called **System & App Protection
+  Override**: click OK on each line, then Allow.
 - Hiding is per app: an app with several icons hides or shows them together.
   If any of its icons is right of the arrow, all of them stay visible; to hide
   the app, ⌘-drag every one of its icons left of the arrow.
@@ -75,15 +76,16 @@ The import is offered once, so a missed or dismissed offer is not the end. The f
 
 ## Settings window
 
-Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top of General says whether Hidden Bar is working, and if not, what to do (grant Accessibility, move to Applications, or that the App Store build cannot hide on macOS 27). The "Your menu bar" preview draws the edge the running engine uses: the arrow on the macOS 27 direct build, the "|" separator otherwise.
+Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top of General says whether Hidden Bar is working, and if not, what to do (grant the permission, under the name your macOS has for it, move to Applications, or that the App Store build cannot hide on macOS 27). As long as no app is hidden, it says so and how to hide one; on the macOS 27 direct build its "Choose Icons…" button opens Icons, once the bar has collapsed for the first time. The "Your menu bar" preview draws the edge the running engine uses: the arrow on the macOS 27 direct build, the "|" separator otherwise.
 
 | Pane | Setting | Stored as |
 |---|---|---|
 | General | Open Hidden Bar at login: login item via System Settings (macOS 13+ `SMAppService`) | `isAutoStart` |
+| General | Show this window when Hidden Bar opens (on by default): when you open the app, not when macOS opens it at login | `isShowPreferences` |
 | General | Hide icons again: Never, or after 5 s to 1 min | `isAutoHide`, `numberOfSecondForAutoHide` |
 | General | Always-hidden section: a second zone revealed by Option-clicking the arrow | `alwaysHiddenSectionEnabled` |
 | General | Keyboard shortcut: system-wide expand/collapse (F-keys display as F18, not Fn18) | `globalKey` |
-| General (macOS 27, direct) | Find a hidden icon: shortcut that opens a search under the arrow; unset means off | `findHiddenIconShortcut` |
+| General (macOS 27, direct) | Find a hidden icon: shortcut that opens a search under the arrow; unset means only the menu of the arrow opens it | `findHiddenIconShortcut` |
 | General (macOS 27, direct) | Also open « on a double click: a double click on the arrow or a double press of the keyboard shortcut expands the bar and opens macOS's « button | `doublePressRevealsSystemOverflow` |
 | General | Also show hidden icons when you: Rest the pointer on the menu bar | `hoverToExpand` |
 | General | Also show hidden icons when you: Scroll down on the menu bar (scroll up hides again) | `revealOnScrollEnabled` |
@@ -99,7 +101,6 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | Icons (macOS 27, direct) | Reset all to visible: asks first and names the number of apps that are not Visible now. Return and Escape are Cancel | `pinnedSections` |
 | Appearance | Arrow style tiles | `arrowStyle` |
 | Appearance | Fade the arrow when icons are hidden | `stealthExpandIconEnabled` |
-| Advanced | Show this window when Hidden Bar opens | `isShowPreferences` |
 | Advanced | Make room for icons while they are shown: the app turns "regular" while expanded, shows in the Dock and becomes the active app, so the frontmost app's menus give way | `useFullStatusBarOnExpandEnabled` |
 | Advanced | Right-click on the arrow: Show menu (default) or Show always-hidden icons, which moves the menu to Option-right-click | `rightClickAction` (`showMenu`, `showAlwaysHidden`) |
 | Advanced (notch Macs) | Reach icons behind the camera notch | `notchOverflowEnabled` |
@@ -141,9 +142,9 @@ Clicking anywhere off the menu bar hides the icons that a gesture revealed (the 
 
 ## Find a hidden icon
 
-Direct build on macOS 27 only. Record a shortcut in Settings > General > "Find a hidden icon" (under Keyboard shortcut). It is unset by default, so the feature is off; once a shortcut is set, the arrow's right-click menu also offers "Find a Hidden Icon...".
+Direct build on macOS 27 only. The arrow's right-click menu has "Find a Hidden Icon…". For a shortcut, record one in Settings > General > "Find a hidden icon" (under Keyboard shortcut); it is unset by default, and the menu shows it once it is set.
 
-- The shortcut opens a small panel under the arrow, on the display with the pointer. It lists the hidden and always-hidden apps that are running.
+- Both open a small panel under the arrow, on the display with the pointer. It lists the hidden and always-hidden apps that are running.
 - Type part of a name or bundle id. Matches at the start of the name come first; letters in order and the bundle id also match. The arrow keys move the selection.
 - **Return** opens that app's own menu without expanding the bar, then hides it again when the menu closes. An app that opens a panel instead of a menu hides again when it loses focus, after 15 seconds at most. **Command-Return** moves the app to the visible section, **Option-Return** to always hidden. **Escape** or a click elsewhere closes the panel.
 - It uses the Accessibility permission hiding already needs and never reads the screen. Focus, Siri and Now Playing cannot be opened from here: macOS keeps them out of Accessibility while icons are hidden.
@@ -164,7 +165,7 @@ Apps Hidden Bar already knew when you upgraded are never announced. With Pinned 
 Direct build on macOS 27 only. While it is on, every third-party app icon is hidden (macOS's own items stay), and the apps in Settings > General > Presentation mode > "Sensitive apps" stay hidden even when you click the arrow. Presentation mode is a hide, not a quit: Hidden Bar never closes an app for you.
 
 - **Start and stop:** the shortcut in Settings > General > Presentation mode > "Keyboard shortcut" (unset by default), the arrow's right-click menu ("Start Presentation Mode" and "Stop Presentation Mode"), or the "Presenting" capsule that shows while it is on. Its panel gives counts of what is hidden and why, plus "Stop Presenting", and names no app because the screen may be shared. After you click the arrow, a note says how many apps stay hidden, also without names. A manual start stays on until you stop it and does not survive a quit or relaunch.
-- **First-start tip:** the first time presentation mode starts and hides your icons, a small note opens under the "Presenting" capsule. It says in three short lines that every app icon is hidden (macOS's own items stay), that clicking "Presenting" shows how many apps are hidden and lets you stop, and what a camera or microphone does (it pauses hiding once, or does not, depending on the switch below). It names no app, closes with "Got it", and shows once, never again, including after a relaunch. It does not open over the capsule's own panel, and it closes when you stop. The same facts, in full, are under "How it works" in Settings > General > Presentation mode.
+- **First-start tip:** the first time presentation mode starts and hides your icons, a small note opens under the "Presenting" capsule. It says in three short lines that every app icon is hidden (macOS's own items stay), that clicking "Presenting" shows how many apps are hidden and lets you stop, and what a camera or microphone does (it pauses hiding once, or does not, depending on the switch below). It names no app, closes with "Got it", and shows once, never again, including after a relaunch. It does not open over the capsule's own panel, and it closes when you stop. The same facts, in full, are behind the ? button beside the title in Settings > General > Presentation mode.
 - **Turn on automatically:** off by default. When on, mirroring a display starts the mode and ends it when mirroring stops. If you stop it while mirroring continues it stays off until mirroring starts again.
 - **Camera or microphone:** presentation mode follows the 1.12 switch "Show all icons when the microphone or camera turns on". With it on, a microphone or camera that turns on while presenting pauses hiding once, so macOS can show the capsule that names the app using it. The capsule reads Paused and offers "Hide again"; nothing is hidden while paused, sensitive apps included. "Hide again" or any collapse resumes, and hiding resumes by itself 2.5 seconds after the microphone and camera are off. With the switch off it never pauses. A microphone or camera already on when presenting starts does not pause it. The screen-sharing indicator cannot be paused for: share one window, not the whole screen.
 - **Other features while presenting:** reveal gestures do nothing, the new-app question waits (the dot stays on the arrow), and the find-a-hidden-icon search leaves your sensitive apps out of its list.

@@ -85,6 +85,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "메뉴 막대의 화살표를 클릭하면 숨긴 아이콘이 보입니다.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar에 손쉬운 사용 권한이 필요합니다";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27에서는 이 권한이 있어야 Hidden Bar가 아이콘을 숨길 수 있습니다. 켜기 전까지는 아무것도 숨기지 않습니다.";
+"System & App Protection Override" = "시스템 및 앱 보호 기능 오버라이드";
+"Allow Hidden Bar to read the menu bar" = "Hidden Bar가 메뉴 막대를 읽도록 허용하세요";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS에서는 이 권한을 ‘%@’라고 합니다. 각 줄에서 확인을 클릭한 다음 허용을 클릭하세요. Hidden Bar는 메뉴 막대에 어떤 앱이 있는지 읽고 그 메뉴를 엽니다. 화면 내용은 절대 읽지 않습니다.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar가 준비되었습니다. 아직 숨긴 항목이 없습니다";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "숨길 앱을 고르거나, ⌘를 누른 채 아이콘을 화살표 왼쪽으로 끄세요. 그런 다음 화살표를 클릭하세요.";
+"Choose Icons…" = "아이콘 고르기…";
 "Open System Settings" = "시스템 설정 열기";
 "Move Hidden Bar to Applications" = "Hidden Bar를 응용 프로그램 폴더로 옮기기";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "%@에서 실행 중입니다. macOS 27은 응용 프로그램 폴더에 있는 앱만 아이콘을 숨길 수 있어서, 아직 아무것도 숨기지 않았습니다.";
@@ -232,12 +238,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "숨기기를 고르면 새 아이콘을 바로 숨김으로 옮깁니다. 따로 묻지 않습니다.";
 "Find a hidden icon" = "숨긴 아이콘 찾기";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "화살표 아래에 검색 창을 엽니다. 몇 글자를 입력하고 Return을 누르면 그 앱의 메뉴가 열립니다.";
-"Find a Hidden Icon..." = "숨긴 아이콘 찾기...";
+"Find a Hidden Icon…" = "숨긴 아이콘 찾기…";
 "Open" = "열기";
 "Opening…" = "여는 중…";
 "Open its menu" = "메뉴 열기";
 "Keep shown" = "계속 보이기";
-"Always hide" = "항상 숨기기";
 "%@ is shown in the menu bar now." = "이제 %@이(가) 메뉴 막대에 보입니다.";
 "%@ is not running." = "%@이(가) 실행 중이 아닙니다.";
 "Only hidden icons are listed. Shown icons are already one click away." = "숨긴 아이콘만 나옵니다. 보이는 아이콘은 바로 클릭하면 됩니다.";
@@ -292,7 +297,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "설정에 따라 카메라나 마이크가 켜져도 계속 숨깁니다.";
 "Got it" = "확인";
 "How it works" = "동작 방식";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "위의 단축키나 화살표 우클릭 메뉴로 시작하거나, 디스플레이를 미러링할 때 자동으로 시작합니다.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "전용 키보드 단축키나 화살표 우클릭 메뉴로 시작하거나, 디스플레이를 미러링할 때 자동으로 시작합니다.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "켜져 있는 동안 다른 회사 앱 아이콘은 모두 숨깁니다. macOS 기본 항목은 그대로 둡니다. 펼치기 동작과 새 앱 질문은 잠시 쉽니다.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "'숨긴 아이콘 찾기' 목록에서도 민감한 앱은 빠집니다.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "'마이크나 카메라가 켜지면 모든 아이콘 보기'가 켜져 있으면, 프레젠테이션 중 카메라나 마이크가 켜질 때 어떤 앱이 쓰는지 macOS가 보여 줄 수 있도록 숨기기를 한 번 멈춥니다. 그동안은 민감한 앱을 포함해 아무것도 숨기지 않습니다. '다시 숨기기'를 클릭하거나 막대를 접거나, 카메라와 마이크가 꺼지면 다시 숨깁니다. 시작할 때 이미 켜져 있던 카메라나 마이크로는 멈추지 않습니다. 스위치가 꺼져 있으면 숨기기를 멈추지 않습니다.";

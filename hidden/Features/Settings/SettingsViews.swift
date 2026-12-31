@@ -74,7 +74,8 @@ final class StatusCardView: NSView {
         buttonsBelow.isHidden ? [] : [buttonBelow, reopenButton].filter { !$0.isHidden }.map(\.title)
     }
 
-    func configure(_ status: SettingsStatus, shortcut: String?, runningFolder: String?, build: SettingsBuild = .current) {
+    func configure(_ status: SettingsStatus, shortcut: String?, runningFolder: String?, build: SettingsBuild = .current,
+                   permission: PermissionWording = .current, boundary: PreviewBoundary = .arrow, offersIconsList: Bool = false) {
         self.status = status
         badge.status = status
         let buttonKey: String?
@@ -84,9 +85,15 @@ final class StatusCardView: NSView {
             captionLabel.stringValue = shortcut.map { String(format: "Click the arrow in the menu bar, or press %@, to show hidden icons.".localized, $0) }
                 ?? "Click the arrow in the menu bar to show hidden icons.".localized
             buttonKey = nil
+        case .nothingHidden:
+            titleLabel.stringValue = "Hidden Bar is ready. Nothing is hidden yet".localized
+            captionLabel.stringValue = offersIconsList
+                ? "Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow.".localized
+                : boundary.dragHint
+            buttonKey = offersIconsList ? "Choose Icons…" : nil
         case .needsAccessibility:
-            titleLabel.stringValue = "Hidden Bar needs Accessibility access".localized
-            captionLabel.stringValue = "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on.".localized
+            titleLabel.stringValue = permission.request
+            captionLabel.stringValue = permission.explanation
             buttonKey = "Open System Settings"
         case .outsideApplications:
             titleLabel.stringValue = "Move Hidden Bar to Applications".localized
@@ -145,7 +152,7 @@ private final class StatusBadgeView: NSView {
         NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
         let symbol: String
         switch status {
-        case .working: symbol = "checkmark"
+        case .working, .nothingHidden: symbol = "checkmark"
         case .needsAccessibility, .arrowMissing: symbol = "exclamationmark"
         case .outsideApplications: symbol = "folder"
         case .appStoreOnMacOS27: symbol = "bag"

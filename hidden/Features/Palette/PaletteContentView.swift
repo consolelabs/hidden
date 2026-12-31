@@ -185,7 +185,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
                                     detail: "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings.".localized,
                                     button: ("Open Icons".localized, false, .openMenuBarApps)))
         case .accessibilityOff:
-            views.append(emptyState(title: "Hidden Bar needs Accessibility access".localized,
+            views.append(emptyState(title: PermissionWording.current.request,
                                     detail: "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.".localized,
                                     badge: "lock.fill",
                                     button: ("Open System Settings".localized, true, .openAccessibilitySettings)))
@@ -431,7 +431,8 @@ private final class PaletteRowView: NSView {
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
         let name = NSTextField(labelWithAttributedString: Self.styledName(match, color: primary))
-        name.lineBreakMode = .byTruncatingTail
+        // A label with an attributed string gives way before the bundle id does, and would be only as wide.
+        name.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         let bundle = NSTextField(labelWithString: match.candidate.bundleIdentifier)
         bundle.font = .systemFont(ofSize: 10.5)
         bundle.textColor = secondary
@@ -499,9 +500,13 @@ private final class PaletteRowView: NSView {
         let bold = NSFont.systemFont(ofSize: 13.5, weight: .bold)
         let text = NSMutableAttributedString()
         let highlighted = Set(match.highlighted)
+        // One line: the string's own style wins over the label's line break mode.
+        let oneLine = NSMutableParagraphStyle()
+        oneLine.lineBreakMode = .byTruncatingTail
         for (offset, character) in match.candidate.name.enumerated() {
             text.append(NSAttributedString(string: String(character),
-                                           attributes: [.font: highlighted.contains(offset) ? bold : regular, .foregroundColor: color]))
+                                           attributes: [.font: highlighted.contains(offset) ? bold : regular, .foregroundColor: color,
+                                                        .paragraphStyle: oneLine]))
         }
         return text
     }

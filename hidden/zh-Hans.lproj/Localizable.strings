@@ -60,6 +60,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "点按菜单栏中的箭头即可显示隐藏的图标。";
 "Hidden Bar needs Accessibility access" = "Hidden Bar 需要辅助功能权限";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 仅在授予此权限后才允许 Hidden Bar 隐藏图标。在您开启之前不会隐藏任何内容。";
+"System & App Protection Override" = "系统与App保护覆盖";
+"Allow Hidden Bar to read the menu bar" = "允许 Hidden Bar 读取菜单栏";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS 将此权限称为“%@”。请点按每一行的“好”，然后点按“允许”。Hidden Bar 会读取菜单栏中有哪些 App 并打开其菜单。它绝不会读取屏幕上的内容。";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar 已就绪，尚未隐藏任何图标";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "选取要隐藏的 App，或按住 ⌘ 并将图标拖到箭头左侧，然后点按箭头。";
+"Choose Icons…" = "选取图标…";
 "Open System Settings" = "打开系统设置";
 "Move Hidden Bar to Applications" = "将 Hidden Bar 移到“应用程序”";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "它正从 %@ 运行。macOS 27 仅对位于“应用程序”文件夹中的 App 隐藏图标，因此目前尚未隐藏任何内容。";
@@ -208,12 +214,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "“隐藏”会立即将新图标移到“隐藏”区域。不会询问。";
 "Find a hidden icon" = "查找隐藏的图标";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "在箭头下方打开搜索栏。输入几个字母，然后按下 Return 键即可打开该 App 的菜单。";
-"Find a Hidden Icon..." = "查找隐藏的图标...";
+"Find a Hidden Icon…" = "查找隐藏的图标…";
 "Open" = "打开";
 "Opening…" = "正在打开…";
 "Open its menu" = "打开其菜单";
 "Keep shown" = "保持显示";
-"Always hide" = "持续隐藏";
 "Close" = "关闭";
 "%@ is shown in the menu bar now." = "%@ 现在显示在菜单栏中。";
 "%@ is not running." = "%@ 未运行。";
@@ -250,7 +255,6 @@
 "The menu bar is not in the picture." = "菜单栏不会出现在画面中。";
 "Quit sensitive apps before the call" = "通话前退出敏感 App";
 "Hidden Bar will not quit apps for you." = "Hidden Bar 不会替您退出 App。";
-"OK" = "好";
 "Resumes on its own." = "会自动恢复。";
 "Hide again" = "再次隐藏";
 "Hidden Bar could not hide your icons" = "Hidden Bar 无法隐藏您的图标";
@@ -270,7 +274,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "摄像头或麦克风开启时，隐藏会继续，与“设置”中的选择一致。";
 "Got it" = "知道了";
 "How it works" = "工作原理";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "可通过上方的快捷键、箭头的右键菜单启动，或在显示器镜像时自动启动。";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "可通过它的键盘快捷键、箭头的右键菜单启动，或在显示器镜像时自动启动。";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "开启期间，所有第三方 App 图标都会被隐藏。macOS 自带项目会保留。显示手势和新 App 询问会暂缓。";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"查找隐藏的图标\" 的列表中也不会出现敏感 App。";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "如果开启了 \"麦克风或摄像头开启时显示所有图标\"，则在您演示期间开启的摄像头或麦克风会让隐藏暂停一次，以便 macOS 显示是哪个 App 在使用。在此期间不会隐藏任何内容，包括敏感 App。当您点按“再次隐藏”或折叠栏，或摄像头和麦克风关闭时，隐藏会恢复。开始时已开启的摄像头或麦克风不会使其暂停。关闭该开关后，隐藏永不暂停。";

@@ -58,6 +58,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "Натисніть стрілку в рядку меню, щоб показати приховані піктограми.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar потрібен дозвіл «Універсальний доступ»";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 дозволяє Hidden Bar приховувати піктограми лише з цим дозволом. Нічого не буде приховано, доки ви його не ввімкнете.";
+"System & App Protection Override" = "Обхід захисту системи та програм";
+"Allow Hidden Bar to read the menu bar" = "Дозвольте Hidden Bar зчитувати рядок меню";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS називає це «%@». Натисніть OK у кожному рядку, а потім «Дозволити». Hidden Bar зчитує, які програми є в рядку меню, і відкриває їхні меню. Ніколи не зчитує те, що на вашому екрані.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar готовий. Поки нічого не приховано";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Виберіть програми, які слід приховати, або, утримуючи ⌘, перетягніть піктограму ліворуч від стрілки. Потім натисніть стрілку.";
+"Choose Icons…" = "Вибрати піктограми…";
 "Open System Settings" = "Відкрити Системні налаштування";
 "Move Hidden Bar to Applications" = "Перемістити Hidden Bar до «Програм»";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Запущено з %@. macOS 27 приховує піктограми лише для програм у папці «Програми», тож поки що нічого не приховано.";
@@ -206,12 +212,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "«Приховати» одразу переміщує нову піктограму до прихованих. Нічого не запитується.";
 "Find a hidden icon" = "Знайти приховану піктограму";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Відкриває пошук під стрілкою. Введіть кілька літер, потім натисніть Return, щоб відкрити меню цієї програми.";
-"Find a Hidden Icon..." = "Знайти приховану піктограму...";
+"Find a Hidden Icon…" = "Знайти приховану піктограму…";
 "Open" = "Відкрити";
 "Opening…" = "Відкриття…";
 "Open its menu" = "Відкрити її меню";
 "Keep shown" = "Лишити показаною";
-"Always hide" = "Завжди приховувати";
 "Close" = "Закрити";
 "%@ is shown in the menu bar now." = "%@ зараз показано в рядку меню.";
 "%@ is not running." = "%@ не запущено.";
@@ -248,7 +253,6 @@
 "The menu bar is not in the picture." = "Рядка меню в кадрі немає.";
 "Quit sensitive apps before the call" = "Вийдіть із чутливих програм перед дзвінком";
 "Hidden Bar will not quit apps for you." = "Hidden Bar не виходитиме з програм за вас.";
-"OK" = "OK";
 "Resumes on its own." = "Відновлюється само.";
 "Hide again" = "Приховати знову";
 "Hidden Bar could not hide your icons" = "Hidden Bar не зміг приховати ваші піктограми";
@@ -268,7 +272,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Приховування триває, коли вмикається камера або мікрофон, як налаштовано в Налаштуваннях.";
 "Got it" = "Зрозуміло";
 "How it works" = "Як це працює";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Запустіть його комбінацією вище, меню стрілки (клацання правою кнопкою) або автоматично, коли дисплей дзеркально відображається.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Запустіть його комбінацією клавіш, меню стрілки (клацання правою кнопкою) або автоматично, коли дисплей дзеркально відображається.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Поки його ввімкнено, піктограми всіх сторонніх програм приховано. Власні елементи macOS лишаються. Жести показу й запитання про нову програму чекають.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Знайти приховану піктограму\" також не включає чутливі програми до свого списку.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Якщо ввімкнено \"Показувати всі піктограми, коли вмикається мікрофон або камера\", камера або мікрофон, що вмикається під час презентації, один раз призупиняє приховування, щоб macOS могла показати, яка програма їх використовує. Тим часом нічого не приховано, зокрема й чутливі програми. Приховування відновлюється, коли ви натискаєте «Приховати знову» або згортаєте рядок, або коли камера й мікрофон вимикаються. Камера або мікрофон, уже ввімкнені на початку, приховування не призупиняють. Коли перемикач вимкнено, приховування ніколи не призупиняється.";

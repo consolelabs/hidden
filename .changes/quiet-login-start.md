@@ -1,0 +1,2 @@
+- app: the Settings window no longer opens when macOS starts Hidden Bar at login. "Show this window when Hidden Bar opens" is in General now, under "Open Hidden Bar at login", and is for when you open the app yourself.
+- app: the explanation of presentation mode in Settings > General is behind a ? button.

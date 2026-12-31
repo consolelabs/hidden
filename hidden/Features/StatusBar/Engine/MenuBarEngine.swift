@@ -175,6 +175,27 @@ enum MenuBarOrder {
     }
 }
 
+/// Whether anything is hidden, for the status card. In doubt something is.
+enum HiddenSide {
+    /// Separator engine: no icon sits beyond the separator. The status bar controller sets it.
+    static var isEmpty: () -> Bool = { false }
+
+    /// `windows` are the menu bar items of all apps, `own` the ones Hidden Bar put there itself.
+    static func isEmpty(beyond separator: CGRect?, own: [CGRect], windows: [CGRect], leftToRight: Bool) -> Bool {
+        // The clock is always in the list, so an empty one was not read.
+        guard let separator, MenuBarOrder.isPlaced(separator.origin), !windows.isEmpty else { return false }
+        return !windows.contains { window in
+            guard window.width > 0, !own.contains(where: { abs($0.minX - window.minX) < 1 && abs($0.width - window.width) < 1 }) else { return false }
+            return leftToRight ? window.midX < separator.minX : window.midX > separator.maxX
+        }
+    }
+
+    /// Native engine. The row for the macOS items is no app, and macOS hides those whatever it says.
+    static func holdsAnApp(_ sections: [String: MenuBarSection]) -> Bool {
+        sections.contains { $0.key != MenuBarLayoutResolver.systemExtrasBundle && $0.value != .visible }
+    }
+}
+
 enum ArrowPlacement {
     case placed
     case missing

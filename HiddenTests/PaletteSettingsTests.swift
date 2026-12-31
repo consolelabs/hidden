@@ -10,7 +10,7 @@ import AppKit
 @testable import Hidden_Bar
 
 /// Contract: the find shortcut is one Data preference, unset by default (the
-/// feature is off), recorded by a row under "Keyboard shortcut" on the General
+/// menu of the arrow opens the palette all the same), recorded by a row under "Keyboard shortcut" on the General
 /// tab of the direct build on macOS 27 only, and every locale carries its text.
 /// Serves: Preferences, PreferencesViewController.
 /// Mock boundary: none. Real `AppDefaults.store` for the one key, saved in
@@ -60,7 +60,7 @@ final class PaletteSettingsTests: XCTestCase {
 
     // Given no stored value
     // When reading the preference
-    // Then it is nil, so the palette is off until the user records a shortcut
+    // Then it is nil, so no key is taken until the user records a shortcut
     func test_unsetByDefault() {
         XCTAssertNil(Preferences.findHiddenIconShortcut)
         XCTAssertNil(AppDefaults.store.object(forKey: key))
@@ -109,6 +109,24 @@ final class PaletteSettingsTests: XCTestCase {
         let tops = order.compactMap { $0.1 }
         XCTAssertEqual(tops, tops.sorted(), "rows out of board order")
         XCTAssertLessThan(tops[1] - tops[0], 60, "directly under the existing shortcut row")
+    }
+
+    // Given no shortcut, then one, then an engine that cannot find icons (App Store build, macOS before 27)
+    // When the arrow builds its menu item
+    // Then the item is there without a key, then with the key, and then not at all
+    func test_arrowMenu_offersFindBeforeAShortcutIsSet() throws {
+        let bar = try XCTUnwrap((NSApp.delegate as? AppDelegate)?.statusBarController, "the test host owns the status bar controller")
+        let plain = try XCTUnwrap(bar.makeFindHiddenIconMenuItem(usesNativeEngine: true))
+        XCTAssertEqual(plain.title, "Find a Hidden Icon…")
+        XCTAssertEqual(plain.keyEquivalent, "")
+        XCTAssertNotNil(plain.action)
+
+        Preferences.findHiddenIconShortcut = option()
+        let withKey = try XCTUnwrap(bar.makeFindHiddenIconMenuItem(usesNativeEngine: true))
+        XCTAssertEqual(withKey.keyEquivalent, "k")
+        XCTAssertEqual(withKey.keyEquivalentModifierMask, [.command, .option])
+
+        XCTAssertNil(bar.makeFindHiddenIconMenuItem(usesNativeEngine: false))
     }
 
     // Given a build or OS without the native engine
@@ -164,7 +182,7 @@ final class PaletteSettingsTests: XCTestCase {
     // Then each carries each one
     func test_everyLocale_carriesThePaletteStrings() {
         let keys = ["Find a hidden icon", "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu.",
-                    "Find a Hidden Icon...", "Open", "Opening…", "Open its menu", "Keep shown", "Always hide", "Close",
+                    "Find a Hidden Icon…", "Open", "Opening…", "Open its menu", "Keep shown", "Always hide", "Close",
                     "Hidden", "Always hidden", "%@ is shown in the menu bar now.", "%@ is not running.",
                     "Only hidden icons are listed. Shown icons are already one click away.", "No hidden icon matches \"%@\"",
                     "Nothing is hidden right now", "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings.",

@@ -57,6 +57,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "メニューバーの矢印をクリックすると、非表示のアイコンが表示されます。";
 "Hidden Bar needs Accessibility access" = "Hidden Bar にはアクセシビリティへのアクセスが必要です";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 では、この権限がある場合にのみ Hidden Bar がアイコンを非表示にできます。オンにするまで何も非表示になりません。";
+"System & App Protection Override" = "システムとアプリの保護の上書き";
+"Allow Hidden Bar to read the menu bar" = "Hidden Bar にメニューバーの読み取りを許可してください";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS ではこの権限を“%@”と呼びます。各行の「OK」をクリックしてから、許可のボタンをクリックしてください。Hidden Bar はメニューバーにあるアプリを読み取り、そのメニューを開きます。画面に表示されている内容は読み取りません。";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar の準備ができました。まだ何も非表示になっていません";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "非表示にするアプリを選ぶか、⌘ を押しながらアイコンを矢印の左側にドラッグしてください。そのあと矢印をクリックします。";
+"Choose Icons…" = "アイコンを選ぶ…";
 "Open System Settings" = "システム設定を開く";
 "Move Hidden Bar to Applications" = "Hidden Bar を「アプリケーション」に移動";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "%@ から実行されています。macOS 27 では「アプリケーション」フォルダ内のアプリのアイコンだけが非表示になるため、まだ何も非表示になっていません。";
@@ -205,12 +211,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "「非表示」を選ぶと、新しいアイコンはすぐに「非表示」に移動します。確認は行われません。";
 "Find a hidden icon" = "非表示のアイコンを探す";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "矢印の下に検索フィールドを開きます。数文字入力して Return キーを押すと、そのアプリのメニューが開きます。";
-"Find a Hidden Icon..." = "非表示のアイコンを探す...";
+"Find a Hidden Icon…" = "非表示のアイコンを探す…";
 "Open" = "開く";
 "Opening…" = "開いています…";
 "Open its menu" = "メニューを開く";
 "Keep shown" = "表示したままにする";
-"Always hide" = "常に非表示";
 "Close" = "閉じる";
 "%@ is shown in the menu bar now." = "%@ は現在メニューバーに表示されています。";
 "%@ is not running." = "%@ は実行されていません。";
@@ -247,7 +252,6 @@
 "The menu bar is not in the picture." = "メニューバーは映りません。";
 "Quit sensitive apps before the call" = "通話の前に、機密性の高いアプリを終了する";
 "Hidden Bar will not quit apps for you." = "Hidden Bar がアプリを終了することはありません。";
-"OK" = "OK";
 "Resumes on its own." = "自動的に再開します。";
 "Hide again" = "もう一度非表示にする";
 "Hidden Bar could not hide your icons" = "Hidden Bar はアイコンを非表示にできませんでした";
@@ -267,7 +271,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "設定のとおり、カメラまたはマイクがオンになっても非表示は続きます。";
 "Got it" = "了解";
 "How it works" = "しくみ";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "上のショートカット、矢印の右クリックメニュー、またはディスプレイのミラーリング時の自動開始で開始できます。";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "専用のキーボードショートカット、矢印の右クリックメニュー、またはディスプレイのミラーリング時の自動開始で開始できます。";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "オンの間、サードパーティ製アプリのアイコンはすべて非表示になります。macOS 標準の項目は表示されたままです。表示のジェスチャと新しいアプリの確認は待機します。";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"非表示のアイコンを探す\" では、機密性の高いアプリも一覧から除外されます。";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "\"マイクまたはカメラがオンになったらすべてのアイコンを表示\" がオンの場合、プレゼン中にカメラまたはマイクがオンになると、macOS がどのアプリが使用しているかを表示できるよう、非表示が一度だけ一時停止されます。その間は、機密性の高いアプリを含め、何も非表示になりません。「もう一度非表示にする」をクリックするか、バーを折りたたむか、カメラとマイクがオフになると、非表示が再開されます。開始時にすでにカメラまたはマイクがオンの場合は、一時停止されません。スイッチがオフの場合、非表示が一時停止されることはありません。";

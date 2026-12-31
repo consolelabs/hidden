@@ -58,6 +58,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "Klikni strelicu u traci izbornika za prikaz skrivenih ikona.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar treba pristup Pristupačnosti";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 omogućuje skrivanje ikona programu Hidden Bar samo uz ovo dopuštenje. Ništa nije skriveno dok ga ne uključiš.";
+"System & App Protection Override" = "Nadjačavanje zaštite sustava i aplikacija";
+"Allow Hidden Bar to read the menu bar" = "Dopusti aplikaciji Hidden Bar čitanje trake izbornika";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS to naziva “%@”. Klikni U redu u svakom retku, a zatim Dozvoli. Hidden Bar čita koje su aplikacije u traci izbornika i otvara njihove izbornike. Nikad ne čita što je na tvojem zaslonu.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar je spreman. Još ništa nije skriveno";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Odaberi aplikacije koje želiš sakriti ili drži ⌘ i povuci ikonu lijevo od strelice. Zatim klikni strelicu.";
+"Choose Icons…" = "Odaberi ikone…";
 "Open System Settings" = "Otvori Postavke sustava";
 "Move Hidden Bar to Applications" = "Premjesti Hidden Bar u Aplikacije";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Pokrenut je iz %@. macOS 27 skriva ikone samo za programe u mapi Aplikacije, pa još ništa nije skriveno.";
@@ -206,12 +212,11 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Sakrij odmah premješta novu ikonu u Skriveno. Ništa se ne pita.";
 "Find a hidden icon" = "Pronađi skrivenu ikonu";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Otvara pretraživanje ispod strelice. Upiši nekoliko slova, zatim pritisni Return da otvoriš izbornik te aplikacije.";
-"Find a Hidden Icon..." = "Pronađi skrivenu ikonu …";
+"Find a Hidden Icon…" = "Pronađi skrivenu ikonu …";
 "Open" = "Otvori";
 "Opening…" = "Otvaranje …";
 "Open its menu" = "Otvori njezin izbornik";
 "Keep shown" = "Zadrži prikazano";
-"Always hide" = "Uvijek sakrij";
 "Close" = "Zatvori";
 "%@ is shown in the menu bar now." = "%@ se sad prikazuje u traci izbornika.";
 "%@ is not running." = "%@ trenutačno ne radi.";
@@ -248,7 +253,6 @@
 "The menu bar is not in the picture." = "Traka izbornika nije na slici.";
 "Quit sensitive apps before the call" = "Zatvori osjetljive aplikacije prije poziva";
 "Hidden Bar will not quit apps for you." = "Hidden Bar neće zatvarati aplikacije umjesto tebe.";
-"OK" = "U redu";
 "Resumes on its own." = "Nastavlja se sam.";
 "Hide again" = "Ponovno sakrij";
 "Hidden Bar could not hide your icons" = "Hidden Bar nije mogao sakriti tvoje ikone";
@@ -268,7 +272,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Skrivanje se nastavlja kad se uključi kamera ili mikrofon, kako je postavljeno u Postavkama.";
 "Got it" = "Razumijem";
 "How it works" = "Kako radi";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Pokreni ga gornjim prečacem, izbornikom desnog klika na strelici ili automatski kad se zaslon zrcali.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Pokreni ga njegovim tipkovnim prečacem, izbornikom desnog klika na strelici ili automatski kad se zaslon zrcali.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Dok je uključen, skrivena je ikona svake aplikacije treće strane. Vlastite stavke sustava macOS ostaju. Geste za prikaz i pitanje o novoj aplikaciji čekaju.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Pronađi skrivenu ikonu\" izostavlja osjetljive aplikacije i iz svojeg popisa.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Ako je uključeno \"Prikaži sve ikone kad se uključi mikrofon ili kamera\", kamera ili mikrofon koji se uključi dok prezentiraš jednom pauzira skrivanje kako bi macOS mogao prikazati koja ih aplikacija koristi. U međuvremenu ništa nije skriveno, ni osjetljive aplikacije. Skrivanje se nastavlja kad klikneš Ponovno sakrij ili sklopiš traku, odnosno kad se kamera i mikrofon isključe. Kamera ili mikrofon koji su već uključeni kad pokreneš prezentaciju ne pauziraju skrivanje. Kad je prekidač isključen, skrivanje se nikad ne pauzira.";

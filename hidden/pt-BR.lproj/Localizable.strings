@@ -85,6 +85,12 @@ Passos para ver os ícones sempre ocultos:
 "Click the arrow in the menu bar to show hidden icons." = "Clique na seta na barra de menus para mostrar os ícones ocultos.";
 "Hidden Bar needs Accessibility access" = "O Hidden Bar precisa da permissão de Acessibilidade";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "No macOS 27, o Hidden Bar só consegue ocultar ícones com esta permissão. Nada fica oculto até você ativá-la.";
+"System & App Protection Override" = "Ignorar Proteção do Sistema e dos Apps";
+"Allow Hidden Bar to read the menu bar" = "Permita que o Hidden Bar leia a barra de menus";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "O macOS chama isso de “%@”. Clique em OK em cada linha e depois em Permitir. O Hidden Bar lê quais apps estão na barra de menus e abre os menus deles. Nunca lê o que está na sua tela.";
+"Hidden Bar is ready. Nothing is hidden yet" = "O Hidden Bar está pronto. Nada está oculto ainda";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Escolha os apps que quer ocultar, ou mantenha ⌘ pressionado e arraste um ícone para a esquerda da seta. Depois, clique na seta.";
+"Choose Icons…" = "Escolher Ícones…";
 "Open System Settings" = "Abrir Ajustes do Sistema";
 "Move Hidden Bar to Applications" = "Mover o Hidden Bar para Aplicativos";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Ele está sendo executado a partir de %@. O macOS 27 só oculta ícones de apps que estão na pasta Aplicativos, então nada está oculto ainda.";
@@ -232,12 +238,11 @@ Passos para ver os ícones sempre ocultos:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Ocultar move um ícone novo para Ocultos na hora. Nada é perguntado.";
 "Find a hidden icon" = "Encontrar um ícone oculto";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Abre uma busca abaixo da seta. Digite algumas letras e pressione Return para abrir o menu daquele app.";
-"Find a Hidden Icon..." = "Encontrar um Ícone Oculto...";
+"Find a Hidden Icon…" = "Encontrar um Ícone Oculto…";
 "Open" = "Abrir";
 "Opening…" = "Abrindo…";
 "Open its menu" = "Abrir o menu";
 "Keep shown" = "Manter visível";
-"Always hide" = "Sempre ocultar";
 "%@ is shown in the menu bar now." = "%@ agora está visível na barra de menus.";
 "%@ is not running." = "%@ não está em execução.";
 "Only hidden icons are listed. Shown icons are already one click away." = "Só os ícones ocultos aparecem na lista. Os visíveis já estão a um clique de distância.";
@@ -292,7 +297,7 @@ Passos para ver os ícones sempre ocultos:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "A ocultação continua quando a câmera ou o microfone liga, conforme definido nos Ajustes.";
 "Got it" = "Entendi";
 "How it works" = "Como funciona";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Inicie-o com o atalho acima, pelo menu de clique com o botão direito da seta ou automaticamente quando uma tela for espelhada.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Inicie-o com o atalho de teclado dele, pelo menu de clique com o botão direito da seta ou automaticamente quando uma tela for espelhada.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Enquanto ele estiver ativado, todos os ícones de apps de terceiros ficam ocultos. Os itens do próprio macOS continuam. Os gestos para revelar e a pergunta sobre apps novos aguardam.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "“Encontrar um ícone oculto” também deixa os apps sensíveis fora da lista.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Se “Mostrar todos os ícones quando o microfone ou a câmera ligar” estiver ativado, uma câmera ou microfone que ligar durante a apresentação pausa a ocultação uma vez, para que o macOS possa mostrar qual app está usando. Enquanto isso, nada fica oculto, nem os apps sensíveis. A ocultação é retomada quando você clica em Ocultar novamente ou recolhe a barra, ou quando a câmera e o microfone desligam. Uma câmera ou microfone que já estava ligado quando você começou não a pausa. Com a opção desativada, a ocultação nunca pausa.";

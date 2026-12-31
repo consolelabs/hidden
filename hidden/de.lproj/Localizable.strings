@@ -58,6 +58,12 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Click the arrow in the menu bar to show hidden icons." = "Klicke auf den Pfeil in der Menüleiste, um ausgeblendete Symbole anzuzeigen.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar benötigt Bedienungshilfen-Zugriff";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 erlaubt Hidden Bar das Ausblenden von Symbolen nur mit dieser Berechtigung. Solange du sie nicht einschaltest, wird nichts ausgeblendet.";
+"System & App Protection Override" = "Umgehen von Schutzfunktionen für System und Apps";
+"Allow Hidden Bar to read the menu bar" = "Erlaube Hidden Bar, die Menüleiste zu lesen";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS nennt das „%@“. Klicke in jeder Zeile auf „OK“ und dann auf „Erlauben“. Hidden Bar liest, welche Apps in der Menüleiste sind, und öffnet deren Menüs. Es liest nie, was auf deinem Bildschirm zu sehen ist.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar ist bereit. Noch ist nichts ausgeblendet";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "Wähle die Apps zum Ausblenden, oder halte ⌘ gedrückt und ziehe ein Symbol links vom Pfeil. Klicke dann auf den Pfeil.";
+"Choose Icons…" = "Symbole wählen …";
 "Open System Settings" = "Systemeinstellungen öffnen";
 "Move Hidden Bar to Applications" = "Hidden Bar in „Programme“ bewegen";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "Die App läuft aus %@. macOS 27 blendet Symbole nur für Apps im Ordner „Programme“ aus, daher wird noch nichts ausgeblendet.";
@@ -206,12 +212,11 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "Ausblenden verschiebt ein neues Symbol sofort zu „Ausgeblendet“. Es wird nichts gefragt.";
 "Find a hidden icon" = "Ausgeblendetes Symbol finden";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "Öffnet eine Suche unter dem Pfeil. Gib ein paar Buchstaben ein und drücke dann die Eingabetaste, um das Menü dieser App zu öffnen.";
-"Find a Hidden Icon..." = "Ausgeblendetes Symbol finden...";
+"Find a Hidden Icon…" = "Ausgeblendetes Symbol finden…";
 "Open" = "Öffnen";
 "Opening…" = "Wird geöffnet…";
 "Open its menu" = "Menü öffnen";
 "Keep shown" = "Sichtbar lassen";
-"Always hide" = "Immer ausblenden";
 "Close" = "Schließen";
 "%@ is shown in the menu bar now." = "%@ wird jetzt in der Menüleiste angezeigt.";
 "%@ is not running." = "%@ läuft nicht.";
@@ -248,7 +253,6 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "The menu bar is not in the picture." = "Die Menüleiste ist nicht im Bild.";
 "Quit sensitive apps before the call" = "Beende sensible Apps vor dem Anruf";
 "Hidden Bar will not quit apps for you." = "Hidden Bar beendet keine Apps für dich.";
-"OK" = "OK";
 "Resumes on its own." = "Setzt sich von selbst fort.";
 "Hide again" = "Wieder ausblenden";
 "Hidden Bar could not hide your icons" = "Hidden Bar konnte deine Symbole nicht ausblenden";
@@ -268,7 +272,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "Das Ausblenden läuft weiter, wenn Kamera oder Mikrofon eingeschaltet wird, wie in den Einstellungen festgelegt.";
 "Got it" = "Verstanden";
 "How it works" = "So funktioniert es";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "Starte ihn mit dem Shortcut oben, dem Rechtsklickmenü des Pfeils oder automatisch, wenn ein Bildschirm gespiegelt wird.";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "Starte ihn mit seinem Tastaturkurzbefehl, dem Rechtsklickmenü des Pfeils oder automatisch, wenn ein Bildschirm gespiegelt wird.";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "Solange er aktiv ist, werden alle Symbole von Drittanbieter-Apps ausgeblendet. Die eigenen Objekte von macOS bleiben. Anzeigegesten und die Frage zu neuen Apps warten.";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"Ausgeblendetes Symbol finden\" lässt sensible Apps ebenfalls aus seiner Liste weg.";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "Wenn \"Alle Symbole anzeigen, wenn Mikrofon oder Kamera eingeschaltet wird\" aktiviert ist, pausiert das Ausblenden einmal, sobald sich Kamera oder Mikrofon während deiner Präsentation einschaltet, damit macOS anzeigen kann, welche App sie verwendet. Währenddessen wird nichts ausgeblendet, auch keine sensiblen Apps. Das Ausblenden wird fortgesetzt, wenn du auf „Wieder ausblenden“ klickst oder die Leiste einklappst, oder wenn Kamera und Mikrofon ausgeschaltet werden. Eine Kamera oder ein Mikrofon, die beim Start schon eingeschaltet sind, pausieren es nicht. Bei ausgeschaltetem Schalter pausiert das Ausblenden nie.";

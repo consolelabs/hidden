@@ -79,7 +79,7 @@ final class NoHideNoticeTests: XCTestCase {
 
     func testAccessibilityNeededOpensSettings() {
         let model = NoHideNoticeModel.make(.accessibilityNeeded, runningFolder: "")
-        XCTAssertEqual(model.title, "Hidden Bar needs Accessibility access".localized)
+        XCTAssertEqual(model.title, PermissionWording.current.request)
         XCTAssertEqual(model.action, .openSettings(.general))
     }
 
