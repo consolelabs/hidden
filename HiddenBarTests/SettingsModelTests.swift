@@ -14,6 +14,31 @@ import XCTest
 /// Mock boundary: none; pure values.
 final class SettingsModelTests: XCTestCase {
 
+    // MARK: apps macOS hides
+
+    // Given apps run from outside /Applications
+    // When asking what the user can do
+    // Then an app they put somewhere can be moved, the outer one of a nested pair, and a helper in a Library folder or a bare executable can not
+    func test_hiddenByMacOS_tellsMovableAppsFromHelpers() {
+        func reason(_ path: String) -> HiddenByMacOS { HiddenByMacOS(bundleURL: URL(fileURLWithPath: path, isDirectory: true)) }
+        func url(_ path: String) -> URL { URL(fileURLWithPath: path, isDirectory: true) }
+        XCTAssertEqual(reason("/Users/me/Applications/Tool.app"), .movable(url("/Users/me/Applications/Tool.app")))
+        XCTAssertEqual(reason("/Users/me/Downloads/Tool.app/Contents/Library/LoginItems/Helper.app"), .movable(url("/Users/me/Downloads/Tool.app")))
+        for path in ["/Users/me/Library/Application Support/iStat Menus 7/iStat Menus Status.app", "/Library/Vendor/Agent.app", "/opt/tool/bin/agent"] {
+            XCTAssertEqual(reason(path), .helper(url(path)))
+        }
+    }
+
+    // Given both kinds
+    // When reading the note
+    // Then only the app that can be moved is told to move, and a helper names the pause switch
+    func test_hiddenByMacOS_noteNamesAWayThatWorks() {
+        let movable = HiddenByMacOS.movable(URL(fileURLWithPath: "/a.app")).note, helper = HiddenByMacOS.helper(URL(fileURLWithPath: "/a")).note
+        XCTAssertTrue(movable.contains("Move it there"))
+        XCTAssertFalse(helper.contains("Move"))
+        XCTAssertTrue(helper.contains("Pause hiding while macOS shows Now Playing"))
+    }
+
     // MARK: tabs per build
 
     // Given this test bundle's build flags

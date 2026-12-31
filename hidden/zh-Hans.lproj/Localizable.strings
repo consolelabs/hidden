@@ -337,3 +337,7 @@
 "macOS blocks hiding on this version" = "此版本的 macOS 阻止了隐藏功能";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "此版本的 macOS 不允许 Hidden Bar 隐藏菜单栏图标，因此所有图标都会保持可见。你的设置会保留。";
 "New icons hidden: %d" = "已隐藏的新图标：%d 个";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "此 App 不在“应用程序”文件夹（/Applications）中，因此 macOS 会将其隐藏。请将其移到该文件夹并重新打开，然后选择它的分区。";
+"macOS hides this app because it runs from outside /Applications. Only “%@” in Advanced keeps it visible, and then nothing is hidden while it runs." = "此 App 在 /Applications 之外运行，因此 macOS 会将其隐藏。只有“高级”中的“%@”能让它保持可见，此时只要它在运行，就不会隐藏任何图标。";
+"macOS hides this app" = "macOS 会隐藏此 App";
+"Show in Finder" = "在“访达”中显示";

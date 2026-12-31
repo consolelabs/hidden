@@ -58,6 +58,41 @@ enum SettingsTab: String, CaseIterable {
     }
 }
 
+/// Why macOS 27 hides an app whatever its section says: it runs from outside /Applications.
+enum HiddenByMacOS: Equatable {
+    /// An app the user can move to /Applications.
+    case movable(URL)
+    /// A helper another app installed in a Library folder, or a bare executable. It stays where it is.
+    case helper(URL)
+
+    init(bundleURL: URL) {
+        let parts = bundleURL.standardizedFileURL.pathComponents
+        guard let app = parts.firstIndex(where: { $0.hasSuffix(".app") }), !parts[..<app].contains("Library") else {
+            self = .helper(bundleURL)
+            return
+        }
+        // An app inside another moves with it.
+        self = .movable(URL(fileURLWithPath: NSString.path(withComponents: Array(parts[...app])), isDirectory: true))
+    }
+
+    /// What Finder shows.
+    var url: URL {
+        switch self {
+        case .movable(let url), .helper(let url): return url
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .movable:
+            return "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section.".localized
+        case .helper:
+            return String(format: "macOS hides this app because it runs from outside /Applications. Only “%@” in Advanced keeps it visible, and then nothing is hidden while it runs.".localized,
+                          "Pause hiding while macOS shows Now Playing, Focus and similar items".localized)
+        }
+    }
+}
+
 /// The card at the top of General. One state at a time, most blocking first.
 enum SettingsStatus: Equatable {
     case working

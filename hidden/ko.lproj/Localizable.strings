@@ -334,3 +334,7 @@
 "macOS blocks hiding on this version" = "이 macOS 버전에서는 숨기기가 차단됩니다";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "이 macOS 버전은 Hidden Bar가 메뉴 막대 아이콘을 숨기지 못하게 막으므로 모든 아이콘이 계속 표시됩니다. 설정은 그대로 유지됩니다.";
 "New icons hidden: %d" = "숨긴 새 아이콘: %d개";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "이 앱은 응용 프로그램 폴더(/Applications)에 없어서 macOS가 숨깁니다. 섹션을 선택하려면 그 폴더로 옮긴 뒤 다시 여세요.";
+"macOS hides this app because it runs from outside /Applications. Only “%@” in Advanced keeps it visible, and then nothing is hidden while it runs." = "이 앱은 /Applications 밖에서 실행되어 macOS가 숨깁니다. 고급의 “%@”을(를) 켜야만 계속 보이며, 그러면 이 앱이 실행되는 동안 아무것도 숨기지 않습니다.";
+"macOS hides this app" = "macOS가 이 앱을 숨깁니다";
+"Show in Finder" = "Finder에서 보기";
