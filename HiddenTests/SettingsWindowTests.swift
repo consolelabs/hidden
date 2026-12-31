@@ -967,6 +967,47 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(card.status, .working)
     }
 
+    // Given General with the separator engine, sent to the Dock until the look every 2 seconds has stopped
+    // When the window comes back, and then an icon comes to the hidden side
+    // Then the card still changes by itself
+    func test_nothingHidden_looksAgainAfterTheDock() throws {
+        let before = HiddenSide.isEmpty
+        var isEmpty = true
+        var looks = 0
+        HiddenSide.isEmpty = { looks += 1; return isEmpty }
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let window = try XCTUnwrap(controller.window)
+        window.orderFront(nil)
+        defer {
+            HiddenSide.isEmpty = before
+            window.orderOut(nil)
+        }
+        func wait(_ seconds: TimeInterval, until done: () -> Bool) {
+            let end = Date().addingTimeInterval(seconds)
+            while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        }
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        window.miniaturize(nil)
+        wait(5) { window.isMiniaturized && !window.isVisible }
+        XCTAssertTrue(window.isMiniaturized)
+        // Longer than one interval: the timer sees the window gone and ends.
+        wait(3) { false }
+        let inTheDock = looks
+        wait(3) { false }
+        XCTAssertEqual(looks, inTheDock, "no look while the window is in the Dock")
+
+        window.deminiaturize(nil)
+        wait(5) { window.isVisible && !window.isMiniaturized }
+        wait(1) { false }
+        XCTAssertEqual(card.status, .nothingHidden)
+        isEmpty = false
+        wait(6) { card.status == .working }
+        XCTAssertEqual(card.status, .working)
+    }
+
     // Given Settings open on General, scrolled to its end, in the build with the fewest rows
     // When the note about the arrow comes, and goes
     // Then all of the pane can be reached each time, and what the user looks at does not jump

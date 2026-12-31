@@ -6527,6 +6527,13 @@ final class HiddenSideTests: XCTestCase {
         XCTAssertFalse(HiddenSide.isEmpty(), "nobody has looked yet")
     }
 
+    // Given a list of menu bar items that could not be read, so it is empty, with everything placed
+    // Then the app does not claim that nothing is hidden
+    func test_separator_anUnreadableListSaysNothing() {
+        XCTAssertFalse(HiddenSide.isEmpty(beyond: separator, own: [separator], windows: [], leftToRight: true))
+        XCTAssertTrue(isEmpty([]), "negative control: the same place with a list that was read")
+    }
+
     // Given the table of the native engine
     // Then only an app that is not Visible counts, not the row for the macOS items
     func test_table_countsAppsOnly() {
