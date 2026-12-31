@@ -1,0 +1,2 @@
+- app: the menu of the arrow has "Find a Hidden Icon…" also before a shortcut is set (macOS 27, direct download).
+- app: the list of "Find a hidden icon" shows each name in one line.

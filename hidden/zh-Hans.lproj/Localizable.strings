@@ -208,7 +208,7 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "“隐藏”会立即将新图标移到“隐藏”区域。不会询问。";
 "Find a hidden icon" = "查找隐藏的图标";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "在箭头下方打开搜索栏。输入几个字母，然后按下 Return 键即可打开该 App 的菜单。";
-"Find a Hidden Icon..." = "查找隐藏的图标...";
+"Find a Hidden Icon…" = "查找隐藏的图标…";
 "Open" = "打开";
 "Opening…" = "正在打开…";
 "Open its menu" = "打开其菜单";

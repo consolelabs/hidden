@@ -205,7 +205,7 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "「非表示」を選ぶと、新しいアイコンはすぐに「非表示」に移動します。確認は行われません。";
 "Find a hidden icon" = "非表示のアイコンを探す";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "矢印の下に検索フィールドを開きます。数文字入力して Return キーを押すと、そのアプリのメニューが開きます。";
-"Find a Hidden Icon..." = "非表示のアイコンを探す...";
+"Find a Hidden Icon…" = "非表示のアイコンを探す…";
 "Open" = "開く";
 "Opening…" = "開いています…";
 "Open its menu" = "メニューを開く";

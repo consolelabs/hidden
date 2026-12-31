@@ -221,7 +221,7 @@
 "Hide moves a new icon to Hidden at once. Nothing is asked." = "「隱藏」會立即將新圖示移到「隱藏」，不會詢問。";
 "Find a hidden icon" = "尋找隱藏的圖示";
 "Opens a search under the arrow. Type a few letters, then press Return to open that app's menu." = "在箭頭下方打開搜尋。輸入幾個字母，然後按下 Return 鍵即可打開該 App 的選單。";
-"Find a Hidden Icon..." = "尋找隱藏的圖示⋯";
+"Find a Hidden Icon…" = "尋找隱藏的圖示⋯";
 "Open" = "打開";
 "Opening…" = "正在打開⋯";
 "Open its menu" = "打開其選單";

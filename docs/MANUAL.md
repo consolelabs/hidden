@@ -83,7 +83,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | General | Hide icons again: Never, or after 5 s to 1 min | `isAutoHide`, `numberOfSecondForAutoHide` |
 | General | Always-hidden section: a second zone revealed by Option-clicking the arrow | `alwaysHiddenSectionEnabled` |
 | General | Keyboard shortcut: system-wide expand/collapse (F-keys display as F18, not Fn18) | `globalKey` |
-| General (macOS 27, direct) | Find a hidden icon: shortcut that opens a search under the arrow; unset means off | `findHiddenIconShortcut` |
+| General (macOS 27, direct) | Find a hidden icon: shortcut that opens a search under the arrow; unset means only the menu of the arrow opens it | `findHiddenIconShortcut` |
 | General (macOS 27, direct) | Also open « on a double click: a double click on the arrow or a double press of the keyboard shortcut expands the bar and opens macOS's « button | `doublePressRevealsSystemOverflow` |
 | General | Also show hidden icons when you: Rest the pointer on the menu bar | `hoverToExpand` |
 | General | Also show hidden icons when you: Scroll down on the menu bar (scroll up hides again) | `revealOnScrollEnabled` |
@@ -141,9 +141,9 @@ Clicking anywhere off the menu bar hides the icons that a gesture revealed (the 
 
 ## Find a hidden icon
 
-Direct build on macOS 27 only. Record a shortcut in Settings > General > "Find a hidden icon" (under Keyboard shortcut). It is unset by default, so the feature is off; once a shortcut is set, the arrow's right-click menu also offers "Find a Hidden Icon...".
+Direct build on macOS 27 only. The arrow's right-click menu has "Find a Hidden Icon…". For a shortcut, record one in Settings > General > "Find a hidden icon" (under Keyboard shortcut); it is unset by default, and the menu shows it once it is set.
 
-- The shortcut opens a small panel under the arrow, on the display with the pointer. It lists the hidden and always-hidden apps that are running.
+- Both open a small panel under the arrow, on the display with the pointer. It lists the hidden and always-hidden apps that are running.
 - Type part of a name or bundle id. Matches at the start of the name come first; letters in order and the bundle id also match. The arrow keys move the selection.
 - **Return** opens that app's own menu without expanding the bar, then hides it again when the menu closes. An app that opens a panel instead of a menu hides again when it loses focus, after 15 seconds at most. **Command-Return** moves the app to the visible section, **Option-Return** to always hidden. **Escape** or a click elsewhere closes the panel.
 - It uses the Accessibility permission hiding already needs and never reads the screen. Focus, Siri and Now Playing cannot be opened from here: macOS keeps them out of Accessibility while icons are hidden.
