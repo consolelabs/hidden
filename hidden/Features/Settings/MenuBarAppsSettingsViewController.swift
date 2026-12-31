@@ -59,7 +59,7 @@ struct LiveMenuBarAppsStore: MenuBarAppsStore {
     // With the pause switch on, the bar stays whole while such an item is Visible, so its section works.
     func hiddenByMacOS() -> [String: HiddenByMacOS] {
         guard !Preferences.pauseHidingForUnkeepableItems else { return [:] }
-        return NSWorkspace.shared.runningApplications.reduce(into: [:]) { result, app in
+        return NSWorkspace.shared.runningApplications.reduce(into: [MenuBarLayoutResolver.systemExtrasBundle: .systemExtras]) { result, app in
             guard let bundle = app.bundleIdentifier, let url = app.bundleURL,
                   AccessibilityMenuBarInventory.runsOutsideApplicationsFolder(url) else { return }
             result[bundle] = HiddenByMacOS(bundleURL: url)
@@ -440,7 +440,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
 
     @objc private func resetAll() {
         let lost = store.entries().filter { $0.section != .visible }.count
-        if lost >= 0 { return store.resetAllToVisible() }
+        guard lost > 0 else { return store.resetAllToVisible() }
         guard let window = view.window else { return }
         ask(Self.resetQuestion(lost: lost), window) { [store] response in
             if response == .alertFirstButtonReturn { store.resetAllToVisible() }
@@ -464,6 +464,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         escape.refusesFirstResponder = true
         escape.setAccessibilityElement(false)
         alert.layout()
+        alert.window.contentView?.addSubview(escape)
         return alert
     }
 
