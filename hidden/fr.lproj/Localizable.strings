@@ -218,7 +218,6 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Opening…" = "Ouverture…";
 "Open its menu" = "Ouvrir son menu";
 "Keep shown" = "Garder affichée";
-"Always hide" = "Toujours masquer";
 "Close" = "Fermer";
 "%@ is shown in the menu bar now." = "%@ est affichée dans la barre des menus.";
 "%@ is not running." = "%@ n’est pas lancée.";
@@ -255,7 +254,6 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "The menu bar is not in the picture." = "La barre des menus n’apparaît pas dans l’image.";
 "Quit sensitive apps before the call" = "Quittez les apps sensibles avant l’appel";
 "Hidden Bar will not quit apps for you." = "Hidden Bar ne quittera pas les apps à votre place.";
-"OK" = "OK";
 "Resumes on its own." = "Reprend tout seul.";
 "Hide again" = "Masquer à nouveau";
 "Hidden Bar could not hide your icons" = "Hidden Bar n’a pas pu masquer vos icônes";

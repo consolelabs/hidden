@@ -216,7 +216,6 @@
 "Opening…" = "開いています…";
 "Open its menu" = "メニューを開く";
 "Keep shown" = "表示したままにする";
-"Always hide" = "常に非表示";
 "Close" = "閉じる";
 "%@ is shown in the menu bar now." = "%@ は現在メニューバーに表示されています。";
 "%@ is not running." = "%@ は実行されていません。";
@@ -253,7 +252,6 @@
 "The menu bar is not in the picture." = "メニューバーは映りません。";
 "Quit sensitive apps before the call" = "通話の前に、機密性の高いアプリを終了する";
 "Hidden Bar will not quit apps for you." = "Hidden Bar がアプリを終了することはありません。";
-"OK" = "OK";
 "Resumes on its own." = "自動的に再開します。";
 "Hide again" = "もう一度非表示にする";
 "Hidden Bar could not hide your icons" = "Hidden Bar はアイコンを非表示にできませんでした";

@@ -217,7 +217,6 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Opening…" = "Otwieranie…";
 "Open its menu" = "Otwórz menu";
 "Keep shown" = "Pozostaw widoczną";
-"Always hide" = "Zawsze ukrywaj";
 "Close" = "Zamknij";
 "%@ is shown in the menu bar now." = "%@ jest teraz widoczna na pasku menu.";
 "%@ is not running." = "%@ nie jest uruchomiona.";
@@ -254,7 +253,6 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "The menu bar is not in the picture." = "Paska menu nie ma w obrazie.";
 "Quit sensitive apps before the call" = "Zakończ poufne aplikacje przed rozmową";
 "Hidden Bar will not quit apps for you." = "Hidden Bar nie zakończy aplikacji za ciebie.";
-"OK" = "OK";
 "Resumes on its own." = "Wznawia się samo.";
 "Hide again" = "Ukryj ponownie";
 "Hidden Bar could not hide your icons" = "Hidden Bar nie mógł ukryć ikon";

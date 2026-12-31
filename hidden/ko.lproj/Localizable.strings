@@ -243,7 +243,6 @@
 "Opening…" = "여는 중…";
 "Open its menu" = "메뉴 열기";
 "Keep shown" = "계속 보이기";
-"Always hide" = "항상 숨기기";
 "%@ is shown in the menu bar now." = "이제 %@이(가) 메뉴 막대에 보입니다.";
 "%@ is not running." = "%@이(가) 실행 중이 아닙니다.";
 "Only hidden icons are listed. Shown icons are already one click away." = "숨긴 아이콘만 나옵니다. 보이는 아이콘은 바로 클릭하면 됩니다.";

@@ -218,7 +218,6 @@
 "Opening…" = "جارٍ الفتح…";
 "Open its menu" = "فتح قائمته";
 "Keep shown" = "إبقاء ظاهرة";
-"Always hide" = "إخفاء دائم";
 "Close" = "إغلاق";
 "%@ is shown in the menu bar now." = "%@ ظاهر في شريط القائمة الآن.";
 "%@ is not running." = "%@ لا يعمل.";
@@ -255,7 +254,6 @@
 "The menu bar is not in the picture." = "شريط القائمة ليس ضمن الصورة.";
 "Quit sensitive apps before the call" = "أنهِ التطبيقات الحساسة قبل المكالمة";
 "Hidden Bar will not quit apps for you." = "لن يُنهي Hidden Bar التطبيقات نيابةً عنك.";
-"OK" = "حسنًا";
 "Resumes on its own." = "يستأنف من تلقاء نفسه.";
 "Hide again" = "إخفاء مجددًا";
 "Hidden Bar could not hide your icons" = "تعذّر على Hidden Bar إخفاء أيقوناتك";

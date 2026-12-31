@@ -217,7 +217,6 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Opening…" = "Wird geöffnet…";
 "Open its menu" = "Menü öffnen";
 "Keep shown" = "Sichtbar lassen";
-"Always hide" = "Immer ausblenden";
 "Close" = "Schließen";
 "%@ is shown in the menu bar now." = "%@ wird jetzt in der Menüleiste angezeigt.";
 "%@ is not running." = "%@ läuft nicht.";
@@ -254,7 +253,6 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "The menu bar is not in the picture." = "Die Menüleiste ist nicht im Bild.";
 "Quit sensitive apps before the call" = "Beende sensible Apps vor dem Anruf";
 "Hidden Bar will not quit apps for you." = "Hidden Bar beendet keine Apps für dich.";
-"OK" = "OK";
 "Resumes on its own." = "Setzt sich von selbst fort.";
 "Hide again" = "Wieder ausblenden";
 "Hidden Bar could not hide your icons" = "Hidden Bar konnte deine Symbole nicht ausblenden";

@@ -217,7 +217,6 @@
 "Opening…" = "Відкриття…";
 "Open its menu" = "Відкрити її меню";
 "Keep shown" = "Лишити показаною";
-"Always hide" = "Завжди приховувати";
 "Close" = "Закрити";
 "%@ is shown in the menu bar now." = "%@ зараз показано в рядку меню.";
 "%@ is not running." = "%@ не запущено.";
@@ -254,7 +253,6 @@
 "The menu bar is not in the picture." = "Рядка меню в кадрі немає.";
 "Quit sensitive apps before the call" = "Вийдіть із чутливих програм перед дзвінком";
 "Hidden Bar will not quit apps for you." = "Hidden Bar не виходитиме з програм за вас.";
-"OK" = "OK";
 "Resumes on its own." = "Відновлюється само.";
 "Hide again" = "Приховати знову";
 "Hidden Bar could not hide your icons" = "Hidden Bar не зміг приховати ваші піктограми";

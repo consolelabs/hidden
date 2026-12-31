@@ -243,7 +243,6 @@ Passos para ver os ícones sempre ocultos:
 "Opening…" = "Abrindo…";
 "Open its menu" = "Abrir o menu";
 "Keep shown" = "Manter visível";
-"Always hide" = "Sempre ocultar";
 "%@ is shown in the menu bar now." = "%@ agora está visível na barra de menus.";
 "%@ is not running." = "%@ não está em execução.";
 "Only hidden icons are listed. Shown icons are already one click away." = "Só os ícones ocultos aparecem na lista. Os visíveis já estão a um clique de distância.";

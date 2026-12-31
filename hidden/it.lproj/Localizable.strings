@@ -219,7 +219,6 @@ Passi per mostrare le icone sempre nascoste:
 "Opening…" = "Apertura…";
 "Open its menu" = "Apri il suo menu";
 "Keep shown" = "Mantieni visibile";
-"Always hide" = "Nascondi sempre";
 "Close" = "Chiudi";
 "%@ is shown in the menu bar now." = "%@ è visibile nella barra dei menu.";
 "%@ is not running." = "%@ non è in esecuzione.";
@@ -256,7 +255,6 @@ Passi per mostrare le icone sempre nascoste:
 "The menu bar is not in the picture." = "La barra dei menu non è nell’immagine.";
 "Quit sensitive apps before the call" = "Chiudi le app sensibili prima della chiamata";
 "Hidden Bar will not quit apps for you." = "Hidden Bar non chiuderà le app al posto tuo.";
-"OK" = "OK";
 "Resumes on its own." = "Riprende da sola.";
 "Hide again" = "Nascondi di nuovo";
 "Hidden Bar could not hide your icons" = "Hidden Bar non è riuscita a nascondere le icone";

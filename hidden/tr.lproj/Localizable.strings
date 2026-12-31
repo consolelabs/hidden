@@ -218,7 +218,6 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "Opening…" = "Açılıyor…";
 "Open its menu" = "Menüsünü aç";
 "Keep shown" = "Gösterilen kalsın";
-"Always hide" = "Her zaman gizle";
 "Close" = "Kapat";
 "%@ is shown in the menu bar now." = "%@ şu an menü çubuğunda gösteriliyor.";
 "%@ is not running." = "%@ çalışmıyor.";
@@ -255,7 +254,6 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "The menu bar is not in the picture." = "Menü çubuğu görüntüde yer almaz.";
 "Quit sensitive apps before the call" = "Görüşmeden önce hassas uygulamalardan çıkın";
 "Hidden Bar will not quit apps for you." = "Hidden Bar sizin yerinize uygulamalardan çıkmaz.";
-"OK" = "Tamam";
 "Resumes on its own." = "Kendiliğinden devam eder.";
 "Hide again" = "Yeniden gizle";
 "Hidden Bar could not hide your icons" = "Hidden Bar simgelerinizi gizleyemedi";

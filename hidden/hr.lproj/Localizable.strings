@@ -217,7 +217,6 @@
 "Opening…" = "Otvaranje …";
 "Open its menu" = "Otvori njezin izbornik";
 "Keep shown" = "Zadrži prikazano";
-"Always hide" = "Uvijek sakrij";
 "Close" = "Zatvori";
 "%@ is shown in the menu bar now." = "%@ se sad prikazuje u traci izbornika.";
 "%@ is not running." = "%@ trenutačno ne radi.";
@@ -254,7 +253,6 @@
 "The menu bar is not in the picture." = "Traka izbornika nije na slici.";
 "Quit sensitive apps before the call" = "Zatvori osjetljive aplikacije prije poziva";
 "Hidden Bar will not quit apps for you." = "Hidden Bar neće zatvarati aplikacije umjesto tebe.";
-"OK" = "U redu";
 "Resumes on its own." = "Nastavlja se sam.";
 "Hide again" = "Ponovno sakrij";
 "Hidden Bar could not hide your icons" = "Hidden Bar nije mogao sakriti tvoje ikone";

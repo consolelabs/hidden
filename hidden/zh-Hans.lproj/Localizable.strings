@@ -219,7 +219,6 @@
 "Opening…" = "正在打开…";
 "Open its menu" = "打开其菜单";
 "Keep shown" = "保持显示";
-"Always hide" = "持续隐藏";
 "Close" = "关闭";
 "%@ is shown in the menu bar now." = "%@ 现在显示在菜单栏中。";
 "%@ is not running." = "%@ 未运行。";
@@ -256,7 +255,6 @@
 "The menu bar is not in the picture." = "菜单栏不会出现在画面中。";
 "Quit sensitive apps before the call" = "通话前退出敏感 App";
 "Hidden Bar will not quit apps for you." = "Hidden Bar 不会替您退出 App。";
-"OK" = "好";
 "Resumes on its own." = "会自动恢复。";
 "Hide again" = "再次隐藏";
 "Hidden Bar could not hide your icons" = "Hidden Bar 无法隐藏您的图标";

@@ -243,7 +243,6 @@ Steps to view always hidden icons:
 "Opening…" = "Opening…";
 "Open its menu" = "Open its menu";
 "Keep shown" = "Keep shown";
-"Always hide" = "Always hide";
 "%@ is shown in the menu bar now." = "%@ is shown in the menu bar now.";
 "%@ is not running." = "%@ is not running.";
 "Only hidden icons are listed. Shown icons are already one click away." = "Only hidden icons are listed. Shown icons are already one click away.";

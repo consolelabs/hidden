@@ -217,7 +217,6 @@ Các bước xem biểu tượng luôn ẩn:
 "Opening…" = "Đang mở…";
 "Open its menu" = "Mở menu của nó";
 "Keep shown" = "Giữ hiện";
-"Always hide" = "Luôn ẩn";
 "Close" = "Đóng";
 "%@ is shown in the menu bar now." = "%@ hiện đang hiển thị trên thanh menu.";
 "%@ is not running." = "%@ không chạy.";
@@ -254,7 +253,6 @@ Các bước xem biểu tượng luôn ẩn:
 "The menu bar is not in the picture." = "Thanh menu không nằm trong hình.";
 "Quit sensitive apps before the call" = "Thoát các ứng dụng nhạy cảm trước cuộc gọi";
 "Hidden Bar will not quit apps for you." = "Hidden Bar sẽ không thoát ứng dụng thay bạn.";
-"OK" = "OK";
 "Resumes on its own." = "Tự tiếp tục.";
 "Hide again" = "Ẩn lại";
 "Hidden Bar could not hide your icons" = "Hidden Bar không thể ẩn biểu tượng của bạn";

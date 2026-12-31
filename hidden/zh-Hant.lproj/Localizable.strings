@@ -232,7 +232,6 @@
 "Opening…" = "正在打開⋯";
 "Open its menu" = "打開其選單";
 "Keep shown" = "保持顯示";
-"Always hide" = "持續隱藏";
 "Close" = "關閉";
 "%@ is shown in the menu bar now." = "%@ 目前顯示在選單列中。";
 "%@ is not running." = "%@ 未執行。";
@@ -269,7 +268,6 @@
 "The menu bar is not in the picture." = "選單列不會出現在畫面中。";
 "Quit sensitive apps before the call" = "通話前先結束敏感 App";
 "Hidden Bar will not quit apps for you." = "Hidden Bar 不會替您結束 App。";
-"OK" = "好";
 "Resumes on its own." = "會自動恢復。";
 "Hide again" = "再次隱藏";
 "Hidden Bar could not hide your icons" = "Hidden Bar 無法隱藏您的圖示";
