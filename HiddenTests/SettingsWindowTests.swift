@@ -861,6 +861,49 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    // Given the version, the build and where the app came from
+    // When About makes the "Report a problem" link
+    // Then it opens the form for users with those three in its fields, readable again after encoding
+    func test_about_reportLinkFillsInTheVersions() throws {
+        let direct = AboutViewController.reportURL(macOS: "Version 27.3 (Build 26D50)", version: "1.15.0", build: "28", kind: .direct)
+        let parts = try XCTUnwrap(URLComponents(url: direct, resolvingAgainstBaseURL: false))
+        XCTAssertEqual(parts.path, "/consolelabs/hidden/issues/new")
+        XCTAssertEqual(parts.queryItems, [
+            URLQueryItem(name: "template", value: "problem.yml"), URLQueryItem(name: "macos", value: "Version 27.3 (Build 26D50)"),
+            URLQueryItem(name: "hidden-bar", value: "1.15.0 (28)"), URLQueryItem(name: "source", value: "Direct download"),
+        ])
+        let store = AboutViewController.reportURL(macOS: "x", version: nil, build: nil, kind: .appStore)
+        XCTAssertTrue(store.absoluteString.hasSuffix("hidden-bar=?&source=Mac%20App%20Store"), store.absoluteString)
+    }
+
+    // Given About in the direct build on macOS 27, then on macOS 26
+    // When looking for the link to the page of limits
+    // Then only macOS 27 has it
+    func test_about_limitsLinkIsForMacOS27() {
+        func links(_ os: Int) -> [URL] {
+            var context = fullContext()
+            context.osMajorVersion = os
+            return allViews(PreferencesWindowController(context: context)).compactMap { ($0 as? LinkButton)?.url }
+        }
+        XCTAssertTrue(links(27).contains(AboutViewController.limitsURL))
+        XCTAssertFalse(links(26).contains(AboutViewController.limitsURL))
+    }
+
+    // Given the menu of the arrow
+    // When auto-hide is on, then off
+    // Then Settings… has Command-Comma, and one item with a check mark stands for auto-hide
+    func test_arrowMenu_namesSettingsAndChecksAutoHide() throws {
+        let bar = try XCTUnwrap((NSApp.delegate as? AppDelegate)?.statusBarController, "the test host owns the status bar controller")
+        for isOn in [true, false] {
+            Preferences.isAutoHide = isOn
+            let items = bar.getContextMenu().items
+            let settings = try XCTUnwrap(items.first { $0.title == "Settings…" })
+            XCTAssertEqual(settings.keyEquivalent, ",")
+            XCTAssertEqual(settings.keyEquivalentModifierMask, .command)
+            XCTAssertEqual(items.first { $0.title == "Hide Icons Again Automatically" }?.state, isOn ? .on : .off)
+        }
+    }
+
     // MARK: card layout
 
     /// The cards of a pane: the wide arranged subviews of its form, looking into nested stacks, never text.

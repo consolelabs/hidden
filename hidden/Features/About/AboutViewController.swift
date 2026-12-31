@@ -12,7 +12,7 @@ import Cocoa
 final class AboutViewController: SettingsPaneController {
     static let changelogURL = URL(string: "https://github.com/consolelabs/hidden/blob/develop/CHANGELOG.md")!
     static let sourceURL = URL(string: "https://github.com/consolelabs/hidden")!
-    static let issuesURL = URL(string: "https://github.com/consolelabs/hidden/issues")!
+    static let limitsURL = URL(string: "https://github.com/consolelabs/hidden/blob/develop/docs/macos27-known-limits.md")!
     static let websiteURL = URL(string: "https://console.so")!
     static let emailAddress = "support@console.so"
     static let checkForUpdatesIdentifier = NSUserInterfaceItemIdentifier("checkForUpdates")
@@ -22,6 +22,19 @@ final class AboutViewController: SettingsPaneController {
         var line = "Version".localized + " " + (version ?? "?")
         if let build { line += " (\(build))" }
         return line + " · " + (kind == .direct ? "Direct download" : "Mac App Store").localized
+    }
+
+    /// The form for users on GitHub (.github/ISSUE_TEMPLATE/problem.yml), with its three version fields
+    /// filled in. The app only opens the page; the user reads it there and submits it.
+    static func reportURL(macOS: String, version: String?, build: String?, kind: SettingsBuild) -> URL {
+        var url = URLComponents(string: "https://github.com/consolelabs/hidden/issues/new")!
+        url.queryItems = [
+            URLQueryItem(name: "template", value: "problem.yml"),
+            URLQueryItem(name: "macos", value: macOS),
+            URLQueryItem(name: "hidden-bar", value: (version ?? "?") + (build.map { " (\($0))" } ?? "")),
+            URLQueryItem(name: "source", value: kind == .direct ? "Direct download" : "Mac App Store"),
+        ]
+        return url.url!
     }
 
     private var lastCheckedCaption: NSTextField?
@@ -44,9 +57,15 @@ final class AboutViewController: SettingsPaneController {
         let email = NSTextField(labelWithString: Self.emailAddress)
         email.textColor = .secondaryLabelColor
         email.isSelectable = true
-        addSection("Help and feedback".localized, rows: [
-            Self.linkRow(SettingsForm.link("Report a problem".localized, url: Self.issuesURL),
-                         caption: "On GitHub. Please say your macOS version and which Hidden Bar you use.".localized),
+        let report = Self.reportURL(macOS: ProcessInfo.processInfo.operatingSystemVersionString, version: Bundle.main.releaseVersionNumber,
+                                    build: Bundle.main.buildVersionNumber, kind: context.build)
+        var help = [Self.linkRow(SettingsForm.link("Report a problem".localized, url: report),
+                                 caption: "Opens a form on GitHub with your versions filled in. You see everything before you submit it.".localized)]
+        // The page is about the direct build on macOS 27.
+        if context.usesNativeEngine {
+            help.append(Self.linkRow(SettingsForm.link("What macOS 27 does not allow".localized, url: Self.limitsURL)))
+        }
+        addSection("Help and feedback".localized, rows: help + [
             SettingsForm.row("Email".localized, control: email),
             Self.linkRow(SettingsForm.link("Source code".localized, url: Self.sourceURL),
                          caption: "Free and open source, MIT license.".localized),

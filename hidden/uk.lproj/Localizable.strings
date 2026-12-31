@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Налаштування...";
 "Toggle Auto Collapse" = "Перемкнути Авто Згортання";
-"Enable Auto Collapse" = "Ввімкнути Авто Згортання";
-"Disable Auto Collapse" = "Вимкнути Авто Згортання";
+"Hide Icons Again Automatically" = "Автоматично знову приховувати піктограми";
 "Quit" = "Вийти";
 "Set Shortcut" = "Введіть шорткат";
 "Show Notch Items" = "Показати елементи за вирізом";
@@ -112,7 +110,7 @@
 "Each preview shows the arrow with icons hidden, then shown." = "Кожен перегляд показує стрілку з прихованими, а потім із показаними піктограмами.";
 "Show this window when Hidden Bar opens" = "Показувати це вікно під час відкриття Hidden Bar";
 "Make room for icons while they are shown" = "Звільняти місце для піктограм, поки вони показані";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Приховує меню програми, якою ви користуєтеся, поки показано приховані піктограми, щоб вмістилося більше піктограм.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Приховує меню програми, якою ви користуєтеся, поки показано приховані піктограми, щоб вмістилося більше піктограм. Hidden Bar тоді з’являється в Dock і стає активною програмою.";
 "Reach icons behind the camera notch" = "Доступ до піктограм за вирізом камери";
 "Right-click the arrow to list icons the notch covers." = "Клацніть стрілку правою кнопкою, щоб побачити піктограми, закриті вирізом.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Призупиняти приховування, поки macOS показує «Зараз відтворюється», «Фокусування» та подібні елементи";
@@ -133,7 +131,8 @@
 "Updates come from the Mac App Store." = "Оновлення надходять із Mac App Store.";
 "Help and feedback" = "Допомога та відгуки";
 "Report a problem" = "Повідомити про проблему";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "На GitHub. Вкажіть, будь ласка, версію macOS і яким Hidden Bar ви користуєтеся.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Відкриває форму на GitHub із уже заповненими версіями. Ви бачите все, перш ніж надіслати.";
+"What macOS 27 does not allow" = "Чого не дозволяє macOS 27";
 "Email" = "Електронна пошта";
 "Source code" = "Вихідний код";
 "Free and open source, MIT license." = "Безкоштовно та з відкритим кодом, ліцензія MIT.";
@@ -171,7 +170,8 @@
 "Visible" = "Видимі";
 "Show Everything" = "Показати все";
 "Your menu bar is full" = "Рядок меню заповнений";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "Система macOS перемістила стрілку Hidden Bar до кнопки «. Натисніть «, щоб дістатися до неї, або скористайтеся гарячою клавішею Hidden Bar. Щоб стрілка залишалася на виду, перемістіть кілька піктограм ліворуч від стрілки.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "Система macOS перемістила стрілку Hidden Bar до кнопки «. Натисніть «, щоб дістатися до неї, або натисніть %@. Щоб стрілка залишалася на виду, перемістіть кілька піктограм ліворуч від стрілки.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "Система macOS перемістила стрілку Hidden Bar до кнопки «. Натисніть «, щоб дістатися до неї. Щоб стрілка залишалася на виду, перемістіть кілька піктограм ліворуч від стрілки.";
 "Some icons are in the « button" = "Деякі піктограми в кнопці «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Деякі піктограми не вміщуються в рядок меню, тому система macOS перемістила їх до власної кнопки «. Натисніть «, щоб їх побачити. Щоб звільнити місце, перемістіть рідко вживані піктограми до розділу завжди прихованих.";
 "Also used by %@" = "Цю комбінацію також використовує %@";
@@ -219,7 +219,8 @@
 "No hidden icon matches \"%@\"" = "Жодна прихована піктограма не відповідає \"%@\"";
 "Nothing is hidden right now" = "Зараз нічого не приховано";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Утримуючи ⌘, перетягніть піктограму ліворуч від стрілки або виберіть розділи в Налаштуваннях.";
-"Open Menu Bar Apps" = "Відкрити програми рядка меню";
+"Open Icons" = "Відкрити «Піктограми»";
+"Open Settings" = "Відкрити Налаштування";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Зчитує, які програми є в рядку меню, і відкриває їхні меню. Ніколи не зчитує те, що на вашому екрані.";
 "%@ can't be opened from here" = "%@ не можна відкрити звідси";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS приховує «Фокусування», Siri і «Зараз відтворюється» щоразу, коли Hidden Bar приховує піктограми. Натисніть стрілку, щоб показати все.";

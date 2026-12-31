@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "偏好设置...";
 "Toggle Auto Collapse" = "切换自动折叠";
-"Enable Auto Collapse" = "开启自动折叠";
-"Disable Auto Collapse" = "关闭自动折叠";
+"Hide Icons Again Automatically" = "自动再次隐藏图标";
 "Quit" = "退出";
 "Set Shortcut" = "设置快捷键";
 "Show Notch Items" = "显示刘海项目";
@@ -114,7 +112,7 @@
 "Each preview shows the arrow with icons hidden, then shown." = "每个预览都会展示图标隐藏、再显示时的箭头。";
 "Show this window when Hidden Bar opens" = "Hidden Bar 打开时显示此窗口";
 "Make room for icons while they are shown" = "图标显示期间腾出空间";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "显示隐藏图标期间，隐藏您正在使用的 App 的菜单，以便容纳更多图标。";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "显示隐藏图标期间，隐藏您正在使用的 App 的菜单，以便容纳更多图标。此时 Hidden Bar 会显示在程序坞中，并成为当前活跃的 App。";
 "Reach icons behind the camera notch" = "访问摄像头刘海后面的图标";
 "Right-click the arrow to list icons the notch covers." = "右键点按箭头可列出被刘海遮住的图标。";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "当 macOS 显示“播放中”、专注模式等项目时暂停隐藏";
@@ -135,7 +133,8 @@
 "Updates come from the Mac App Store." = "更新来自 Mac App Store。";
 "Help and feedback" = "帮助与反馈";
 "Report a problem" = "报告问题";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "在 GitHub 上。请注明您的 macOS 版本以及所用的 Hidden Bar 版本。";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "在 GitHub 上打开一个已填好版本信息的表单。提交之前，您可以看到全部内容。";
+"What macOS 27 does not allow" = "macOS 27 不允许的操作";
 "Email" = "电子邮件";
 "Source code" = "源代码";
 "Free and open source, MIT license." = "免费开源，采用 MIT 许可证。";
@@ -173,7 +172,8 @@
 "Visible" = "可见";
 "Show Everything" = "全部显示";
 "Your menu bar is full" = "您的菜单栏已满";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS 已将 Hidden Bar 的箭头移到 « 按钮中。点按 « 即可找到它，或使用 Hidden Bar 的快捷键。要让箭头保持可见，请将一些图标移到箭头左侧。";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS 已将 Hidden Bar 的箭头移到 « 按钮中。点按 « 即可找到它，或按下 %@。要让箭头保持可见，请将一些图标移到箭头左侧。";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS 已将 Hidden Bar 的箭头移到 « 按钮中。点按 « 即可找到它。要让箭头保持可见，请将一些图标移到箭头左侧。";
 "Some icons are in the « button" = "部分图标位于 « 按钮中";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "部分图标无法放入菜单栏，因此 macOS 将它们移到了自己的 « 按钮中。点按 « 即可查看。要腾出空间，请将很少使用的图标移到持续隐藏区域。";
 "Also used by %@" = "%@ 也在使用";
@@ -221,7 +221,8 @@
 "No hidden icon matches \"%@\"" = "没有与 \"%@\" 匹配的隐藏图标";
 "Nothing is hidden right now" = "当前没有任何隐藏内容";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "按住 ⌘ 并将图标拖到箭头左侧，或在“设置”中选取区域。";
-"Open Menu Bar Apps" = "打开菜单栏 App";
+"Open Icons" = "打开“图标”";
+"Open Settings" = "打开设置";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "它会读取菜单栏中有哪些 App 并打开其菜单。它绝不会读取屏幕上的内容。";
 "%@ can't be opened from here" = "无法从此处打开 %@";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "只要 Hidden Bar 隐藏图标，macOS 就会隐藏专注模式、Siri 和“播放中”。点按箭头即可显示所有内容。";
