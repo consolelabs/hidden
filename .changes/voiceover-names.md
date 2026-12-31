@@ -1,0 +1,1 @@
+- app: VoiceOver reads a name for every switch, menu and button in Settings, says which app a row of the Icons list is about, and says which arrow style is chosen.

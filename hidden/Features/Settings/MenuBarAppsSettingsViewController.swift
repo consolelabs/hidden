@@ -334,7 +334,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         mark.contentTintColor = .systemOrange
         mark.identifier = NSUserInterfaceItemIdentifier(Self.markIdentifier(for: entry.bundle))
         mark.toolTip = label
-        mark.setAccessibilityLabel("\(label): \(entry.name)")
+        mark.setAccessibilityLabel(label)
         controls.insertArrangedSubview(mark, at: 0)
     }
 

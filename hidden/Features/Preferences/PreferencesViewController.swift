@@ -256,7 +256,8 @@ class PreferencesViewController: SettingsPaneController {
             SettingsForm.row("Turn on automatically".localized, caption: "When a display is mirrored.".localized, control: mirror),
             SettingsForm.row("Sensitive apps".localized,
                              caption: "Stay hidden while presenting, even when you click the arrow, except while hiding is paused for the camera or microphone.".localized, control: sensitive),
-            SettingsForm.row("Keyboard shortcut".localized, control: recorder),
+            SettingsForm.row("Keyboard shortcut".localized,
+                             spoken: "\("Presentation mode".localized), \("Keyboard shortcut".localized)", control: recorder),
         ])
         addPresentationHowItWorks()
     }
