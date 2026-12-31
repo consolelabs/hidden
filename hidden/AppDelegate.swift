@@ -114,7 +114,9 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     }
 
     static func handleReopen(status: SettingsStatus, showSettings: () -> Void) -> Bool {
-        return true
+        guard status == .arrowMissing else { return true }
+        showSettings()
+        return false
     }
 
     func openPreferencesIfNeeded() {

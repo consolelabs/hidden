@@ -97,7 +97,7 @@ enum SystemOverflowMatcher {
                                        occlusionVisible: Bool,
                                        indicators: [SystemOverflowButton]) -> Bool {
         guard !indicators.isEmpty else { return false }
-        if !hasScreen && abs(windowFrame.minX) < 1 && abs(windowFrame.minY + 30) < 1 { return true }
+        if !hasScreen && ArrowPlacement.isParkedForOverflow(windowFrame) { return true }
         guard !occlusionVisible else { return false }
         return indicators.contains { button in
             guard let frame = button.frame else { return false }

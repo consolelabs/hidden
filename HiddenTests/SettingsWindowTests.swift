@@ -836,13 +836,10 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
-    // Given General on a Mac where it needs no scrolling, with Settings open, then closed
+    // Given Settings open on General, scrolled to its end, in the build with the fewest rows
     // When the note about the arrow comes, and goes
-    // Then the window has the height the pane needs each time
-    func test_arrowNote_fitsTheOpenWindow() throws { try checkArrowNoteFits(open: true) }
-    func test_arrowNote_fitsTheClosedWindow() throws { try checkArrowNoteFits(open: false) }
-
-    private func checkArrowNoteFits(open: Bool) throws {
+    // Then all of the pane can be reached each time, and what the user looks at does not jump
+    func test_arrowNote_growsThePaneInsideItsScrollView() throws {
         AppDefaults.store.removeObject(forKey: UserDefaults.Key.settingsWindowHeight)
         var context = fullContext(nil)
         context.build = .appStore
@@ -851,8 +848,8 @@ final class SettingsWindowTests: XCTestCase {
         let controller = PreferencesWindowController(context: context)
         controller.visibleFrame = { _ in NSRect(x: 0, y: 0, width: 2000, height: 1200) }
         controller.select(.general, animate: false)
-        let window = try XCTUnwrap(controller.window)
-        if open { window.orderFront(nil) }
+        let window = try XCTUnwrap(controller.window), clip = controller.paneScroll.contentView
+        window.orderFront(nil)
         var placement = ArrowPlacement.missing
         let watch = ArrowPlacementWatch.shared
         watch.start(arrowWindow: nil) { placement }
@@ -861,20 +858,24 @@ final class SettingsWindowTests: XCTestCase {
             watch.check()
             window.orderOut(nil)
         }
-        func check(_ status: SettingsStatus) throws -> CGFloat {
-            let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
-            XCTAssertEqual(general.statusCard.status, status)
-            XCTAssertNil(controller.paneScroll.documentView, "negative control: a pane that scrolls keeps its height")
+        func paneHeight(_ status: SettingsStatus) throws -> CGFloat {
             window.layoutIfNeeded()
-            XCTAssertEqual(window.frame.height, PreferencesWindowController.tabBarHeight + general.view.fittingSize.height, accuracy: 1, "\(status)")
-            return window.frame.height
+            XCTAssertEqual((controller.currentPane as? PreferencesViewController)?.statusCard.status, status)
+            let content = try XCTUnwrap(controller.paneScroll.documentView, "a General that fits the window needs a new window height here")
+            XCTAssertEqual(content.frame.height, controller.currentPane.view.fittingSize.height, accuracy: 1, "\(status)")
+            return content.frame.height
         }
-        let before = try check(.working)
+        let before = try paneHeight(.working)
+        let end = before - clip.bounds.height
+        XCTAssertGreaterThan(end, 0)
+        clip.scroll(to: NSPoint(x: 0, y: end))
         for _ in 0..<ArrowPlacementWatch.looksUntilMissing { watch.look() }
-        XCTAssertGreaterThan(try check(.arrowMissing), before + 20)
+        XCTAssertGreaterThan(try paneHeight(.arrowMissing), before + 20)
+        XCTAssertEqual(clip.bounds.minY, end, accuracy: 1, "the note must not scroll the pane")
         placement = .placed
         watch.check()
-        XCTAssertEqual(try check(.working), before, accuracy: 1)
+        XCTAssertEqual(try paneHeight(.working), before, accuracy: 1)
+        XCTAssertEqual(clip.bounds.minY, end, accuracy: 1)
     }
 
     // Given "Show this window when Hidden Bar opens" off

@@ -183,8 +183,14 @@ enum ArrowPlacement {
 
     static func read(arrow: CGRect?, displays: [MenuBarDisplay], menuBarIsShown: Bool, isMovingItems: Bool) -> ArrowPlacement {
         guard let arrow = arrow else { return .unknown }
-        if NativeVisibilityEngine.isPlaced(arrow: arrow, displays: displays) { return .placed }
+        if isParkedForOverflow(arrow) || NativeVisibilityEngine.isPlaced(arrow: arrow, displays: displays) { return .placed }
         return menuBarIsShown && !isMovingItems ? .missing : .unknown
+    }
+
+    // macOS 27 parks an item it moved into its « button at (0, -30), off the main
+    // display. A display below the main one can hold that point.
+    static func isParkedForOverflow(_ frame: CGRect) -> Bool {
+        return abs(frame.minX) < 1 && abs(frame.minY + 30) < 1
     }
 }
 
