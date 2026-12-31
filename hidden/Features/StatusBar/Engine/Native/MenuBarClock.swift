@@ -113,6 +113,15 @@ final class NotificationCenterSession {
     // The user expanded or collapsed the bar: it stays as they left it.
     func userChangedBar() {
         expandedBar = false
+        dropDuePress()
+    }
+
+    // A press can still be due seconds after the click. An open panel stays watched.
+    func dropDuePress() {
+        guard phase == .pressing else { return }
+        session += 1
+        phase = .idle
+        expandedBar = false
     }
 
     private func replay(at location: CGPoint, mode: ClockPressMode, session: Int) {

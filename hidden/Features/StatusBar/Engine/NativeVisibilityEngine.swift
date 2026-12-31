@@ -1643,6 +1643,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
         case .paused:
             liftForCapture()
         case .presenting, .couldNotHide:
+            // A late clock press would lift the strict list on a shared screen.
+            notificationCenter.dropDuePress()
             // On, or on again after a pause: the bar goes back to hidden.
             if state == .collapsed {
                 reconcileHold(superseding: true)

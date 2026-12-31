@@ -3904,6 +3904,43 @@ final class NotificationCenterSessionTests: XCTestCase {
         XCTAssertFalse(session.isActive)
     }
 
+    func testUserWhoChangesTheBarGetsNoLatePress() {
+        for outcome in [ClockPressOutcome.noPanel, .noClock] {
+            setUp()
+            let session = makeSession()
+            session.clockClicked(at: .zero, barCollapsed: true)
+            presses[0].finished(outcome)
+            session.userChangedBar()
+            time.advance(to: 10)
+            XCTAssertEqual(log, ["expand", "press"], "\(outcome): the bar stays as the user left it")
+            XCTAssertFalse(session.isActive)
+        }
+    }
+
+    func testANewClickReplacesTheOneStillWaiting() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        presses[0].finished(.noPanel)
+        time.advance(to: 1)
+        session.clockClicked(at: .zero, barCollapsed: false)
+        panelOpen = true
+        presses[1].finished(.panelShown)
+        time.advance(to: 10)
+        XCTAssertEqual(log, ["expand", "press", "press"], "the first click presses no more")
+    }
+
+    func testTheLatePressMayWaitForAnActivationToo() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        presses[0].finished(.noPanel)
+        busy = true
+        time.advance(to: 3.5)
+        XCTAssertEqual(log, ["expand", "press"])
+        busy = false
+        time.advance(to: 3.7)
+        XCTAssertEqual(log, ["expand", "press", "press"])
+    }
+
     func testRetryThatOpensThePanelWaitsForItToClose() {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
@@ -4267,6 +4304,24 @@ final class PresentationModeEngineTests: XCTestCase {
         XCTAssertEqual(engine.currentHold?.bundles, [])
         XCTAssertEqual(engine.currentPhase(), .presenting)
         XCTAssertEqual(phases, [.presenting])
+    }
+
+    // Given a clock click still waiting for a slow panel, or for the clock
+    // When presentation mode starts
+    // Then no late press lifts the strict list or opens Notification Center
+    func testStartDropsAClockPressThatIsStillDue() {
+        for outcome in [ClockPressOutcome.noPanel, .noClock] {
+            setUp()
+            let engine = makeEngine()
+            collapsed(engine)
+            clock.click()
+            clock.presses[0].finished(outcome)
+            engine.startPresentation()
+            let strictHold = visibility.succeed(visibility.requests.count - 1)
+            time.advance(to: 10)
+            XCTAssertEqual(clock.presses.count, 1, "\(outcome)")
+            XCTAssertFalse(strictHold.isInvalidated)
+        }
     }
 
     // Given the strict list held
