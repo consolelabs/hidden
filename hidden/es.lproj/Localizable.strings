@@ -103,8 +103,8 @@ Pasos para ver los iconos siempre ocultos:
 "Hold ⌘ and drag an icon left of the | separator to hide it." = "Mantén pulsada ⌘ y arrastra un icono a la izquierda del separador | para ocultarlo.";
 "Option-click the arrow to see always-hidden icons." = "Haz clic con Opción en la flecha para ver los iconos siempre ocultos.";
 "Open Hidden Bar at login" = "Abrir Hidden Bar al iniciar sesión";
-"Could not update the login item" = "No se ha podido actualizar el ítem de inicio de sesión";
-"Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Revisa Ajustes del Sistema > General > Ítems de inicio de sesión y comprueba que Hidden Bar tiene permiso.";
+"Could not update the login item" = "No se ha podido actualizar el ítem de inicio";
+"Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Revisa Ajustes del Sistema > General > Ítems de inicio y extensiones y comprueba que Hidden Bar tiene permiso.";
 "Hide icons again" = "Volver a ocultar los iconos";
 "Never" = "Nunca";
 "After %d seconds" = "Tras %d segundos";
@@ -142,7 +142,7 @@ Pasos para ver los iconos siempre ocultos:
 "Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Oculta los menús de la app que estás usando mientras se muestran los iconos ocultos, para que quepan más.";
 "Reach icons behind the camera notch" = "Llegar a los iconos tapados por el notch de la cámara";
 "Right-click the arrow to list icons the notch covers." = "Haz clic derecho en la flecha para ver los iconos que tapa el notch.";
-"Pause hiding while macOS shows Now Playing, Focus and similar items" = "Pausar la ocultación mientras macOS muestra En reproducción, Concentración y elementos parecidos";
+"Pause hiding while macOS shows Now Playing, Focus and similar items" = "Pausar la ocultación mientras macOS muestra Ahora suena, Concentración y elementos parecidos";
 "macOS 27 hides these items whenever an app hides icons. While one shows, Hidden Bar hides nothing." = "macOS 27 oculta estos elementos cada vez que una app oculta iconos. Mientras se muestra alguno, Hidden Bar no oculta nada.";
 "Seen on this Mac: %@." = "Vistos en este Mac: %@.";
 "Hiding method" = "Método de ocultación";
@@ -247,7 +247,7 @@ Pasos para ver los iconos siempre ocultos:
 "Open Menu Bar Apps" = "Abrir apps de la barra de menús";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Lee qué apps hay en la barra de menús y abre sus menús. Nunca lee lo que hay en tu pantalla.";
 "%@ can't be opened from here" = "%@ no se puede abrir desde aquí";
-"macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS oculta Concentración, Siri y En reproducción cada vez que Hidden Bar oculta iconos. Haz clic en la flecha para mostrarlo todo.";
+"macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS oculta Concentración, Siri y Ahora suena cada vez que Hidden Bar oculta iconos. Haz clic en la flecha para mostrarlo todo.";
 "Hidden Bar is not hiding icons right now" = "Hidden Bar no está ocultando iconos ahora mismo";
 "Every icon is already in the menu bar, so there is nothing to find. Open Settings to see why." = "Todos los iconos están ya en la barra de menús, así que no hay nada que buscar. Abre Ajustes para ver por qué.";
 "Its icon does not answer Accessibility. Click the arrow to show everything, then click its icon." = "Su icono no responde a Accesibilidad. Haz clic en la flecha para mostrarlo todo y luego haz clic en su icono.";
