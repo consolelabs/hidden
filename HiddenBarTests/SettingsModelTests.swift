@@ -14,6 +14,42 @@ import XCTest
 /// Mock boundary: none; pure values.
 final class SettingsModelTests: XCTestCase {
 
+    // MARK: apps macOS hides
+
+    // Given apps run from outside /Applications
+    // When asking what the user can do
+    // Then an app they put somewhere can be moved, the outer one of a nested pair, and a helper in a Library folder or a bare executable can not
+    func test_hiddenByMacOS_tellsMovableAppsFromHelpers() {
+        func reason(_ path: String) -> HiddenByMacOS { HiddenByMacOS(bundleURL: URL(fileURLWithPath: path, isDirectory: true)) }
+        func url(_ path: String) -> URL { URL(fileURLWithPath: path, isDirectory: true) }
+        XCTAssertEqual(reason("/Volumes/Data/Applications/Tool.app"), .movable(url("/Volumes/Data/Applications/Tool.app")))
+        XCTAssertEqual(reason("/Volumes/Data/Downloads/Tool.app/Contents/Library/LoginItems/Helper.app"), .movable(url("/Volumes/Data/Downloads/Tool.app")))
+        for path in ["/Volumes/Data/Library/Application Support/iStat Menus 7/iStat Menus Status.app", "/Library/Vendor/Agent.app", "/opt/tool/bin/agent"] {
+            XCTAssertEqual(reason(path), .helper(url(path)))
+        }
+    }
+
+    // Given a downloaded app that Gatekeeper runs from a hidden folder, and one the user put somewhere
+    // When asking whether Finder can show it
+    // Then only the second one can be shown, and both can be moved
+    func test_hiddenByMacOS_showsNoGatekeeperFolderInFinder() {
+        let hidden = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/private/var/folders/ab/cd/T/AppTranslocation/12-34/d/Tool.app", isDirectory: true))
+        let placed = HiddenByMacOS(bundleURL: URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))
+        XCTAssertFalse(hidden.canShowInFinder)
+        XCTAssertTrue(placed.canShowInFinder)
+        XCTAssertEqual(hidden.note, placed.note)
+    }
+
+    // Given both kinds
+    // When reading the note
+    // Then only the app that can be moved is told to move, and a helper names the pause switch
+    func test_hiddenByMacOS_noteNamesAWayThatWorks() {
+        let movable = HiddenByMacOS.movable(URL(fileURLWithPath: "/a.app")).note, helper = HiddenByMacOS.helper(URL(fileURLWithPath: "/a")).note
+        XCTAssertTrue(movable.contains("Move it there"))
+        XCTAssertFalse(helper.contains("Move"))
+        XCTAssertTrue(helper.contains("Pause hiding"))
+    }
+
     // MARK: window height
 
     // Given no chosen height

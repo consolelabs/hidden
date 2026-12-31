@@ -336,3 +336,7 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "macOS blocks hiding on this version" = "Bu macOS sürümü gizlemeyi engelliyor";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Bu macOS sürümü Hidden Bar'ın menü çubuğu simgelerini gizlemesini engelliyor, bu yüzden tüm simgeler görünür kalıyor. Ayarların korunuyor.";
 "New icons hidden: %d" = "Gizlenen yeni simgeler: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS bu uygulamayı gizliyor çünkü Uygulamalar klasöründe (/Applications) değil. Bölümünü seçmek için onu oraya taşıyıp yeniden açın.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS bu uygulamayı gizliyor çünkü /Applications dışından çalışıyor. Görünür kalması için Gelişmiş bölümünde “gizlemeyi duraklat” seçeneğini açın.";
+"macOS hides this app" = "macOS bu uygulamayı gizliyor";
+"Show in Finder" = "Finder’da Göster";

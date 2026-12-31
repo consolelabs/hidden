@@ -337,3 +337,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "macOS blocks hiding on this version" = "Cette version de macOS bloque le masquage";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Cette version de macOS empêche Hidden Bar de masquer les icônes de la barre des menus : toutes les icônes restent visibles. Vos réglages sont conservés.";
 "New icons hidden: %d" = "Nouvelles icônes masquées : %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS masque cette app car elle n’est pas dans le dossier Applications (/Applications). Déplacez-la dans ce dossier et rouvrez-la pour choisir sa section.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS masque cette app car elle s’exécute hors de /Applications. Pour la garder visible, activez « Suspendre le masquage » dans Avancé.";
+"macOS hides this app" = "macOS masque cette app";
+"Show in Finder" = "Afficher dans le Finder";

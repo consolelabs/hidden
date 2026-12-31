@@ -49,12 +49,48 @@ enum SettingsTab: String, CaseIterable {
         }
     }
 
-
     /// Icons lists the pinned sections, which only the native engine
     /// has; the pane appears once that feature registers its content.
     static func visibleTabs(build: SettingsBuild, osMajorVersion: Int, menuBarAppsAvailable: Bool) -> [SettingsTab] {
         let showsApps = menuBarAppsAvailable && build.usesNativeEngine(osMajorVersion: osMajorVersion)
         return allCases.filter { $0 != .menuBarApps || showsApps }
+    }
+}
+
+/// Why macOS 27 hides an app whatever its section says: it runs from outside /Applications.
+enum HiddenByMacOS: Equatable {
+    /// An app the user can move to /Applications.
+    case movable(URL)
+    /// A helper another app installed in a Library folder, or a bare executable. It stays where it is.
+    case helper(URL)
+
+    init(bundleURL: URL) {
+        let parts = bundleURL.standardizedFileURL.pathComponents
+        guard let app = parts.firstIndex(where: { $0.hasSuffix(".app") }), !parts[..<app].contains("Library") else {
+            self = .helper(bundleURL)
+            return
+        }
+        // An app inside another moves with it.
+        self = .movable(URL(fileURLWithPath: NSString.path(withComponents: Array(parts[...app])), isDirectory: true))
+    }
+
+    /// What Finder shows.
+    var url: URL {
+        switch self {
+        case .movable(let url), .helper(let url): return url
+        }
+    }
+
+    /// Not for an app opened from its download: Gatekeeper runs it from a hidden folder with a random name.
+    var canShowInFinder: Bool { !RunningFolder.isTemporary(url) }
+
+    var note: String {
+        switch self {
+        case .movable:
+            return "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section.".localized
+        case .helper:
+            return "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.".localized
+        }
     }
 }
 

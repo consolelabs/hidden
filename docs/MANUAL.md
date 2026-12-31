@@ -94,6 +94,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | General (macOS 27, direct) | Presentation mode: Sensitive apps, an Edit picker; they stay hidden while presenting even when you click the arrow | `presentationSensitiveApps` |
 | General (macOS 27, direct) | Presentation mode: Keyboard shortcut that starts and stops it; unset means no shortcut | `presentationShortcut` |
 | Icons (macOS 27, direct) | When an app adds a new icon: Ask Me, Show It (default) or Hide It | `newAppDefaultSection` |
+| Icons (macOS 27, direct) | A warning mark and locked controls: the app runs from outside `/Applications`, so macOS hides it whatever its section says. The stored section stays. The row unlocks when the app runs from `/Applications` or the pause switch in Advanced is on | none |
 | Appearance | Arrow style tiles | `arrowStyle` |
 | Appearance | Fade the arrow when icons are hidden | `stealthExpandIconEnabled` |
 | Advanced | Show this window when Hidden Bar opens | `isShowPreferences` |

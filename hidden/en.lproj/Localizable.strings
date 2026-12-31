@@ -334,3 +334,7 @@ Steps to view always hidden icons:
 "macOS blocks hiding on this version" = "macOS blocks hiding on this version";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept.";
 "New icons hidden: %d" = "New icons hidden: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.";
+"macOS hides this app" = "macOS hides this app";
+"Show in Finder" = "Show in Finder";

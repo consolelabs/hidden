@@ -554,6 +554,78 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == "Pinned sections is off".localized })
     }
 
+    // Given two running apps macOS hides, one set to Visible and one to Always hidden, and one it does not
+    // When the Icons list lays out, and again after the reason is gone
+    // Then their rows have a labelled mark and controls that are off, no section is written, and the stored sections come back
+    func test_menuBarApps_rowOfAnAppMacOSHidesIsLocked() throws {
+        let store = FakeAppsStore(bundles: ["com.test.a", "com.test.b", "com.test.c"], running: ["com.test.a", "com.test.b", "com.test.c"])
+        store.sections = ["com.test.b": .alwaysHidden]
+        let app = URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true)
+        store.reasons = ["com.test.a": .movable(app), "com.test.b": .helper(app)]
+        let pane = MenuBarAppsSettingsViewController(context: fullContext(), store: store)
+        func popup(_ bundle: String) throws -> NSPopUpButton {
+            try XCTUnwrap(control(MenuBarAppsSettingsViewController.popupIdentifier(for: bundle), in: Self.subviews(of: pane.view)) as? NSPopUpButton)
+        }
+        func isOn(_ bundle: String) throws -> [Bool] {
+            let views = Self.subviews(of: pane.view)
+            let lock = try XCTUnwrap(control(MenuBarAppsSettingsViewController.lockIdentifier(for: bundle), in: views))
+            return [try popup(bundle).isEnabled, lock.isEnabled, control(MenuBarAppsSettingsViewController.markIdentifier(for: bundle), in: views) == nil]
+        }
+        XCTAssertEqual(try isOn("com.test.a"), [false, false, false])
+        XCTAssertEqual(try isOn("com.test.b"), [false, false, false])
+        XCTAssertEqual(try isOn("com.test.c"), [true, true, true])
+        XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.hidden.rawValue)
+        XCTAssertEqual(try popup("com.test.b").selectedTag(), MenuBarSection.alwaysHidden.rawValue)
+        let mark = try XCTUnwrap(control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: pane.view)))
+        XCTAssertEqual(mark.accessibilityLabel(), "macOS hides this app: com.test.a")
+        XCTAssertFalse(mark.refusesFirstResponder, "the keyboard reaches the mark")
+
+        store.reasons = [:]
+        pane.refreshAll()
+        XCTAssertEqual(try isOn("com.test.a"), [true, true, true])
+        XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.visible.rawValue)
+        XCTAssertEqual(store.written, 0)
+    }
+
+    // Given Settings open on Icons with a locked row
+    // When the user moves the app, opens it again and comes back to the window
+    // Then the row has no mark any more, without another tab in between
+    func test_menuBarApps_movedAppLosesItsMarkWhenTheWindowIsKeyAgain() throws {
+        var context = fullContext()
+        let store = FakeAppsStore(bundles: ["com.test.a"], running: ["com.test.a"])
+        store.reasons = ["com.test.a": .movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true))]
+        MenuBarAppsPane.makeViewController = { MenuBarAppsSettingsViewController(context: context, store: store) }
+        context.menuBarAppsAvailable = true
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        controller.select(.menuBarApps, animate: false)
+        func mark() -> NSControl? {
+            control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: controller.currentPane.view))
+        }
+        XCTAssertNotNil(mark())
+        store.reasons = [:]
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: controller.window)
+        XCTAssertNil(mark())
+    }
+
+    // Given the note of an app macOS hides
+    // When clicking Show in Finder
+    // Then the note says what its kind says and the app is shown
+    func test_menuBarApps_noteShowsTheAppInFinder() throws {
+        var shown = 0
+        let reason = HiddenByMacOS.movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app"))
+        let note = HiddenByMacOSNote(reason: reason) { shown += 1 }
+        let views = Self.subviews(of: note.view)
+        XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == reason.note })
+        click(try XCTUnwrap(control(HiddenByMacOSNote.showIdentifier.rawValue, in: views)))
+        XCTAssertEqual(shown, 1)
+
+        let downloaded = HiddenByMacOS.movable(URL(fileURLWithPath: "/private/var/folders/ab/T/AppTranslocation/1/d/Tool.app"))
+        let plain = Self.subviews(of: HiddenByMacOSNote(reason: downloaded) {}.view)
+        XCTAssertNil(control(HiddenByMacOSNote.showIdentifier.rawValue, in: plain))
+        XCTAssertTrue(plain.contains { ($0 as? NSTextField)?.stringValue == downloaded.note })
+    }
+
     // Given each tab
     // When selecting it
     // Then the tab control and the (hidden) window title follow, and General stays within the window cap
@@ -1020,13 +1092,17 @@ private final class FakeAppsStore: MenuBarAppsStore {
 
     var isEnabled: Bool { true }
     func entries() -> [PinnedSectionsList.Entry] {
-        PinnedSectionsList.entries(table: Dictionary(uniqueKeysWithValues: bundles.map { ($0, MenuBarSection.visible) }), name: { $0 })
+        PinnedSectionsList.entries(table: Dictionary(uniqueKeysWithValues: bundles.map { ($0, sections[$0] ?? .visible) }), name: { $0 })
     }
     var captions: [String: String] = [:]
     func identity(for bundle: String) -> MenuBarAppIdentity.Resolved { .init(name: bundle, icon: .generic, caption: captions[bundle]) }
     func icon(for bundle: String) -> NSImage { NSImage() }
     func runningBundles() -> Set<String> { runningReads += 1; return running }
-    func set(_ section: MenuBarSection, for bundle: String) {}
+    var sections: [String: MenuBarSection] = [:]
+    var reasons: [String: HiddenByMacOS] = [:]
+    func hiddenByMacOS() -> [String: HiddenByMacOS] { reasons }
+    private(set) var written = 0
+    func set(_ section: MenuBarSection, for bundle: String) { written += 1 }
     func setIgnoresDrags(_ ignores: Bool, for bundle: String) {}
     func resetAllToVisible() {}
     func remove(_ bundle: String) { removed.append(bundle) }

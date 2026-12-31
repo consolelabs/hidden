@@ -1,0 +1,1 @@
+- app: Icons marks an app that macOS keeps hidden because it runs from outside /Applications, and a click on the mark says why and what helps.

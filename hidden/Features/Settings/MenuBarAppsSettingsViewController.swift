@@ -17,6 +17,8 @@ protocol MenuBarAppsStore {
     func icon(for bundle: String) -> NSImage
     /// Bundle ids with a running process, read once per rebuild of the pane.
     func runningBundles() -> Set<String>
+    /// The running apps macOS hides whatever their section says.
+    func hiddenByMacOS() -> [String: HiddenByMacOS]
     func set(_ section: MenuBarSection, for bundle: String)
     func setIgnoresDrags(_ ignores: Bool, for bundle: String)
     func resetAllToVisible()
@@ -28,6 +30,7 @@ protocol MenuBarAppsStore {
 }
 
 extension MenuBarAppsStore {
+    func hiddenByMacOS() -> [String: HiddenByMacOS] { [:] }
     var newAppDefault: NewAppDefault { Preferences.newAppDefaultSection }
     func setNewAppDefault(_ choice: NewAppDefault) { Preferences.newAppDefaultSection = choice }
 }
@@ -51,6 +54,16 @@ struct LiveMenuBarAppsStore: MenuBarAppsStore {
 
     func runningBundles() -> Set<String> {
         Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+    }
+
+    // With the pause switch on, the bar stays whole while such an app is Visible, so its section works.
+    func hiddenByMacOS() -> [String: HiddenByMacOS] {
+        guard !Preferences.pauseHidingForUnkeepableItems else { return [:] }
+        return NSWorkspace.shared.runningApplications.reduce(into: [:]) { result, app in
+            guard let bundle = app.bundleIdentifier, let url = app.bundleURL,
+                  AccessibilityMenuBarInventory.runsOutsideApplicationsFolder(url) else { return }
+            result[bundle] = HiddenByMacOS(bundleURL: url)
+        }
     }
 
     func set(_ section: MenuBarSection, for bundle: String) {
@@ -94,6 +107,10 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
     static func removeIdentifier(for bundle: String) -> String {
         "pinnedSectionsRemove.\(bundle)"
     }
+    /// Identifier of the warning mark in the row of an app macOS hides.
+    static func markIdentifier(for bundle: String) -> String {
+        "hiddenByMacOS.\(bundle)"
+    }
     /// The rows that show "Not running" and Remove. Never the macOS extras row: it is no app.
     static func notRunning(_ bundles: [String], running: Set<String>) -> Set<String> {
         Set(bundles.filter { $0 != MenuBarLayoutResolver.systemExtrasBundle && !running.contains($0) })
@@ -116,7 +133,8 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
     private let content = NSStackView()
     private weak var listCard: SettingsScrollCard?
     /// What the rows were last built from: switching back to the tab changes nothing unless this does.
-    private var built: (isEnabled: Bool, entries: [PinnedSectionsList.Entry], notRunning: Set<String>)?
+    private var built: (isEnabled: Bool, entries: [PinnedSectionsList.Entry], notRunning: Set<String>, hiddenByMacOS: [String: HiddenByMacOS])?
+    var showInFinder: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
     init(context: SettingsContext, store: MenuBarAppsStore = LiveMenuBarAppsStore()) {
         self.store = store
@@ -133,6 +151,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         addFullWidth(content)
         onRefresh { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
         #if HIDDENBAR_NATIVE_VISIBILITY
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .arrivalsChanged, object: nil)
         #endif
@@ -184,12 +203,19 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         listCard.height = max(Self.maxListHeight, min(floor(space - rest), listCard.fullHeight))
     }
 
+    // Back in the window, for example after moving an app the note asked to move.
+    @objc private func windowBecameKey(_ notification: Notification) {
+        if let window = view.window, notification.object as? NSWindow === window { rebuild() }
+    }
+
     private func rebuild() {
         let isEnabled = store.isEnabled
         let entries = isEnabled ? store.entries() : []
         let notRunning = Self.notRunning(entries.map(\.bundle), running: entries.isEmpty ? [] : store.runningBundles())
-        if let built, built.isEnabled == isEnabled, built.entries == entries, built.notRunning == notRunning { return }
-        built = (isEnabled, entries, notRunning)
+        let hiddenByMacOS = entries.isEmpty ? [:] : store.hiddenByMacOS()
+        if let built, built.isEnabled == isEnabled, built.entries == entries, built.notRunning == notRunning,
+           built.hiddenByMacOS == hiddenByMacOS { return }
+        built = (isEnabled, entries, notRunning, hiddenByMacOS)
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
         guard isEnabled else {
             let turnOn = NSButton(title: "Turn On".localized, target: self, action: #selector(turnOn))
@@ -268,6 +294,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         lock.toolTip = "Ignore drags keeps this app in its section even when its icon moves on its own (SwiftBar, BitBar). Dragging then changes nothing; the popup still does.".localized
         let controls = NSStackView(views: [lock, popup])
         controls.spacing = 10
+        if built?.hiddenByMacOS[entry.bundle] != nil { lockRow(of: entry, controls: controls, popup: popup, lock: lock) }
 
         let row = SettingsForm.row(entry.name, caption: caption, control: controls)
         if canRemove { addRemoveLink(to: row, for: entry) }
@@ -291,6 +318,36 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
             icon.heightAnchor.constraint(equalToConstant: 18),
         ])
         return row
+    }
+
+    // macOS hides this app whatever its section says: a mark that explains it, and controls that are off.
+    // The popup shows what the user gets; the stored section stays and comes back with the controls.
+    private func lockRow(of entry: PinnedSectionsList.Entry, controls: NSStackView, popup: NSPopUpButton, lock: NSButton) {
+        if entry.section == .visible { popup.selectItem(withTag: MenuBarSection.hidden.rawValue) }
+        popup.isEnabled = false
+        lock.isEnabled = false
+        let label = "macOS hides this app".localized
+        let image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular)) ?? NSImage()
+        let mark = NSButton(image: image, target: self, action: #selector(markClicked(_:)))
+        mark.isBordered = false
+        mark.contentTintColor = .systemOrange
+        mark.identifier = NSUserInterfaceItemIdentifier(Self.markIdentifier(for: entry.bundle))
+        mark.toolTip = label
+        mark.setAccessibilityLabel("\(label): \(entry.name)")
+        controls.insertArrangedSubview(mark, at: 0)
+    }
+
+    @objc private func markClicked(_ sender: NSButton) {
+        guard let raw = sender.identifier?.rawValue,
+              let reason = built?.hiddenByMacOS[String(raw.dropFirst(Self.markIdentifier(for: "").count))] else { return }
+        let popover = NSPopover()
+        popover.contentViewController = HiddenByMacOSNote(reason: reason) { [weak self, weak popover] in
+            popover?.close()
+            self?.showInFinder(reason.url)
+        }
+        popover.behavior = .transient
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .maxY)
     }
 
     // An app that waits for an answer: a tinted row and a NEW tag after its name.
@@ -372,6 +429,43 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
     @objc private func turnOn() {
         store.enable()
     }
+}
+
+/// The note under the mark: why macOS hides the app, and the way to it in Finder.
+final class HiddenByMacOSNote: NSViewController {
+    static let showIdentifier = NSUserInterfaceItemIdentifier("hiddenByMacOSShow")
+    private let reason: HiddenByMacOS
+    private let show: () -> Void
+
+    init(reason: HiddenByMacOS, show: @escaping () -> Void) {
+        self.reason = reason
+        self.show = show
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func loadView() {
+        let text = SettingsForm.caption(reason.note)
+        text.widthAnchor.constraint(equalToConstant: 230).isActive = true
+        let button = NSButton(title: "Show in Finder".localized, target: self, action: #selector(showClicked))
+        button.controlSize = .small
+        button.identifier = Self.showIdentifier
+        let stack = NSStackView(views: reason.canShowInFinder ? [text, button] : [text])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view = NSView()
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 14),
+            stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -14),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
+        ])
+    }
+
+    @objc private func showClicked() { show() }
 }
 
 /// The accent wash behind a row that waits for an answer.
