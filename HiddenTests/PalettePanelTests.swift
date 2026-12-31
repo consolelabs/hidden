@@ -276,6 +276,30 @@ final class PalettePanelTests: XCTestCase {
         XCTAssertTrue(texts.contains("Hidden Bar is not hiding icons right now"))
     }
 
+    // Given a name wider than its bundle id, and one wider than the row
+    // When the list lays out
+    // Then both take one line, the first in full and the second cut before the section
+    func test_names_takeOneLine() throws {
+        let long = "An Application With a Name That Does Not Fit in a Row of the List"
+        for name in ["Passwords Vault", long] {
+            let view = PaletteContentView()
+            let app = PaletteCandidate(bundleIdentifier: "com.vault", name: name, section: .hidden, isRunning: true)
+            view.apply(PaletteViewState(query: "", content: .results([.row(PaletteMatch(candidate: app, kind: nil, highlighted: []))]), selectedIndex: 0),
+                       icon: { _ in nil })
+            view.layoutSubtreeIfNeeded()
+            func labels(_ view: NSView) -> [NSTextField] { view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? labels($0) } }
+            let label = try XCTUnwrap(labels(view).first { $0.stringValue == name })
+            XCTAssertLessThan(label.frame.height, 20, "\(name): one line")
+            let needed = label.attributedStringValue.size().width
+            if name == long {
+                XCTAssertLessThan(label.frame.width, needed)
+                XCTAssertGreaterThan(label.frame.width, 200, "it uses the room of the row")
+            } else {
+                XCTAssertGreaterThanOrEqual(label.frame.width, needed, "in full")
+            }
+        }
+    }
+
     // Given no Accessibility
     // When the palette opens and the button is pressed
     // Then the permission state shows and the button opens System Settings

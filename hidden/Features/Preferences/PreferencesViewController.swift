@@ -175,7 +175,7 @@ class PreferencesViewController: SettingsPaneController {
     }
 
     // Type-to-find palette: it lists apps from the Accessibility read and opens
-    // their menus, so only the native engine has it. Unset, the feature is off.
+    // their menus, so only the native engine has it. Unset, the menu of the arrow still opens it.
     private func findHiddenIconRows() -> [NSView] {
         guard context.usesNativeEngine else { return [] }
         let recorder: ShortcutRecorderRow

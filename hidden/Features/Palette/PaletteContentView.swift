@@ -429,6 +429,7 @@ private final class PaletteRowView: NSView {
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
         let name = NSTextField(labelWithAttributedString: Self.styledName(match, color: primary))
+        // A label with an attributed string gives way before the bundle id does, and would be only as wide.
         name.lineBreakMode = .byTruncatingTail
         let bundle = NSTextField(labelWithString: match.candidate.bundleIdentifier)
         bundle.font = .systemFont(ofSize: 10.5)
@@ -497,6 +498,9 @@ private final class PaletteRowView: NSView {
         let bold = NSFont.systemFont(ofSize: 13.5, weight: .bold)
         let text = NSMutableAttributedString()
         let highlighted = Set(match.highlighted)
+        // One line: the string's own style wins over the label's line break mode.
+        let oneLine = NSMutableParagraphStyle()
+        oneLine.lineBreakMode = .byTruncatingTail
         for (offset, character) in match.candidate.name.enumerated() {
             text.append(NSAttributedString(string: String(character),
                                            attributes: [.font: highlighted.contains(offset) ? bold : regular, .foregroundColor: color]))

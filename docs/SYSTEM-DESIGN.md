@@ -89,7 +89,7 @@ What each behavior costs:
 | Self-restore | `isVisible = true` forced on our items at launch; ⌘-dragging them off would otherwise leave the app without any UI | none |
 | Always-hidden section | a second separator item, gated by `alwaysHiddenSectionEnabled` | item not created |
 | Reveal gestures (opt-in) | global scroll and mouse monitors; one Accessibility read at the pointer once a gesture is recognized | zero: no monitor with every reveal preference off |
-| Find a hidden icon (opt-in) | one registered global shortcut; a non-activating panel over `MenuBarItemCatalog` | zero: no shortcut, no panel |
+| Find a hidden icon | an item in the menu of the arrow and one global shortcut, registered once it is set; a non-activating panel over `MenuBarItemCatalog` | zero until it is opened: no shortcut, no panel |
 | Arrivals (opt-in Ask Me) | catalog arrival diff; one preference write per new app | none with Show It or Hide It beyond the write |
 | Presentation mode (opt-in) | a strict held list in the native engine, a capsule status item, mirror and capture signals | zero: no capsule while off |
 

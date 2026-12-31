@@ -155,7 +155,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     #if HIDDENBAR_NATIVE_VISIBILITY
     /// The palette and presentation shortcuts exist only where the native engine
-    /// runs. Both are unset by default, so the features are off until recorded.
+    /// runs. Both are unset by default; the menu of the arrow has both features too.
     static func registerNativeEngineHotKeys(in hotKeys: HotKeyRegistry, usesNativeEngine: Bool,
                                             togglePalette: @escaping () -> Void,
                                             togglePresentation: @escaping () -> Void) {

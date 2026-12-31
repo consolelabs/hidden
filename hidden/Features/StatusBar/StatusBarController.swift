@@ -892,7 +892,7 @@ class StatusBarController: MenuBarItemProvider {
         }
 
         #if HIDDENBAR_NATIVE_VISIBILITY
-        if let findItem = makeFindHiddenIconMenuItem() {
+        if let findItem = makeFindHiddenIconMenuItem(usesNativeEngine: MenuBarEngineFactory.usesNativeEngine()) {
             menu.addItem(findItem)
         }
         #endif
@@ -1013,13 +1013,12 @@ extension StatusBarController {
         palette.show()
     }
 
-    // The arrow menu's way in, shown only while the shortcut is set: unset, the
-    // feature is off.
-    fileprivate func makeFindHiddenIconMenuItem() -> NSMenuItem? {
-        guard MenuBarEngineFactory.usesNativeEngine(), let shortcut = Preferences.findHiddenIconShortcut else { return nil }
-        let item = NSMenuItem(title: "Find a Hidden Icon...".localized, action: #selector(findHiddenIcon), keyEquivalent: "")
+    // The arrow menu's way in, wherever the palette works. It shows the shortcut once one is set.
+    func makeFindHiddenIconMenuItem(usesNativeEngine: Bool) -> NSMenuItem? {
+        guard usesNativeEngine, Preferences.findHiddenIconShortcut != nil else { return nil }
+        let item = NSMenuItem(title: "Find a Hidden Icon…".localized, action: #selector(findHiddenIcon), keyEquivalent: "")
         item.target = self
-        if let key = shortcut.characters?.lowercased(), key.count == 1 {
+        if let shortcut = Preferences.findHiddenIconShortcut, let key = shortcut.characters?.lowercased(), key.count == 1 {
             item.keyEquivalent = key
             var mask: NSEvent.ModifierFlags = []
             if shortcut.command { mask.insert(.command) }
