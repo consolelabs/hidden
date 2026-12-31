@@ -37,7 +37,7 @@ final class AdvancedSettingsViewController: SettingsPaneController {
                                   write: { Preferences.useFullStatusBarOnExpandEnabled = $0 })
         var rows = [SettingsForm.row("Show this window when Hidden Bar opens".localized, control: showWindow),
                     SettingsForm.row("Make room for icons while they are shown".localized,
-                                          caption: "Hides the menus of the app you are using while hidden icons are shown, so more icons fit.".localized,
+                                          caption: "Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app.".localized,
                                           control: fullBar),
                     rightClickRow()]
         // The notch row only where a notch exists and macOS can put icons behind it.
