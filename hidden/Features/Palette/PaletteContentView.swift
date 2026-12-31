@@ -343,36 +343,41 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
 
     // MARK: Key hints
 
-    // The board wraps the four hints; at this width the last one takes a second line.
+    // The board wraps the four hints into two lines: three and one, or two and two in a
+    // language whose words are too long for three at this width.
     private func keyHints(pinsSections: Bool) -> NSView {
         // Without the pinned-sections beta the two move keys do nothing, so they
         // are not offered.
         let hints: [([String], String)] = pinsSections
             ? [(["↵"], "Open its menu"), (["⌘", "↵"], "Keep shown"), (["⌥", "↵"], "Always hide"), (["esc"], "Close")]
             : [(["↵"], "Open its menu"), (["esc"], "Close")]
-        func line(_ items: ArraySlice<([String], String)>) -> NSStackView {
-            let row = NSStackView()
+        let views = hints.map { keys, text -> NSView in
+            let caps = NSStackView(views: keys.map { PaletteKeyCap(text: $0) })
+            caps.spacing = 2
+            let label = NSTextField(labelWithString: text.localized)
+            label.font = .systemFont(ofSize: 11)
+            label.textColor = .secondaryLabelColor
+            let hint = NSStackView(views: [caps, label])
+            hint.spacing = 4
+            hint.setContentHuggingPriority(.required, for: .horizontal)
+            return hint
+        }
+        let spacing: CGFloat = 14
+        func line(_ hints: ArraySlice<NSView>) -> NSStackView {
+            let row = NSStackView(views: Array(hints))
             row.orientation = .horizontal
-            row.spacing = 14
+            row.spacing = spacing
             row.alignment = .centerY
-            for (keys, text) in items {
-                let caps = NSStackView(views: keys.map { PaletteKeyCap(text: $0) })
-                caps.spacing = 2
-                let label = NSTextField(labelWithString: text.localized)
-                label.font = .systemFont(ofSize: 11)
-                label.textColor = .secondaryLabelColor
-                let hint = NSStackView(views: [caps, label])
-                hint.spacing = 4
-                hint.setContentHuggingPriority(.required, for: .horizontal)
-                row.addArrangedSubview(hint)
-            }
             // Takes the slack, so the hints stay together at the left.
             let spacer = NSView()
             spacer.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
             row.addArrangedSubview(spacer)
+            if let last = hints.last { row.setCustomSpacing(0, after: last) }
             return row
         }
-        let lines = NSStackView(views: pinsSections ? [line(hints[0..<3]), line(hints[3...])] : [line(hints[...])])
+        let threeWide = views.prefix(3).reduce(spacing * 2) { $0 + $1.fittingSize.width }
+        let first = threeWide <= Self.width - 28 ? 3 : 2
+        let lines = NSStackView(views: pinsSections ? [line(views[..<first]), line(views[first...])] : [line(views[...])])
         lines.orientation = .vertical
         lines.alignment = .width
         lines.spacing = 4
