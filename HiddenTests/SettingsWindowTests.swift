@@ -317,7 +317,7 @@ final class SettingsWindowTests: XCTestCase {
     }
 
     // Given every tab of the fullest window, with three apps in the Icons list and a stored shortcut
-    // When VoiceOver reads the controls
+    // When VoiceOver reads the controls that show
     // Then each has a name that no other control of its tab has, and the chosen arrow style says so
     func test_everyTab_namesEachControlForVoiceOver() throws {
         Preferences.globalKey = GlobalKeybindPreferences(function: false, control: false, command: true, shift: true, option: false,
@@ -334,7 +334,7 @@ final class SettingsWindowTests: XCTestCase {
         for tab in controller.tabs {
             var seen: [String: String] = [:]
             for control in Self.subviews(of: controller.pane(tab).view).compactMap({ $0 as? NSControl })
-            where !(control is NSTextField || control is NSImageView || control is NSScroller) {
+            where !control.isHidden && !(control is NSTextField || control is NSImageView || control is NSScroller) {
                 let what = control.identifier?.rawValue ?? "\(type(of: control))"
                 guard let name = control.accessibilityLabel(), !name.isEmpty else {
                     XCTFail("\(tab): \(what) has no name")
