@@ -24,6 +24,13 @@ final class ShortcutRecorderRow: NSStackView {
     let clearButton = NSButton(title: "", target: nil, action: nil)
     /// An orange triangle, shown only while another shortcut uses the same combination.
     let clashIcon = NSImageView()
+    /// What the shortcut is for: the title of the row, which VoiceOver reads before the button's own text.
+    var title = "" {
+        didSet {
+            clearButton.setAccessibilityLabel(SettingsForm.spokenLabel(title, own: "Clear".localized))
+            show(button.title)
+        }
+    }
 
     private let defaults: UserDefaults
     private let registry: HotKeyRegistry
@@ -86,7 +93,7 @@ final class ShortcutRecorderRow: NSStackView {
     func refresh() {
         guard !isListening else { return }
         let stored = shortcut
-        button.title = stored?.description ?? "Set Shortcut".localized
+        show(stored?.description ?? "Set Shortcut".localized)
         clearButton.isHidden = stored == nil
         let clash = clashingTitle ?? refusedClash
         clashIcon.isHidden = clash == nil
@@ -94,6 +101,11 @@ final class ShortcutRecorderRow: NSStackView {
         clashIcon.toolTip = message
         clashIcon.setAccessibilityLabel(message)
         clashIcon.setAccessibilityElement(message != nil)
+    }
+
+    private func show(_ text: String) {
+        button.title = text
+        button.setAccessibilityLabel(title.isEmpty ? text : SettingsForm.spokenLabel(title, own: text))
     }
 
     // MARK: Recording
@@ -186,7 +198,7 @@ final class ShortcutRecorderRow: NSStackView {
         if held.description.isEmpty {
             cancelRecording()
         } else {
-            button.title = held.description
+            show(held.description)
         }
     }
 
@@ -199,7 +211,7 @@ final class ShortcutRecorderRow: NSStackView {
             Self.active = self
             startMonitoring()
             button.highlight(true)
-            button.title = "Type a Shortcut…".localized
+            show("Type a Shortcut…".localized)
         } else {
             if Self.active === self { Self.active = nil }
             stopMonitoring()
