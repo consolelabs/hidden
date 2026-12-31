@@ -867,6 +867,10 @@ final class NativeVisibilityEngine: MenuBarEngine {
         return Self.isPlaced(arrow: frame, displays: displays())
     }
 
+    var isMovingItems: Bool {
+        return state == .calibrating || inFlightHold != nil || holdsPresentationList
+    }
+
     // macOS reports a status item it has not put in the bar yet at the left edge
     // of the display: (0, 0) on macOS 26 (#336), midX 16 at launch on a crowded
     // 27.2 bar (#584). No status item sits within its own width of that edge in

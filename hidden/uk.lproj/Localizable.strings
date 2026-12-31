@@ -340,3 +340,8 @@
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS приховує цю програму, бо вона працює поза /Applications. Щоб вона залишалася видимою, увімкніть «Призупиняти приховування» у розділі «Додатково».";
 "macOS hides this app" = "macOS приховує цю програму";
 "Show in Finder" = "Показати у Finder";
+"The Hidden Bar arrow is not in your menu bar" = "Стрілки Hidden Bar немає у вашому рядку меню";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "У Системних налаштуваннях > Смуга меню ввімкніть Hidden Bar, а потім відкрийте його знову. Якщо його вже ввімкнено, вийдіть з інших програм, які приховують піктограми в рядку меню.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "У Системних налаштуваннях > Смуга меню ввімкніть Hidden Bar, а потім натисніть тут ⌘Q і відкрийте його знову. Якщо його вже ввімкнено, вийдіть з інших програм, які приховують піктограми в рядку меню.";
+"Open Menu Bar Settings" = "Відкрити параметри рядка меню";
+"Open Hidden Bar Again" = "Відкрити Hidden Bar знову";

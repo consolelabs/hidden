@@ -340,3 +340,8 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS blendet diese App aus, weil sie außerhalb von /Applications läuft. Damit sie sichtbar bleibt, aktiviere „Ausblenden pausieren“ unter „Erweitert“.";
 "macOS hides this app" = "macOS blendet diese App aus";
 "Show in Finder" = "Im Finder zeigen";
+"The Hidden Bar arrow is not in your menu bar" = "Der Pfeil von Hidden Bar ist nicht in deiner Menüleiste";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Aktiviere Hidden Bar unter Systemeinstellungen > Menüleiste und öffne es dann erneut. Ist es schon aktiviert, beende andere Apps, die Symbole in der Menüleiste ausblenden.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Aktiviere Hidden Bar unter Systemeinstellungen > Menüleiste, drücke dann hier ⌘Q und öffne es erneut. Ist es schon aktiviert, beende andere Apps, die Symbole in der Menüleiste ausblenden.";
+"Open Menu Bar Settings" = "Menüleisten-Einstellungen öffnen";
+"Open Hidden Bar Again" = "Hidden Bar erneut öffnen";
