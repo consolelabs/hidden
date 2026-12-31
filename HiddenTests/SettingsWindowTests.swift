@@ -1042,6 +1042,23 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(card.status, .working)
     }
 
+    // Given Settings built but closed, with the separator engine
+    // When another window comes back from the Dock, or the app is shown again
+    // Then no timer starts
+    func test_nothingHidden_aClosedWindowStartsNoTimer() throws {
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
+        XCTAssertNotNil(general.view)
+        XCTAssertEqual(controller.window?.isVisible, false)
+        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
+            NotificationCenter.default.post(name: name, object: nil)
+            XCTAssertNil(general.statusTimer, name.rawValue)
+        }
+    }
+
     // Given General with the separator engine, sent to the Dock until the look every 2 seconds has stopped
     // When the window comes back, and then an icon comes to the hidden side
     // Then the card still changes by itself
@@ -1075,17 +1092,24 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(looks, inTheDock, "no look while the window is in the Dock")
         XCTAssertNil(general.statusTimer)
 
-        // AppKit may let the view appear anew, which starts the looks too. The notifications alone must do it.
-        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
-            NotificationCenter.default.post(name: name, object: window)
-            XCTAssertNotNil(general.statusTimer, name.rawValue)
-            wait(5) { general.statusTimer == nil }
-            XCTAssertNil(general.statusTimer, "still in the Dock")
+        // Another window comes back, or the app is shown again, while this one stays in the Dock.
+        let names = [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification]
+        for name in names {
+            NotificationCenter.default.post(name: name, object: nil)
+            XCTAssertNil(general.statusTimer, "\(name.rawValue): still in the Dock")
         }
 
         window.deminiaturize(nil)
         wait(5) { window.isVisible && !window.isMiniaturized }
         wait(1) { false }
+        XCTAssertNotNil(general.statusTimer, "back from the Dock")
+        // AppKit may let the view appear anew, which starts the looks too. The notifications alone must do it.
+        for name in names {
+            general.statusTimer?.invalidate()
+            general.statusTimer = nil
+            NotificationCenter.default.post(name: name, object: window)
+            XCTAssertNotNil(general.statusTimer, name.rawValue)
+        }
         XCTAssertEqual(card.status, .nothingHidden)
         isEmpty = false
         wait(6) { card.status == .working }

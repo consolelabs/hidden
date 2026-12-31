@@ -132,10 +132,10 @@ class PreferencesViewController: SettingsPaneController {
 
     // With the separator engine nothing tells the app that an icon came to the hidden side, so the
     // card looks again while it is on screen.
-    private(set) var statusTimer: Timer?
+    var statusTimer: Timer?
 
     @objc private func watchHiddenSide() {
-        guard !context.usesNativeEngine, statusTimer == nil else { return }
+        guard !context.usesNativeEngine, statusTimer == nil, view.window?.isVisible == true else { return }
         statusTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             guard let self, self.view.window?.isVisible == true else {
                 timer.invalidate()
@@ -331,6 +331,11 @@ class PreferencesViewController: SettingsPaneController {
         super.viewWillAppear()
         ArrowPlacementWatch.shared.check()
         refreshAll()
+    }
+
+    // The window counts as visible only now.
+    override func viewDidAppear() {
+        super.viewDidAppear()
         watchHiddenSide()
     }
 
