@@ -349,3 +349,8 @@ Her zaman gizli simgeleri görüntüleme adımları:
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "Simgeler gizliyken macOS Odak’ı, “Şu An Çalınan”ı, Canlı Etkinlikler’i ve Siri’yi de gizler. Bu satır Görünür olduğunda Gelişmiş bölümündeki “gizlemeyi duraklat” seçeneği onları korur, ancak biri gösterilirken hiçbir şey gizlenmez.";
 "macOS hides these items" = "macOS bu öğeleri gizliyor";
 "Open Advanced" = "Gelişmiş’i Aç";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar oku menü çubuğunuzda değil";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Sistem Ayarları > Menü Çubuğu bölümünde Hidden Bar’ı açın, ardından uygulamayı yeniden başlatın. Zaten açıksa menü çubuğu simgelerini gizleyen diğer uygulamalardan çıkın.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Sistem Ayarları > Menü Çubuğu bölümünde Hidden Bar’ı açın, ardından burada ⌘Q tuşlarına basıp uygulamayı yeniden başlatın. Zaten açıksa menü çubuğu simgelerini gizleyen diğer uygulamalardan çıkın.";
+"Open Menu Bar Settings" = "Menü Çubuğu Ayarlarını Aç";
+"Open Hidden Bar Again" = "Hidden Bar’ı Yeniden Başlat";

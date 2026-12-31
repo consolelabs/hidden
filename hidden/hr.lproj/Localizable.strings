@@ -348,3 +348,8 @@
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS skriva Fokus, Trenutno se reproducira, aktivnosti uživo i Siri kad god su ikone skrivene. Kad je ovaj redak na Vidljivo, „Pauziraj skrivanje” u odjeljku Napredno ih zadržava, ali tada se ništa ne skriva dok je neka od tih stavki prikazana.";
 "macOS hides these items" = "macOS skriva ove stavke";
 "Open Advanced" = "Otvori Napredno";
+"The Hidden Bar arrow is not in your menu bar" = "Strelica programa Hidden Bar nije u tvojoj traci izbornika";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "U Postavkama sustava > Traka s izbornicima uključi Hidden Bar, zatim ga ponovno otvori. Ako je već uključen, zatvori druge aplikacije koje skrivaju ikone u traci izbornika.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "U Postavkama sustava > Traka s izbornicima uključi Hidden Bar, zatim ovdje pritisni ⌘Q i ponovno ga otvori. Ako je već uključen, zatvori druge aplikacije koje skrivaju ikone u traci izbornika.";
+"Open Menu Bar Settings" = "Otvori postavke trake izbornika";
+"Open Hidden Bar Again" = "Ponovno otvori Hidden Bar";

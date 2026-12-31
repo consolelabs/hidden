@@ -348,3 +348,8 @@ Các bước xem biểu tượng luôn ẩn:
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS ẩn Tập trung, Đang phát, Hoạt động trực tiếp và Siri mỗi khi biểu tượng bị ẩn. Khi hàng này đặt là Hiển thị, “Tạm dừng ẩn” trong Nâng cao sẽ giữ chúng lại, nhưng khi đó không có gì bị ẩn trong lúc một mục đang hiện.";
 "macOS hides these items" = "macOS ẩn các mục này";
 "Open Advanced" = "Mở Nâng cao";
+"The Hidden Bar arrow is not in your menu bar" = "Mũi tên của Hidden Bar không có trên thanh menu của bạn";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "Trong Cài đặt Hệ thống > Thanh menu, hãy bật Hidden Bar rồi mở lại ứng dụng. Nếu đã bật sẵn, hãy thoát các ứng dụng khác đang ẩn biểu tượng trên thanh menu.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "Trong Cài đặt Hệ thống > Thanh menu, hãy bật Hidden Bar, nhấn ⌘Q tại đây rồi mở lại ứng dụng. Nếu đã bật sẵn, hãy thoát các ứng dụng khác đang ẩn biểu tượng trên thanh menu.";
+"Open Menu Bar Settings" = "Mở cài đặt Thanh menu";
+"Open Hidden Bar Again" = "Mở lại Hidden Bar";

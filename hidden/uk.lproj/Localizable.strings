@@ -348,3 +348,8 @@
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS приховує «Фокусування», «Зараз відтворюється», Live Activities і Siri щоразу, коли піктограми приховано. Якщо для цього рядка вибрано «Видимі», «Призупиняти приховування» в розділі «Додатково» зберігає їх, але тоді нічого не приховується, поки один із них показано.";
 "macOS hides these items" = "macOS приховує ці елементи";
 "Open Advanced" = "Відкрити «Додатково»";
+"The Hidden Bar arrow is not in your menu bar" = "Стрілки Hidden Bar немає у вашому рядку меню";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "У Системних налаштуваннях > Смуга меню ввімкніть Hidden Bar, а потім відкрийте його знову. Якщо його вже ввімкнено, вийдіть з інших програм, які приховують піктограми в рядку меню.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "У Системних налаштуваннях > Смуга меню ввімкніть Hidden Bar, а потім натисніть тут ⌘Q і відкрийте його знову. Якщо його вже ввімкнено, вийдіть з інших програм, які приховують піктограми в рядку меню.";
+"Open Menu Bar Settings" = "Відкрити параметри рядка меню";
+"Open Hidden Bar Again" = "Відкрити Hidden Bar знову";

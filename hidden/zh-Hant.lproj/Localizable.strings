@@ -363,3 +363,8 @@
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "只要圖示處於隱藏狀態，macOS 就會隱藏「專注模式」、「正在播放」、即時動態和 Siri。將此列設為「可見」後，「進階」中的「暫停隱藏」會保留它們，但其中一個顯示時，不會隱藏任何項目。";
 "macOS hides these items" = "macOS 會隱藏這些項目";
 "Open Advanced" = "打開「進階」";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar 的箭頭不在您的選單列中";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "在「系統設定」>「選單列」中開啟 Hidden Bar，然後重新打開此 App。如果已經開啟，請結束其他隱藏選單列圖示的 App。";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "在「系統設定」>「選單列」中開啟 Hidden Bar，然後在此按 ⌘Q 並重新打開此 App。如果已經開啟，請結束其他隱藏選單列圖示的 App。";
+"Open Menu Bar Settings" = "打開選單列設定";
+"Open Hidden Bar Again" = "重新打開 Hidden Bar";

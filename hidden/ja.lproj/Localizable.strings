@@ -347,3 +347,8 @@
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "アイコンが非表示の間、macOS は集中モード、「再生中」、ライブアクティビティ、Siri を非表示にします。この行を「表示」にすると、「詳細設定」の「非表示を一時停止」でこれらを残せますが、いずれかが表示されている間は何も非表示になりません。";
 "macOS hides these items" = "macOS がこれらの項目を非表示にしています";
 "Open Advanced" = "「詳細設定」を開く";
+"The Hidden Bar arrow is not in your menu bar" = "Hidden Bar の矢印がメニューバーにありません";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "システム設定 > メニューバー で Hidden Bar をオンにしてから、もう一度開いてください。すでにオンの場合は、メニューバーのアイコンを非表示にするほかのアプリを終了してください。";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "システム設定 > メニューバー で Hidden Bar をオンにしてから、ここで ⌘Q を押し、もう一度開いてください。すでにオンの場合は、メニューバーのアイコンを非表示にするほかのアプリを終了してください。";
+"Open Menu Bar Settings" = "メニューバーの設定を開く";
+"Open Hidden Bar Again" = "Hidden Bar を開き直す";

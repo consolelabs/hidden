@@ -347,3 +347,8 @@ Pasos para ver los iconos siempre ocultos:
 "macOS hides Focus, Now Playing, Live Activities and Siri whenever icons are hidden. With this row on Visible, “Pause hiding” in Advanced keeps them, but then nothing hides while one shows." = "macOS oculta Concentración, Ahora suena, las actividades en directo y Siri siempre que hay iconos ocultos. Con esta fila en Visible, «Pausar la ocultación» en Avanzado los mantiene, pero entonces no se oculta nada mientras se muestre alguno.";
 "macOS hides these items" = "macOS oculta estos elementos";
 "Open Advanced" = "Abrir Avanzado";
+"The Hidden Bar arrow is not in your menu bar" = "La flecha de Hidden Bar no está en tu barra de menús";
+"In System Settings > Menu Bar, turn on Hidden Bar, then open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";
+"In System Settings > Menu Bar, turn on Hidden Bar, then press ⌘Q here and open it again. If it is already on, quit other apps that hide menu bar icons." = "En Ajustes del Sistema > Barra de menús, activa Hidden Bar, pulsa ⌘Q aquí y vuelve a abrirlo. Si ya está activado, cierra otras apps que oculten iconos de la barra de menús.";
+"Open Menu Bar Settings" = "Abrir ajustes de la barra de menús";
+"Open Hidden Bar Again" = "Volver a abrir Hidden Bar";

@@ -27,6 +27,7 @@ class PreferencesViewController: SettingsPaneController {
 
     override func buildForm() {
         statusCard.onAction = { [weak self] in self?.statusAction($0) }
+        statusCard.onReopen = { AppRelaunch.now() }
         addFullWidth(statusCard)
 
         previewCaption.alignment = .center
@@ -299,13 +300,14 @@ class PreferencesViewController: SettingsPaneController {
 
     override func viewWillAppear() {
         super.viewWillAppear()
+        ArrowPlacementWatch.shared.check()
         refreshAll()
     }
 
     private func refreshStatus() {
         let status = context.status
         let folder = RunningFolder.displayName(of: Bundle.main.bundleURL)
-        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder)
+        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder, build: context.build)
 
         let alwaysHidden = context.previewAlwaysHidden ?? Preferences.alwaysHiddenSectionEnabled
         preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
@@ -342,6 +344,10 @@ class PreferencesViewController: SettingsPaneController {
             #endif
         case .macOSBlocksHiding:
             break
+        case .arrowMissing:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
+                NSWorkspace.shared.open(url)
+            }
         case .appStoreOnMacOS27:
             #if !HIDDENBAR_NATIVE_VISIBILITY
             MacOS27Notice.shared.showFromSettings()
