@@ -560,7 +560,7 @@ final class SettingsWindowTests: XCTestCase {
     func test_menuBarApps_rowOfAnAppMacOSHidesIsLocked() throws {
         let store = FakeAppsStore(bundles: ["com.test.a", "com.test.b", "com.test.c"], running: ["com.test.a", "com.test.b", "com.test.c"])
         store.sections = ["com.test.b": .alwaysHidden]
-        let app = URL(fileURLWithPath: "/Users/me/Tool.app", isDirectory: true)
+        let app = URL(fileURLWithPath: "/Volumes/Data/Tool.app", isDirectory: true)
         store.reasons = ["com.test.a": .movable(app), "com.test.b": .helper(app)]
         let pane = MenuBarAppsSettingsViewController(context: fullContext(), store: store)
         func popup(_ bundle: String) throws -> NSPopUpButton {
@@ -592,7 +592,7 @@ final class SettingsWindowTests: XCTestCase {
     // Then the note says what its kind says and the app is shown
     func test_menuBarApps_noteShowsTheAppInFinder() throws {
         var shown = 0
-        let reason = HiddenByMacOS.movable(URL(fileURLWithPath: "/Users/me/Tool.app"))
+        let reason = HiddenByMacOS.movable(URL(fileURLWithPath: "/Volumes/Data/Tool.app"))
         let note = HiddenByMacOSNote(reason: reason) { shown += 1 }
         let views = Self.subviews(of: note.view)
         XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == reason.note })

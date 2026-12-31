@@ -22,9 +22,9 @@ final class SettingsModelTests: XCTestCase {
     func test_hiddenByMacOS_tellsMovableAppsFromHelpers() {
         func reason(_ path: String) -> HiddenByMacOS { HiddenByMacOS(bundleURL: URL(fileURLWithPath: path, isDirectory: true)) }
         func url(_ path: String) -> URL { URL(fileURLWithPath: path, isDirectory: true) }
-        XCTAssertEqual(reason("/Users/me/Applications/Tool.app"), .movable(url("/Users/me/Applications/Tool.app")))
-        XCTAssertEqual(reason("/Users/me/Downloads/Tool.app/Contents/Library/LoginItems/Helper.app"), .movable(url("/Users/me/Downloads/Tool.app")))
-        for path in ["/Users/me/Library/Application Support/iStat Menus 7/iStat Menus Status.app", "/Library/Vendor/Agent.app", "/opt/tool/bin/agent"] {
+        XCTAssertEqual(reason("/Volumes/Data/Applications/Tool.app"), .movable(url("/Volumes/Data/Applications/Tool.app")))
+        XCTAssertEqual(reason("/Volumes/Data/Downloads/Tool.app/Contents/Library/LoginItems/Helper.app"), .movable(url("/Volumes/Data/Downloads/Tool.app")))
+        for path in ["/Volumes/Data/Library/Application Support/iStat Menus 7/iStat Menus Status.app", "/Library/Vendor/Agent.app", "/opt/tool/bin/agent"] {
             XCTAssertEqual(reason(path), .helper(url(path)))
         }
     }
