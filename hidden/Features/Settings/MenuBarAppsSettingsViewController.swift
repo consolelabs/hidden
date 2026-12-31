@@ -126,10 +126,12 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         case .hide: return "Hide moves a new icon to Hidden at once. Nothing is asked.".localized
         }
     }
+    /// The tallest the list is until the window has room to spare.
     static let maxListHeight: CGFloat = 360
 
     private let store: MenuBarAppsStore
     private let content = NSStackView()
+    private weak var listCard: SettingsScrollCard?
     /// What the rows were last built from: switching back to the tab changes nothing unless this does.
     private var built: (isEnabled: Bool, entries: [PinnedSectionsList.Entry], notRunning: Set<String>, hiddenByMacOS: [String: HiddenByMacOS])?
     var showInFinder: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
@@ -185,6 +187,19 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         super.viewWillAppear()
         // A collapse adds apps to the table while the window is closed.
         rebuild()
+    }
+
+    override func spaceChanged() {
+        if space == nil { listCard?.height = Self.maxListHeight }
+        view.needsLayout = true
+    }
+
+    // The list takes the height the rest of the pane leaves, up to all of its rows.
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard let space, let listCard else { return }
+        let rest = view.frame.height - listCard.height
+        listCard.height = max(Self.maxListHeight, min(floor(space - rest), listCard.fullHeight))
     }
 
     private func rebuild() {
@@ -249,7 +264,9 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
             let entry = entries[index]
             return self?.row(entry, caption: caption(entry), canRemove: notRunning.contains(entry.bundle)) ?? NSView()
         }
-        return SettingsScrollCard(rows: rows, height: Self.maxListHeight)
+        let card = SettingsScrollCard(rows: rows, height: Self.maxListHeight)
+        listCard = card
+        return card
     }
 
     private func row(_ entry: PinnedSectionsList.Entry, caption: String?, canRemove: Bool) -> NSView {

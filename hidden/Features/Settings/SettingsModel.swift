@@ -49,7 +49,6 @@ enum SettingsTab: String, CaseIterable {
         }
     }
 
-
     /// Icons lists the pinned sections, which only the native engine
     /// has; the pane appears once that feature registers its content.
     static func visibleTabs(build: SettingsBuild, osMajorVersion: Int, menuBarAppsAvailable: Bool) -> [SettingsTab] {
@@ -89,6 +88,37 @@ enum HiddenByMacOS: Equatable {
         case .helper:
             return "macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced.".localized
         }
+    }
+}
+
+/// How tall the Settings window is, tab bar included.
+enum SettingsWindowHeight {
+    /// The tallest the window gets by itself, so it fits a laptop screen. The user can drag it taller.
+    static let unchosenMax: CGFloat = 720
+
+    /// The window for a pane that needs `needed`, before the user dragged anything. Also the
+    /// smallest it can be dragged to: no pane ever shows less than this.
+    static func smallest(needed: CGFloat, screen: CGFloat) -> CGFloat {
+        min(needed, unchosenMax, screen)
+    }
+
+    /// `chosen` is the height the user dragged the window to, 0 for none.
+    static func height(needed: CGFloat, chosen: CGFloat, screen: CGFloat) -> CGFloat {
+        min(max(smallest(needed: needed, screen: screen), chosen), screen)
+    }
+
+    /// `frame` with a new height and the same top edge.
+    static func resized(_ frame: CGRect, to height: CGFloat) -> CGRect {
+        CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+    }
+
+    /// The same, moved into `visible`, the usable part of the screen the window is on. All of it
+    /// lands there, so its new height can not put most of the window on another screen.
+    static func fitted(_ frame: CGRect, to height: CGFloat, in visible: CGRect) -> CGRect {
+        var fitted = resized(frame, to: height)
+        fitted.origin.x = max(visible.minX, min(fitted.minX, visible.maxX - fitted.width))
+        fitted.origin.y = max(visible.minY, min(fitted.minY, visible.maxY - height))
+        return fitted
     }
 }
 

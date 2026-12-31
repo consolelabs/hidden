@@ -39,6 +39,49 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(helper.contains("Pause hiding"))
     }
 
+    // MARK: window height
+
+    // Given no chosen height
+    // When a pane is short, long, or on a small screen
+    // Then the window is as tall as the pane, 720 pt, or the screen
+    func test_windowHeight_untouched() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 0, screen: 1000), 450)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 0, screen: 600), 600)
+    }
+
+    // Given a height the user dragged the window to
+    // When a pane opens
+    // Then the window has that height, but never less than untouched and never more than the screen
+    func test_windowHeight_chosen() {
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 900, screen: 1000), 900)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 950, chosen: 500, screen: 1000), 720)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: 900, screen: 600), 600)
+        XCTAssertEqual(SettingsWindowHeight.height(needed: 450, chosen: -5, screen: 1000), 450)
+    }
+
+    // Given a large screen above a small one, and a window of the chosen height let go anywhere across the two
+    // When it is fitted to the screen most of it is on, until nothing changes
+    // Then one fit is enough and all of it is on that screen
+    func test_windowHeight_settlesBetweenTwoScreens() {
+        let screens = [CGRect(x: 0, y: 870, width: 1920, height: 1170), CGRect(x: 0, y: 0, width: 1440, height: 870)]
+        func screen(of frame: CGRect) -> CGRect {
+            screens.max { $0.intersection(frame).height < $1.intersection(frame).height }!
+        }
+        for y in stride(from: CGFloat(-300), through: 963, by: 10) {
+            var frame = CGRect(x: 400, y: y, width: 640, height: 1077)
+            let first = screen(of: frame)
+            for _ in 0..<2 {
+                let visible = screen(of: frame)
+                XCTAssertEqual(visible, first, "at y \(y) the fit moved the window to the other screen")
+                let height = SettingsWindowHeight.height(needed: 582, chosen: 1077, screen: visible.height)
+                frame = SettingsWindowHeight.fitted(frame, to: height, in: visible)
+            }
+            XCTAssertTrue(first.contains(frame), "at y \(y): \(frame)")
+        }
+    }
+
     // MARK: tabs per build
 
     // Given this test bundle's build flags
