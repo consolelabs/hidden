@@ -22,7 +22,7 @@ Visual and interaction standards for Hidden Bar on macOS (DSN-02). Hidden Bar is
 
 ## Components
 
-- **Settings window (`PreferencesWindowController`):** single window with centered tab switcher (General, Appearance, Advanced, About) and a top status card summarizing active engine state and actionable fixes.
+- **Settings window (`PreferencesWindowController`):** single window with centered tab switcher (General, Appearance, Advanced, About) and a top status card summarizing active engine state and actionable fixes. The user can drag its height, never its width: a row holds its label left and its control right, and more width only pulls them apart.
 - **Shortcut recorder (`ShortcutRecorderRow`):** single reusable control for all global shortcuts; rejects bare letters, refuses duplicate Hidden Bar shortcuts by name, and preserves the prior shortcut on cancel.
 - **Context menu:** anchored to the Hidden Bar arrow status item; offers quick toggles (Preferences, Show Everything when needed, Quit) without deeply nested submenus.
 - **Transient panels (Direct build):** Palette and Arrivals popovers are non-activating (`NSWindow.StyleMask.nonactivatingPanel`) so they do not steal focus or disrupt the active app unnecessarily.

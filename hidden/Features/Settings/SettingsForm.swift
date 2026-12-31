@@ -94,6 +94,20 @@ final class SettingsGroupView: NSView {
 final class SettingsScrollCard: NSView {
     let scroll = NSScrollView()
     private let rows: SettingsLazyRows
+    private lazy var heightConstraint = heightAnchor.constraint(equalToConstant: 0)
+
+    var height: CGFloat {
+        get { heightConstraint.constant }
+        set {
+            guard newValue != height else { return }
+            heightConstraint.constant = newValue
+            rows.viewport = newValue
+            rows.update()
+        }
+    }
+
+    /// The height at which every row shows and nothing scrolls.
+    var fullHeight: CGFloat { ceil(rows.fullHeight) + 2 }
 
     init(rows: SettingsLazyRows, height: CGFloat) {
         self.rows = rows
@@ -107,6 +121,7 @@ final class SettingsScrollCard: NSView {
         scroll.borderType = .noBorder
         scroll.documentView = rows
         addSubview(scroll)
+        heightConstraint.constant = height
         // One point in from the frame, so the scroller never covers the stroke.
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor, constant: 1),
@@ -114,7 +129,7 @@ final class SettingsScrollCard: NSView {
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 1),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1),
             rows.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
-            heightAnchor.constraint(equalToConstant: height),
+            heightConstraint,
         ])
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification,
@@ -145,7 +160,8 @@ final class SettingsScrollCard: NSView {
 final class SettingsLazyRows: NSView {
     /// The height of each row with its hairline: an estimate until it was laid out.
     private var heights: [CGFloat]
-    private let viewport: CGFloat
+    /// The height of the part that shows.
+    var viewport: CGFloat
     private let makeRow: (Int) -> NSView
     /// The rows near the visible part; grows while scrolling, so nothing shifts.
     private var near = 0..<0
@@ -186,6 +202,18 @@ final class SettingsLazyRows: NSView {
         if window == nil { update(trims: true) }
     }
 
+    /// The height of all rows, the ones not in place estimated.
+    var fullHeight: CGFloat {
+        measure()
+        return heights.reduce(4, +)
+    }
+
+    private func measure() {
+        for index in placed {
+            if let height = slots[index]?.frame.height, height > 0 { heights[index] = height }
+        }
+    }
+
     private var focusedRow: Int? {
         guard let view = window?.firstResponder as? NSView, view.isDescendant(of: self) else { return nil }
         return placed.first { slots[$0].map(view.isDescendant(of:)) == true }
@@ -195,9 +223,7 @@ final class SettingsLazyRows: NSView {
     @discardableResult
     func update(trims: Bool = false) -> Bool {
         guard !heights.isEmpty else { return false }
-        for index in placed {
-            if let height = slots[index]?.frame.height, height > 0 { heights[index] = height }
-        }
+        measure()
         let tops = heights.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1) }
         /// Half a viewport more than what shows at `y`, both ways.
         func rows(at y: CGFloat) -> Range<Int> {
@@ -407,6 +433,10 @@ class SettingsPaneController: NSViewController {
     let context: SettingsContext
     let form = NSStackView()
     private var refreshers: [() -> Void] = []
+    /// The height the window has for the pane, nil while the pane is measured at its own height.
+    var space: CGFloat? {
+        didSet { if space != oldValue { spaceChanged() } }
+    }
 
     init(context: SettingsContext) {
         self.context = context
@@ -447,6 +477,9 @@ class SettingsPaneController: NSViewController {
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
+
+    /// A pane that has a use for more height than it needs takes it here.
+    func spaceChanged() {}
 
     /// Subclasses add their sections here.
     func buildForm() {}

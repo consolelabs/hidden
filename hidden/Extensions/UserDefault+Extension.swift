@@ -43,5 +43,6 @@ extension UserDefaults {
         static let arrivalsPending = "arrivalsPending"
         static let presentationModeActive = "presentationModeActive"
         static let presentationTipShown = "presentationTipShown"
+        static let settingsWindowHeight = "settingsWindowHeight"
     }
 }
