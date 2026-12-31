@@ -900,9 +900,8 @@ final class SettingsWindowTests: XCTestCase {
             let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
             let clip = controller.paneScroll.contentView
             let tall = PreferencesWindowController.tabBarHeight + general.view.fittingSize.height + spare
+            // Never on screen: there the size of the test Mac's own display would count.
             try drag(controller, to: tall)
-            window.orderFront(nil)
-            defer { window.orderOut(nil) }
 
             func check(_ status: SettingsStatus, _ step: String) throws {
                 window.layoutIfNeeded()
