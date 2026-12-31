@@ -289,7 +289,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "依「設定」中的選項，相機或麥克風開啟時仍會繼續隱藏。";
 "Got it" = "知道了";
 "How it works" = "運作方式";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "可用上方的快速鍵或箭頭的右鍵選單來啟動，或在顯示器鏡像輸出時自動啟動。";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "可用它的鍵盤快速鍵或箭頭的右鍵選單來啟動，或在顯示器鏡像輸出時自動啟動。";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "開啟期間，所有第三方 App 的圖示都會隱藏。macOS 本身的項目會保留顯示。顯示手勢與新 App 詢問會暫時停用。";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"尋找隱藏的圖示\" 的清單中也不會列出敏感 App。";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "若開啟 \"麥克風或相機開啟時顯示所有圖示\"，簡報期間開啟的相機或麥克風會讓隱藏暫停一次，讓 macOS 能顯示是哪個 App 在使用。在此期間不會隱藏任何項目，敏感 App 也不例外。按一下「再次隱藏」或收合選單列，或相機與麥克風都關閉時，就會恢復隱藏。開始簡報時已經開啟的相機或麥克風不會讓隱藏暫停。關閉此開關時，隱藏永遠不會暫停。";

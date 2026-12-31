@@ -273,7 +273,7 @@
 "Hiding keeps going when the camera or microphone turns on, as set in Settings." = "設定のとおり、カメラまたはマイクがオンになっても非表示は続きます。";
 "Got it" = "了解";
 "How it works" = "しくみ";
-"Start it with the shortcut above, the arrow's right-click menu, or automatically when a display is mirrored." = "上のショートカット、矢印の右クリックメニュー、またはディスプレイのミラーリング時の自動開始で開始できます。";
+"Start it with its keyboard shortcut, the arrow's right-click menu, or automatically when a display is mirrored." = "専用のキーボードショートカット、矢印の右クリックメニュー、またはディスプレイのミラーリング時の自動開始で開始できます。";
 "While it is on, every third-party app icon is hidden. macOS's own items stay. Reveal gestures and the new-app question wait." = "オンの間、サードパーティ製アプリのアイコンはすべて非表示になります。macOS 標準の項目は表示されたままです。表示のジェスチャと新しいアプリの確認は待機します。";
 "\"Find a hidden icon\" leaves sensitive apps out of its list too." = "\"非表示のアイコンを探す\" では、機密性の高いアプリも一覧から除外されます。";
 "If \"Show all icons when the microphone or camera turns on\" is on, a camera or microphone that turns on while you present pauses hiding once, so macOS can show which app uses it. Nothing is hidden meanwhile, sensitive apps included. Hiding resumes when you click Hide again or collapse the bar, or when the camera and microphone turn off. A camera or microphone already on when you start does not pause it. With the switch off, hiding never pauses." = "\"マイクまたはカメラがオンになったらすべてのアイコンを表示\" がオンの場合、プレゼン中にカメラまたはマイクがオンになると、macOS がどのアプリが使用しているかを表示できるよう、非表示が一度だけ一時停止されます。その間は、機密性の高いアプリを含め、何も非表示になりません。「もう一度非表示にする」をクリックするか、バーを折りたたむか、カメラとマイクがオフになると、非表示が再開されます。開始時にすでにカメラまたはマイクがオンの場合は、一時停止されません。スイッチがオフの場合、非表示が一時停止されることはありません。";

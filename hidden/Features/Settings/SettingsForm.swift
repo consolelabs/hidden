@@ -501,12 +501,13 @@ class SettingsPaneController: NSViewController {
     /// Subclasses add their sections here.
     func buildForm() {}
 
-    func addSection(_ title: String?, rows: [NSView], spacingBefore: CGFloat = SettingsMetrics.sectionSpacing) {
+    func addSection(_ title: String?, help: NSButton? = nil, rows: [NSView], spacingBefore: CGFloat = SettingsMetrics.sectionSpacing) {
         if let last = form.arrangedSubviews.last {
             form.setCustomSpacing(spacingBefore, after: last)
         }
         if let title {
-            let label = SettingsForm.sectionTitle(title)
+            let label = NSStackView(views: [SettingsForm.sectionTitle(title), help].compactMap { $0 })
+            label.spacing = 6
             form.addArrangedSubview(label)
             form.setCustomSpacing(6, after: label)
         }
