@@ -236,11 +236,16 @@ enum ClockMouseDown {
     static let nearMissDistance: CGFloat = 40
 
     static func evaluate(modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
+                         landedOnAppWindow: () -> Bool,
                          clockFrames: () -> [CGRect], panelIsOpen: () -> Bool,
                          isLTR: Bool = Constant.isUsingLTRLanguage) -> (clock: CGRect?, note: ClockClickNote?) {
         // ⌘-drag rearranges the bar and ⌃-click is a right click: not the clock's.
         guard !modifiersBlock else { return (nil, nil) }
         guard inMenuBar else { return (nil, nearClockStrip ? .outsideMenuBar : nil) }
+        // A full-screen window covers the strip while the bar is hidden, and
+        // `visibleFrame` does not tell (#677). Only a click inside the strip is
+        // checked: one just below it lands on an app's window in any case.
+        guard !landedOnAppWindow() else { return (nil, nil) }
         let frames = clockFrames()
         guard !frames.isEmpty else { return (nil, .noClockElement) }
         guard let clock = frames.first(where: { SystemMenuBarClock.isOnClock(location, frame: $0, isLTR: isLTR) }) else {
@@ -518,6 +523,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
                 modifiersBlock: !event.modifierFlags.isDisjoint(with: [.command, .control]),
                 inMenuBar: Self.isInMenuBar(location), nearClockStrip: Self.isNearClockStrip(location),
                 location: location,
+                landedOnAppWindow: { Self.landedOnAppWindow(event.windowNumber) },
                 clockFrames: { Self.clocks().map(\.frame) },
                 panelIsOpen: { Self.isNotificationCenterOpen })
             clickedClockFrame = verdict.clock
@@ -554,6 +560,20 @@ final class SystemMenuBarClock: MenuBarClockProviding {
     static func isWithinClockReach(x: CGFloat, screenMinX: CGFloat, screenMaxX: CGFloat, isLTR: Bool) -> Bool {
         let distance = isLTR ? screenMaxX - x : x - screenMinX
         return distance >= 0 && distance <= clockStripReach
+    }
+
+    // Whether the window that took a click sits below the menu bar's level. In full
+    // screen with the bar hidden that is the app's window (layer 0); with the bar
+    // slid down it is a menu bar window (layer 24). One window-list read. An
+    // unknown window counts as the menu bar, so a clock click is never dropped.
+    static func landedOnAppWindow(_ number: Int, layerOf: (CGWindowID) -> Int? = SystemMenuBarClock.windowLayer) -> Bool {
+        guard let id = CGWindowID(exactly: number), id != kCGNullWindowID, let layer = layerOf(id) else { return false }
+        return layer < Int(CGWindowLevelForKey(.mainMenuWindow))
+    }
+
+    private static func windowLayer(_ id: CGWindowID) -> Int? {
+        let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
+        return rows?.first?[kCGWindowLayer as String] as? Int
     }
 
     // Keeps the Accessibility lookups to clicks in a menu bar. CoreGraphics

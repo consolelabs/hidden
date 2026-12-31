@@ -1770,12 +1770,12 @@ final class NativeVisibilityEngineTests: XCTestCase {
     func testAClickAtTheTopEdgeOfTheBarIsAClockClick() {
         let frame = SystemMenuBarClock.clickFrame(item: clockItem, host: clockHost)
         let verdict = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
-                                              location: CGPoint(x: 870, y: 1.5),
+                                              location: CGPoint(x: 870, y: 1.5), landedOnAppWindow: { false },
                                               clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
         XCTAssertEqual(verdict.clock, frame)
         XCTAssertNil(verdict.note, "nothing is dropped")
         let bottom = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
-                                             location: CGPoint(x: 870, y: 28.5),
+                                             location: CGPoint(x: 870, y: 28.5), landedOnAppWindow: { false },
                                              clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
         XCTAssertEqual(bottom.clock, frame)
         XCTAssertNil(bottom.note)
@@ -5450,7 +5450,8 @@ final class ClockClickReplayTests: XCTestCase {
         func verdict(modifiers: Bool = false, inBar: Bool = true, near: Bool = true, at x: CGFloat = 1850, y: CGFloat = 12,
                      frames: [CGRect]? = nil, panelOpen: Bool = false) -> (clock: CGRect?, note: ClockClickNote?) {
             return ClockMouseDown.evaluate(modifiersBlock: modifiers, inMenuBar: inBar, nearClockStrip: near,
-                                           location: CGPoint(x: x, y: y), clockFrames: { frames ?? [clockFrame] },
+                                           location: CGPoint(x: x, y: y), landedOnAppWindow: { false },
+                                           clockFrames: { frames ?? [clockFrame] },
                                            panelIsOpen: { panelOpen }, isLTR: true)
         }
         XCTAssertEqual(verdict().clock, clockFrame)
@@ -5473,6 +5474,45 @@ final class ClockClickReplayTests: XCTestCase {
         XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: true))
         XCTAssertTrue(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: false), "mirrored: the clock is on the left")
         XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 1900, screenMinX: 0, screenMaxX: 2000, isLTR: false))
+    }
+
+    // Issue #677: macOS 27.2.1 keeps the 30 pt gap in `visibleFrame` in full screen, so
+    // a click in the strip still reads as in the menu bar. The window that took it tells.
+    func testFullScreenClickOnAppWindowIsNotAClockClick() {
+        let clock = CGRect(x: 1400, y: 0, width: 112, height: 30)
+
+        func verdict(windowLayer: Int?) -> (clock: CGRect?, note: ClockClickNote?, readClocks: Bool) {
+            var readClocks = false
+            let result = ClockMouseDown.evaluate(
+                modifiersBlock: false,
+                inMenuBar: true, nearClockStrip: true,
+                location: CGPoint(x: 1450, y: 12),
+                landedOnAppWindow: { SystemMenuBarClock.landedOnAppWindow(7, layerOf: { _ in windowLayer }) },
+                clockFrames: { readClocks = true; return [clock] },
+                panelIsOpen: { false },
+                isLTR: true)
+            return (result.clock, result.note, readClocks)
+        }
+
+        // Bar hidden: the app's window at layer 0 took the click.
+        let hidden = verdict(windowLayer: 0)
+        XCTAssertNil(hidden.clock)
+        XCTAssertNil(hidden.note, "not a click just outside the strip")
+        XCTAssertFalse(hidden.readClocks)
+
+        // Bar slid down, or a window the list does not know: still the clock's.
+        XCTAssertEqual(verdict(windowLayer: 24).clock, clock)
+        XCTAssertEqual(verdict(windowLayer: nil).clock, clock)
+        XCTAssertFalse(SystemMenuBarClock.landedOnAppWindow(0, layerOf: { _ in 0 }))
+        XCTAssertFalse(SystemMenuBarClock.landedOnAppWindow(-1, layerOf: { _ in 0 }))
+    }
+
+    // Just below the strip every click lands on an app's window; the note stays.
+    func testClickBelowTheStripStillLeavesANote() {
+        let result = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: false, nearClockStrip: true,
+                                             location: CGPoint(x: 1450, y: 40), landedOnAppWindow: { true },
+                                             clockFrames: { [] }, panelIsOpen: { false }, isLTR: true)
+        XCTAssertEqual(result.note, .outsideMenuBar)
     }
 
     func testEveryNoteHasItsOwnLineAndRepeatsAreThrottled() {
