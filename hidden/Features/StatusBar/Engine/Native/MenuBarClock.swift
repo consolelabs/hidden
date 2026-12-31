@@ -267,10 +267,14 @@ enum ClockMouseDown {
     // How far from the clock still counts as a near miss worth a note.
     static let nearMissDistance: CGFloat = 40
 
-    static func evaluate(modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
+    static func evaluate(isOwnPress: Bool = false,
+                         modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
                          landedOnAppWindow: () -> Bool,
                          clockFrames: () -> [CGRect], panelIsOpen: () -> Bool,
                          isLTR: Bool = Constant.isUsingLTRLanguage) -> (clock: CGRect?, note: ClockClickNote?) {
+        // The replayed press can still be on its way when the restriction, and with
+        // it this monitor, is back: taken for a click, it would start over (#674).
+        guard !isOwnPress else { return (nil, nil) }
         // ⌘-drag rearranges the bar and ⌃-click is a right click: not the clock's.
         guard !modifiersBlock else { return (nil, nil) }
         guard inMenuBar else { return (nil, nearClockStrip ? .outsideMenuBar : nil) }
@@ -532,6 +536,10 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         return [down, up]
     }
 
+    static func isOwnPress(_ event: CGEvent) -> Bool {
+        return event.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid())
+    }
+
     private func updateMonitor() {
         if onClick != nil, monitor == nil {
             monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
@@ -552,6 +560,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         switch event.type {
         case .leftMouseDown:
             let verdict = ClockMouseDown.evaluate(
+                isOwnPress: event.cgEvent.map(Self.isOwnPress) ?? false,
                 modifiersBlock: !event.modifierFlags.isDisjoint(with: [.command, .control]),
                 inMenuBar: Self.isInMenuBar(location), nearClockStrip: Self.isNearClockStrip(location),
                 location: location,

@@ -1679,6 +1679,41 @@ final class NativeVisibilityEngineTests: XCTestCase {
         }
     }
 
+    // Seen by the monitor, the app's own press must not count as another click (#674).
+    func testTheReplayedPressIsNotAClockClick() throws {
+        let point = CGPoint(x: 870, y: 12)
+        for event in try XCTUnwrap(SystemMenuBarClock.clickEvents(at: point)) {
+            XCTAssertTrue(SystemMenuBarClock.isOwnPress(event))
+            event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+            XCTAssertFalse(SystemMenuBarClock.isOwnPress(event), "a click of the user")
+        }
+        for own in [true, false] {
+            let verdict = ClockMouseDown.evaluate(
+                isOwnPress: own, modifiersBlock: false, inMenuBar: true, nearClockStrip: true, location: point,
+                landedOnAppWindow: { false }, clockFrames: { [CGRect(x: 800, y: 0, width: 140, height: 30)] },
+                panelIsOpen: { false }, isLTR: true)
+            XCTAssertEqual(verdict.clock == nil, own)
+            XCTAssertNil(verdict.note)
+        }
+    }
+
+    // The restriction is on its way back after a lookup that failed: a press now
+    // would meet it, and the monitor that comes with it (#674).
+    func testTheNextPressWaitsForTheRestrictionToComeBack() {
+        let engine = makeClockEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        clock.click()
+        clock.presses[0].completion()
+        clock.presses[0].finished(.noClock)
+        time.advance(to: 0.3)
+        XCTAssertEqual(clock.presses.count, 1, "the restriction is still on its way")
+        let restored = visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 0.5)
+        XCTAssertEqual(clock.presses.count, 2)
+        XCTAssertTrue(restored.isInvalidated, "lifted for the press")
+    }
+
     // The replay clicks where the pointer already is, so it does not jump to the
     // clock's centre.
     func testClockReplayClicksAtThePointerInsideTheClock() {
