@@ -287,7 +287,7 @@ final class PalettePanelTests: XCTestCase {
     func test_accessibilityOff_buttonOpensSystemSettings() throws {
         fake.environment.accessibilityTrusted = false
         palette.show()
-        XCTAssertTrue(texts.contains("Hidden Bar needs Accessibility access"))
+        XCTAssertTrue(texts.contains(PermissionWording.current.request))
         let button = try XCTUnwrap(buttons().first { $0.title == "Open System Settings" })
         button.performClick(nil)
         XCTAssertEqual(fake.accessibilityOpened, 1)

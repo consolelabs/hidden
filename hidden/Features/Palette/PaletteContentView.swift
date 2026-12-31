@@ -185,7 +185,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
                                     detail: "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings.".localized,
                                     button: ("Open Icons".localized, false, .openMenuBarApps)))
         case .accessibilityOff:
-            views.append(emptyState(title: "Hidden Bar needs Accessibility access".localized,
+            views.append(emptyState(title: PermissionWording.current.request,
                                     detail: "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.".localized,
                                     badge: "lock.fill",
                                     button: ("Open System Settings".localized, true, .openAccessibilitySettings)))

@@ -167,6 +167,28 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertTrue(SettingsStatus.arrowMissing.isWarning)
     }
 
+    // Given a Mac where no app is hidden
+    // When the card is chosen
+    // Then "nothing is hidden yet" stands only where "working" would, and every card of trouble still shows
+    func test_statusCard_nothingHiddenCoversNoTrouble() {
+        func status(_ build: SettingsBuild, _ os: Int, inApplications: Bool = true, axMissing: Bool = false,
+                    blocked: Bool = false, arrowMissing: Bool = false, nothingHidden: Bool = true) -> SettingsStatus {
+            SettingsStatus.resolve(build: build, osMajorVersion: os, runsFromApplicationsFolder: inApplications, accessibilityMissing: axMissing,
+                                   hidingBlockedByOS: blocked, arrowIsMissing: arrowMissing, nothingIsHidden: nothingHidden)
+        }
+        XCTAssertEqual(status(.direct, 27), .nothingHidden)
+        XCTAssertEqual(status(.direct, 26), .nothingHidden)
+        XCTAssertEqual(status(.appStore, 26), .nothingHidden)
+        XCTAssertEqual(status(.direct, 27, nothingHidden: false), .working)
+        XCTAssertEqual(status(.appStore, 27), .appStoreOnMacOS27)
+        XCTAssertEqual(status(.direct, 27, axMissing: true), .needsAccessibility)
+        XCTAssertEqual(status(.direct, 27, inApplications: false), .outsideApplications)
+        XCTAssertEqual(status(.direct, 27, blocked: true), .macOSBlocksHiding)
+        XCTAssertEqual(status(.direct, 27, arrowMissing: true), .arrowMissing)
+        XCTAssertEqual(status(.direct, 26, arrowMissing: true), .arrowMissing)
+        XCTAssertFalse(SettingsStatus.nothingHidden.isWarning)
+    }
+
     // Given Hidden Bar opened from a translocated or temporary path
     // When the status card names the folder it runs from
     // Then it says "a temporary folder", not the random folder name ("d.")

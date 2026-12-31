@@ -111,7 +111,7 @@ class PreferencesViewController: SettingsPaneController {
                                       read: { Preferences.showWholeBarWhenCaptureStarts },
                                       write: { Preferences.showWholeBarWhenCaptureStarts = $0 })
             addSection("Privacy and permissions".localized, rows: [
-                SettingsForm.row("Accessibility".localized, control: value),
+                SettingsForm.row(context.permission.name, control: value),
                 SettingsForm.row("Show all icons when the microphone or camera turns on".localized,
                                  caption: "So you see which app is using it. Click the arrow to hide again.".localized,
                                  control: capture),
@@ -121,6 +121,19 @@ class PreferencesViewController: SettingsPaneController {
         addLanguageSection()
         onRefresh { [weak self] in self?.refreshStatus() }
         refreshAll()
+        // The first hidden app changes the card while the window is open.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        if !context.usesNativeEngine {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowMoved), name: NSWindow.didMoveNotification, object: nil)
+        }
+    }
+
+    // An icon dragged across the separator moves Hidden Bar's own items, the only sign of it on the
+    // separator engine. Read once they stand still.
+    @objc private func windowMoved(_ notification: Notification) {
+        guard (notification.object as? NSWindow)?.level == .statusBar else { return }
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(refreshAll), object: nil)
+        perform(#selector(refreshAll), with: nil, afterDelay: 0.5)
     }
 
     // macOS follows the system language already; this is the override for the
@@ -307,14 +320,13 @@ class PreferencesViewController: SettingsPaneController {
     private func refreshStatus() {
         let status = context.status
         let folder = RunningFolder.displayName(of: Bundle.main.bundleURL)
-        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder, build: context.build)
+        preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
+        statusCard.configure(status, shortcut: Preferences.globalKey?.description, runningFolder: folder, build: context.build,
+                             permission: context.permission, boundary: preview.boundary, offersIconsList: context.offersIconsList)
 
         let alwaysHidden = context.previewAlwaysHidden ?? Preferences.alwaysHiddenSectionEnabled
-        preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
         preview.showsAlwaysHidden = alwaysHidden
-        var caption = preview.boundary == .arrow
-            ? "Hold ⌘ and drag an icon left of the arrow to hide it.".localized
-            : "Hold ⌘ and drag an icon left of the | separator to hide it.".localized
+        var caption = preview.boundary.dragHint
         if alwaysHidden {
             caption += " " + "Option-click the arrow to see always-hidden icons.".localized
         }
@@ -336,6 +348,8 @@ class PreferencesViewController: SettingsPaneController {
         switch status {
         case .working:
             break
+        case .nothingHidden:
+            (view.window?.windowController as? PreferencesWindowController)?.select(.menuBarApps)
         case .needsAccessibility:
             AccessibilityPermission.openSystemSettings()
         case .outsideApplications:

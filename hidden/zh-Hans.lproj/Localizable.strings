@@ -60,6 +60,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "点按菜单栏中的箭头即可显示隐藏的图标。";
 "Hidden Bar needs Accessibility access" = "Hidden Bar 需要辅助功能权限";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 仅在授予此权限后才允许 Hidden Bar 隐藏图标。在您开启之前不会隐藏任何内容。";
+"System & App Protection Override" = "系统与App保护覆盖";
+"Allow Hidden Bar to read the menu bar" = "允许 Hidden Bar 读取菜单栏";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS 将此权限称为“%@”。请点按每一行的“好”，然后点按“允许”。Hidden Bar 会读取菜单栏中有哪些 App 并打开其菜单。它绝不会读取屏幕上的内容。";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar 已就绪，尚未隐藏任何图标";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "选取要隐藏的 App，或按住 ⌘ 并将图标拖到箭头左侧，然后点按箭头。";
+"Choose Icons…" = "选取图标…";
 "Open System Settings" = "打开系统设置";
 "Move Hidden Bar to Applications" = "将 Hidden Bar 移到“应用程序”";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "它正从 %@ 运行。macOS 27 仅对位于“应用程序”文件夹中的 App 隐藏图标，因此目前尚未隐藏任何内容。";

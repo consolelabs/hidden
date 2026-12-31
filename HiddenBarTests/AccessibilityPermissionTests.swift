@@ -25,6 +25,19 @@ final class AccessibilityPermissionTests: XCTestCase {
         return (permission, trust, { (changes, restores) })
     }
 
+    // Given each macOS around the one that renamed the permission
+    // Then only 27.3 and later get Apple's new name, and the card says that name
+    func testWordingFollowsTheMacOSVersion() {
+        for (major, minor) in [(26, 4), (27, 0), (27, 2)] {
+            XCTAssertEqual(PermissionWording.on(major: major, minor: minor), .accessibility, "\(major).\(minor)")
+        }
+        for (major, minor) in [(27, 3), (27, 4), (28, 0)] {
+            XCTAssertEqual(PermissionWording.on(major: major, minor: minor), .protectionOverride, "\(major).\(minor)")
+        }
+        XCTAssertTrue(PermissionWording.protectionOverride.explanation.contains(PermissionWording.protectionOverride.name))
+        XCTAssertFalse(PermissionWording.accessibility.explanation.contains(PermissionWording.protectionOverride.name))
+    }
+
     // Given the native engine without the grant
     // Then the permission is missing and a click on the expanded arrow opens Preferences
     func testMissingPermissionOpensPreferencesFromTheExpandedArrow() {

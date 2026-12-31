@@ -29,6 +29,7 @@ struct SettingsContext {
     var build: SettingsBuild = .current
     var osMajorVersion: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
     var hasNotch: Bool = NotchOverflowController.hasNotch
+    var permission: PermissionWording = .current
     var statusOverride: SettingsStatus?
     /// Draw the preview with this always-hidden state instead of the stored one.
     var previewAlwaysHidden: Bool?
@@ -51,7 +52,19 @@ struct SettingsContext {
                                                  runsFromApplicationsFolder: MenuBarEngineFactory.runsFromApplicationsFolder(),
                                                  accessibilityMissing: AccessibilityPermission.shared.isMissing,
                                                  hidingBlockedByOS: NativeVisibilityEngine.hidingBlockedByOS,
-                                                 arrowIsMissing: ArrowPlacementWatch.shared.isMissing)
+                                                 arrowIsMissing: ArrowPlacementWatch.shared.isMissing,
+                                                 nothingIsHidden: nothingIsHidden)
+    }
+
+    private var nothingIsHidden: Bool {
+        guard usesNativeEngine else { return HiddenSide.isEmpty() }
+        let table = Preferences.pinnedSectionsEnabled ? UserDefaultsPinnedSections().sections : UserDefaultsSectionMemory().sections
+        return !HiddenSide.holdsAnApp(table)
+    }
+
+    /// Whether Icons has apps to choose from: its list is empty until the bar collapsed once.
+    var offersIconsList: Bool {
+        visibleTabs.contains(.menuBarApps) && Preferences.pinnedSectionsEnabled && !UserDefaultsPinnedSections().sections.isEmpty
     }
 }
 

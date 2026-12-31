@@ -432,6 +432,13 @@ class StatusBarController: MenuBarItemProvider {
     // Settings says so when macOS gives the arrow no place. A test host's bar is not judged.
     private func watchArrowPlacement() {
         guard AppDefaults.allowsHostSideEffects else { return }
+        HiddenSide.isEmpty = { [weak self] in
+            let separator = self?.btnSeparate.button?.window?.frame
+            return HiddenSide.isEmpty(beyond: separator,
+                                      own: [separator, self?.btnAlwaysHidden?.button?.window?.frame].compactMap { $0 },
+                                      windows: NotchOverflowController.statusWindowSnapshot().map(\.frame),
+                                      leftToRight: Constant.isUsingLTRLanguage)
+        }
         ArrowPlacementWatch.shared.start(arrowWindow: btnExpandCollapse.button?.window) { [weak self] in
             guard let self = self else { return .unknown }
             return ArrowPlacement.read(arrow: self.btnExpandCollapse.button?.window?.frame, displays: MenuBarDisplay.current(),

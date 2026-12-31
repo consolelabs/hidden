@@ -85,6 +85,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "메뉴 막대의 화살표를 클릭하면 숨긴 아이콘이 보입니다.";
 "Hidden Bar needs Accessibility access" = "Hidden Bar에 손쉬운 사용 권한이 필요합니다";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27에서는 이 권한이 있어야 Hidden Bar가 아이콘을 숨길 수 있습니다. 켜기 전까지는 아무것도 숨기지 않습니다.";
+"System & App Protection Override" = "시스템 및 앱 보호 기능 오버라이드";
+"Allow Hidden Bar to read the menu bar" = "Hidden Bar가 메뉴 막대를 읽도록 허용하세요";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS에서는 이 권한을 ‘%@’라고 합니다. 각 줄에서 확인을 클릭한 다음 허용을 클릭하세요. Hidden Bar는 메뉴 막대에 어떤 앱이 있는지 읽고 그 메뉴를 엽니다. 화면 내용은 절대 읽지 않습니다.";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar가 준비되었습니다. 아직 숨긴 항목이 없습니다";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "숨길 앱을 고르거나, ⌘를 누른 채 아이콘을 화살표 왼쪽으로 끄세요. 그런 다음 화살표를 클릭하세요.";
+"Choose Icons…" = "아이콘 고르기…";
 "Open System Settings" = "시스템 설정 열기";
 "Move Hidden Bar to Applications" = "Hidden Bar를 응용 프로그램 폴더로 옮기기";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "%@에서 실행 중입니다. macOS 27은 응용 프로그램 폴더에 있는 앱만 아이콘을 숨길 수 있어서, 아직 아무것도 숨기지 않았습니다.";

@@ -57,6 +57,12 @@
 "Click the arrow in the menu bar to show hidden icons." = "メニューバーの矢印をクリックすると、非表示のアイコンが表示されます。";
 "Hidden Bar needs Accessibility access" = "Hidden Bar にはアクセシビリティへのアクセスが必要です";
 "macOS 27 lets Hidden Bar hide icons only with this permission. Nothing is hidden until you turn it on." = "macOS 27 では、この権限がある場合にのみ Hidden Bar がアイコンを非表示にできます。オンにするまで何も非表示になりません。";
+"System & App Protection Override" = "システムとアプリの保護の上書き";
+"Allow Hidden Bar to read the menu bar" = "Hidden Bar にメニューバーの読み取りを許可してください";
+"macOS calls this “%@”. Click OK on each line, then Allow. Hidden Bar reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "macOS ではこの権限を“%@”と呼びます。各行の「OK」をクリックしてから、許可のボタンをクリックしてください。Hidden Bar はメニューバーにあるアプリを読み取り、そのメニューを開きます。画面に表示されている内容は読み取りません。";
+"Hidden Bar is ready. Nothing is hidden yet" = "Hidden Bar の準備ができました。まだ何も非表示になっていません";
+"Choose the apps to hide, or hold ⌘ and drag an icon left of the arrow. Then click the arrow." = "非表示にするアプリを選ぶか、⌘ を押しながらアイコンを矢印の左側にドラッグしてください。そのあと矢印をクリックします。";
+"Choose Icons…" = "アイコンを選ぶ…";
 "Open System Settings" = "システム設定を開く";
 "Move Hidden Bar to Applications" = "Hidden Bar を「アプリケーション」に移動";
 "It is running from %@. macOS 27 hides icons only for apps in the Applications folder, so nothing is hidden yet." = "%@ から実行されています。macOS 27 では「アプリケーション」フォルダ内のアプリのアイコンだけが非表示になるため、まだ何も非表示になっていません。";

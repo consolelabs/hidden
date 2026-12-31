@@ -128,6 +128,8 @@ enum SettingsWindowHeight {
 /// The card at the top of General. One state at a time, most blocking first.
 enum SettingsStatus: Equatable {
     case working
+    /// Hiding works, and no app is hidden yet.
+    case nothingHidden
     case needsAccessibility
     case outsideApplications
     case appStoreOnMacOS27
@@ -138,9 +140,11 @@ enum SettingsStatus: Equatable {
 
     static func resolve(build: SettingsBuild, osMajorVersion: Int,
                         runsFromApplicationsFolder: Bool, accessibilityMissing: Bool,
-                        hidingBlockedByOS: Bool = false, arrowIsMissing: Bool = false) -> SettingsStatus {
+                        hidingBlockedByOS: Bool = false, arrowIsMissing: Bool = false,
+                        nothingIsHidden: Bool = false) -> SettingsStatus {
+        let working: SettingsStatus = nothingIsHidden ? .nothingHidden : .working
         // Before macOS 26 System Settings has no Menu Bar page to send the user to.
-        guard osMajorVersion >= 27 else { return arrowIsMissing && osMajorVersion == 26 ? .arrowMissing : .working }
+        guard osMajorVersion >= 27 else { return arrowIsMissing && osMajorVersion == 26 ? .arrowMissing : working }
         if build == .appStore { return .appStoreOnMacOS27 }
         // Only a refusal that already happened is known, so it outranks the checks
         // that would have stopped a collapse before macOS was asked.
@@ -150,10 +154,10 @@ enum SettingsStatus: Equatable {
         // and moving the app can reset the grant, so the move comes first.
         if !runsFromApplicationsFolder { return .outsideApplications }
         if accessibilityMissing { return .needsAccessibility }
-        return .working
+        return working
     }
 
-    var isWarning: Bool { self != .working }
+    var isWarning: Bool { self != .working && self != .nothingHidden }
 }
 
 /// The folder the status card names when Hidden Bar runs outside /Applications.
@@ -181,6 +185,13 @@ enum PreviewBoundary: Equatable {
 
     static func forEngine(native: Bool) -> PreviewBoundary {
         native ? .arrow : .separator
+    }
+
+    var dragHint: String {
+        switch self {
+        case .arrow: return "Hold ⌘ and drag an icon left of the arrow to hide it.".localized
+        case .separator: return "Hold ⌘ and drag an icon left of the | separator to hide it.".localized
+        }
     }
 }
 
