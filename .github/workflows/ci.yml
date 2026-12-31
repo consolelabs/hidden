@@ -7,6 +7,8 @@ name: CI
 on:
   pull_request:
     branches: [develop]
+    # ready_for_review: a draft gets no builds, so the builds must start when it becomes ready.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [develop]
     paths-ignore:
@@ -15,6 +17,12 @@ on:
       - "**/*.md"
       - "LICENSE"
   workflow_dispatch:
+    inputs:
+      scheme:
+        description: "Scheme to build (one scheme takes one macOS machine)"
+        type: choice
+        options: [both, direct, appstore]
+        default: both
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -50,7 +58,8 @@ jobs:
   test:
     name: Build and test (${{ matrix.scheme }})
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # A draft is not built. The last job then fails, never passes: code changed and no build ran.
+    if: needs.changes.outputs.code == 'true' && github.event.pull_request.draft != true
     # Explicit image, never *-latest. xcode-27 is the hosted macOS image with
     # Xcode 27.x (preview label). Fallback if it queues badly: macos-26.
     runs-on: xcode-27
@@ -58,9 +67,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { scheme: "Hidden Bar", key: direct }
-          - { scheme: "Hidden Bar App Store", key: appstore }
+        # Both, unless a run by hand asks for one.
+        include: >-
+          ${{ fromJSON(
+          inputs.scheme == 'direct' && '[{"scheme":"Hidden Bar","key":"direct"}]' ||
+          inputs.scheme == 'appstore' && '[{"scheme":"Hidden Bar App Store","key":"appstore"}]' ||
+          '[{"scheme":"Hidden Bar","key":"direct"},{"scheme":"Hidden Bar App Store","key":"appstore"}]') }}
     env:
       HIDDEN_TEST_DD: ${{ github.workspace }}/.ci-dd
       # Nothing reads the index store or dSYMs in CI; skipping both shortens the build.
@@ -98,10 +110,13 @@ jobs:
           path: .ci-dd/results
           retention-days: 7
 
-  # The one check of this file that a rule of develop can require, so keep its name. It always runs:
+  # The one check of this file that a rule of develop can require, so keep its name. A run of one
+  # scheme takes another name, so it can never count for that rule. It always runs:
   # without always() a red build would skip it, and a skipped required check counts as passing.
   aggregate:
-    name: Build and test both schemes
+    name: >-
+      ${{ (inputs.scheme == 'direct' || inputs.scheme == 'appstore')
+      && 'One scheme only, not the required check' || 'Build and test both schemes' }}
     needs: [changes, test]
     if: always()
     # Public repo, so a hosted Linux runner is free; it only inspects needs.
