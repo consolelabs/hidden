@@ -333,3 +333,4 @@
 "Settings restored: %d" = "復元した設定: %d";
 "macOS blocks hiding on this version" = "このバージョンのmacOSでは非表示にできません";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "このバージョンのmacOSでは、Hidden Barがメニューバーのアイコンを非表示にできないため、すべてのアイコンが表示されたままになります。設定は保持されます。";
+"New icons hidden: %d" = "非表示にした新しいアイコン：%d 個";

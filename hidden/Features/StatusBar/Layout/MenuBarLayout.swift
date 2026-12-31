@@ -107,11 +107,30 @@ protocol MenuBarInventoryProviding: AnyObject {
     // fresh frames even while other apps are hidden, which is what the read of
     // an app that just started relies on (#618).
     func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    // The same for several processes at once, by pid, delivered on the main
+    // queue: the apps that started and have not shown an icon yet are read
+    // together. The live inventory asks MenuBarAgent first, which lists every
+    // item the restriction shows also while the menu bar is auto-hidden.
+    func snapshot(pids: [pid_t], completion: @escaping ([pid_t: [MenuBarInventoryItem]]) -> Void)
 }
 
 extension MenuBarInventoryProviding {
     var menuBarWasHiddenAtLastSnapshot: Bool { return false }
     func snapshot(pid: pid_t, completion: @escaping ([MenuBarInventoryItem]) -> Void) { completion([]) }
+
+    // One read per process, in turn.
+    func snapshot(pids: [pid_t], completion: @escaping ([pid_t: [MenuBarInventoryItem]]) -> Void) {
+        guard !pids.isEmpty else { return completion([:]) }
+        var found: [pid_t: [MenuBarInventoryItem]] = [:]
+        var left = pids.count
+        for pid in pids {
+            snapshot(pid: pid) { items in
+                found[pid] = items
+                left -= 1
+                if left == 0 { completion(found) }
+            }
+        }
+    }
 }
 
 // A read lists no app's item although macOS's own extras are there: what a read
@@ -131,16 +150,28 @@ enum MenuBarHiddenRead {
 // The section each app was last read in, per bundle.
 protocol MenuBarSectionMemory: AnyObject {
     var sections: [String: MenuBarSection] { get set }
+    // Apps last seen left of the arrow when the always-hidden boundary was
+    // unknown: the side of the arrow is known, hidden vs always hidden is not.
+    var leftOfArrow: Set<String> { get set }
+}
+
+extension MenuBarSectionMemory {
+    var leftOfArrow: Set<String> {
+        get { [] }
+        set {}
+    }
 }
 
 final class InMemorySectionMemory: MenuBarSectionMemory {
     var sections: [String: MenuBarSection] = [:]
+    var leftOfArrow: Set<String> = []
 }
 
 // Kept across launches of Hidden Bar, so login items that start after it
 // return to the section they were in.
 final class UserDefaultsSectionMemory: MenuBarSectionMemory {
     static let key = "nativeVisibilityLastSections"
+    static let leftOfArrowKey = "nativeVisibilityLastLeftOfArrow"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = AppDefaults.store) {
@@ -154,6 +185,17 @@ final class UserDefaultsSectionMemory: MenuBarSectionMemory {
         }
         set {
             defaults.set(newValue.mapValues(\.rawValue), forKey: Self.key)
+        }
+    }
+
+    var leftOfArrow: Set<String> {
+        get { Set(defaults.stringArray(forKey: Self.leftOfArrowKey) ?? []) }
+        set {
+            if newValue.isEmpty {
+                defaults.removeObject(forKey: Self.leftOfArrowKey)
+            } else {
+                defaults.set(newValue.sorted(), forKey: Self.leftOfArrowKey)
+            }
         }
     }
 }
@@ -201,7 +243,8 @@ final class UserDefaultsDragLocks {
 }
 
 enum PinnedSectionResolver {
-    // Where an app that starts with no pinned section goes.
+    // Where an app that starts with no pinned section goes, unless the caller
+    // passes the Settings default ("When an app adds a new icon": Hide It).
     static let newAppSection: MenuBarSection = .visible
 
     // Turns one read of the bar into the sections to apply, and edits the table
@@ -218,21 +261,34 @@ enum PinnedSectionResolver {
     // icon that sits in the always-hidden section was later read there and
     // taken for a drag, which moved the user's pinned choice (ziniao: pinned
     // Hidden, flipped to Always Hidden by the next full read). Such a read
-    // keeps an observed section left of the arrow, forgets one right of it
-    // (the side is known, the section is not), and a move it shows only
-    // crosses the arrow: an app pinned left of it keeps its section.
+    // keeps an observed section left of the arrow; when the previous section
+    // was right of it or unknown, it drops the exact section and remembers the
+    // app in `observedLeftOfArrow` instead, so a later drag back right of the
+    // arrow counts as a move while a full read finding hidden or always hidden
+    // does not (#676). A move left of the arrow keeps a pinned choice already
+    // left of it.
     static func resolve(read: [String: MenuBarSection],
                         launchedSinceRead: Set<String>,
                         ignoringDrags: Set<String> = [],
                         knowsAlwaysHidden: Bool = true,
+                        newAppSection: MenuBarSection = PinnedSectionResolver.newAppSection,
                         observed: inout [String: MenuBarSection],
+                        observedLeftOfArrow: inout Set<String>,
                         table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
         var resolved: [String: MenuBarSection] = [:]
         for (bundle, position) in read {
             let launched = launchedSinceRead.contains(bundle)
             let leftOfArrowOnly = !knowsAlwaysHidden && position == .hidden
             let seen = observed[bundle]
-            let moved = leftOfArrowOnly ? seen == .visible : (seen.map { $0 != position } ?? false)
+            let seenLeftOfArrow = seen == nil && observedLeftOfArrow.contains(bundle)
+            let moved: Bool
+            if leftOfArrowOnly {
+                moved = seen == .visible
+            } else if let seen {
+                moved = seen != position
+            } else {
+                moved = seenLeftOfArrow && position == .visible
+            }
             // A section first taken from this very read is a guess the next full
             // read may correct, so it is recorded as observed, as before.
             let seededFromRead = table[bundle] == nil && !launched
@@ -246,12 +302,26 @@ enum PinnedSectionResolver {
             }
             if !leftOfArrowOnly || seededFromRead {
                 observed[bundle] = position
+                observedLeftOfArrow.remove(bundle)
             } else if seen == nil || seen == .visible {
                 observed.removeValue(forKey: bundle)
+                observedLeftOfArrow.insert(bundle)
             }
             resolved[bundle] = table[bundle]
         }
         return resolved
+    }
+
+    static func resolve(read: [String: MenuBarSection],
+                        launchedSinceRead: Set<String>,
+                        ignoringDrags: Set<String> = [],
+                        knowsAlwaysHidden: Bool = true,
+                        observed: inout [String: MenuBarSection],
+                        table: inout [String: MenuBarSection]) -> [String: MenuBarSection] {
+        var leftOfArrow: Set<String> = []
+        return resolve(read: read, launchedSinceRead: launchedSinceRead,
+                       ignoringDrags: ignoringDrags, knowsAlwaysHidden: knowsAlwaysHidden,
+                       observed: &observed, observedLeftOfArrow: &leftOfArrow, table: &table)
     }
 
     static func resetAllToVisible(_ table: [String: MenuBarSection]) -> [String: MenuBarSection] {

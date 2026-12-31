@@ -212,15 +212,24 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
     private func list(_ entries: [PinnedSectionsList.Entry], notRunning: Set<String>) -> NSView {
         let captions = MenuBarAppIdentity.captions(for: entries.map { ($0.bundle, $0.name, store.identity(for: $0.bundle).caption) },
                                                    notRunning: notRunning)
-        let group = SettingsGroupView(rows: entries.map { entry in
-            let canRemove = notRunning.contains(entry.bundle)
-            let caption = entry.isNew ? (canRemove ? "Not chosen yet. Not running now.".localized : "Not chosen yet".localized) : captions[entry.bundle]
-            return row(entry, caption: caption, canRemove: canRemove)
-        })
-        let fittingHeight = group.fittingSize.height
-        guard fittingHeight > Self.maxListHeight else { return group }
+        func caption(_ entry: PinnedSectionsList.Entry) -> String? {
+            guard entry.isNew else { return captions[entry.bundle] }
+            return notRunning.contains(entry.bundle) ? "Not chosen yet. Not running now.".localized : "Not chosen yet".localized
+        }
+        // Too many rows to fit at any height are not built just to measure them.
+        if CGFloat(entries.count) * SettingsMetrics.rowMinHeight <= Self.maxListHeight {
+            let group = SettingsGroupView(rows: entries.map { row($0, caption: caption($0), canRemove: notRunning.contains($0.bundle)) })
+            if group.fittingSize.height <= Self.maxListHeight { return group }
+        }
         // Same rows, scrolling inside one card (the scroller stays inside its frame).
-        return SettingsScrollCard(group: group, height: Self.maxListHeight)
+        let plainHeight = SettingsForm.row("X", control: nil).fittingSize.height
+        let captionedHeight = SettingsForm.row("X", caption: "X", control: nil).fittingSize.height
+        let rows = SettingsLazyRows(heights: entries.map { caption($0) == nil ? plainHeight : captionedHeight },
+                                    viewport: Self.maxListHeight) { [weak self] index in
+            let entry = entries[index]
+            return self?.row(entry, caption: caption(entry), canRemove: notRunning.contains(entry.bundle)) ?? NSView()
+        }
+        return SettingsScrollCard(rows: rows, height: Self.maxListHeight)
     }
 
     private func row(_ entry: PinnedSectionsList.Entry, caption: String?, canRemove: Bool) -> NSView {

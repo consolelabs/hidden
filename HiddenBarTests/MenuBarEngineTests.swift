@@ -54,6 +54,19 @@ private final class FakeInventory: MenuBarInventoryProviding {
         pidReads.append(pid)
         completion(itemsByPID[pid] ?? [])
     }
+
+    // Every read of several processes at once, each pid sorted; its pids are in `pidReads` too.
+    var pidBatches: [[pid_t]] = []
+
+    func snapshot(pids: [pid_t], completion: @escaping ([pid_t: [MenuBarInventoryItem]]) -> Void) {
+        pidBatches.append(pids.sorted())
+        var found: [pid_t: [MenuBarInventoryItem]] = [:]
+        for pid in pids.sorted() {
+            pidReads.append(pid)
+            found[pid] = itemsByPID[pid] ?? []
+        }
+        completion(found)
+    }
 }
 
 private final class FakeAssertion: NativeVisibilityAssertion {
@@ -1757,12 +1770,12 @@ final class NativeVisibilityEngineTests: XCTestCase {
     func testAClickAtTheTopEdgeOfTheBarIsAClockClick() {
         let frame = SystemMenuBarClock.clickFrame(item: clockItem, host: clockHost)
         let verdict = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
-                                              location: CGPoint(x: 870, y: 1.5),
+                                              location: CGPoint(x: 870, y: 1.5), landedOnAppWindow: { false },
                                               clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
         XCTAssertEqual(verdict.clock, frame)
         XCTAssertNil(verdict.note, "nothing is dropped")
         let bottom = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: true, nearClockStrip: true,
-                                             location: CGPoint(x: 870, y: 28.5),
+                                             location: CGPoint(x: 870, y: 28.5), landedOnAppWindow: { false },
                                              clockFrames: { [frame] }, panelIsOpen: { false }, isLTR: true)
         XCTAssertEqual(bottom.clock, frame)
         XCTAssertNil(bottom.note)
@@ -2520,9 +2533,18 @@ final class AppsLaunchedWhileHidingTests: XCTestCase {
         let suite = "HiddenBarTests.sectionMemory.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        UserDefaultsSectionMemory(defaults: defaults).sections = ["com.a": .hidden, "com.b": .visible, "com.c": .alwaysHidden]
+        let memory = UserDefaultsSectionMemory(defaults: defaults)
+        memory.sections = ["com.a": .hidden, "com.b": .visible, "com.c": .alwaysHidden]
         XCTAssertEqual(UserDefaultsSectionMemory(defaults: defaults).sections,
                        ["com.a": .hidden, "com.b": .visible, "com.c": .alwaysHidden])
+
+        memory.leftOfArrow = ["com.z", "com.a"]
+        XCTAssertEqual(UserDefaultsSectionMemory(defaults: defaults).leftOfArrow, ["com.a", "com.z"])
+        XCTAssertEqual(defaults.stringArray(forKey: UserDefaultsSectionMemory.leftOfArrowKey), ["com.a", "com.z"])
+
+        memory.leftOfArrow = []
+        XCTAssertEqual(UserDefaultsSectionMemory(defaults: defaults).leftOfArrow, [])
+        XCTAssertNil(defaults.object(forKey: UserDefaultsSectionMemory.leftOfArrowKey))
     }
 }
 
@@ -2576,6 +2598,52 @@ final class PinnedSectionsTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.hidden", "com.visible"])
         visibility.succeed(visibility.requests.count - 1)
         return engine
+    }
+
+    // Given the always-hidden section held while expanded, so a collapse reads nothing
+    // When the user ⌘-drags a visible app left of the arrow and then back right of it (#676)
+    // Then the first drag pins it Hidden and the second restores it to Visible
+    func testDraggingLeftThenRightWithAlwaysHiddenOnRestoresVisible() {
+        let engine = expandedHoldingAlwaysHidden()
+        XCTAssertEqual(table.sections["com.visible"], .visible)
+        XCTAssertEqual(observed.sections["com.visible"], .visible)
+
+        move("com.visible", to: 1120)
+        rearrange.endDrag()
+        XCTAssertEqual(table.sections["com.visible"], .hidden)
+        XCTAssertNil(observed.sections["com.visible"], "exact left section is unknown while AH separator is out")
+        XCTAssertTrue(observed.leftOfArrow.contains("com.visible"), "side left of the arrow is remembered")
+        visibility.succeed(visibility.requests.count - 1)
+
+        move("com.visible", to: 1450)
+        rearrange.endDrag()
+        XCTAssertEqual(table.sections["com.visible"], .visible)
+        XCTAssertEqual(observed.sections["com.visible"], .visible)
+        XCTAssertFalse(observed.leftOfArrow.contains("com.visible"))
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+    }
+
+    // Given Always Hidden on and the bar collapsed
+    // When the user drags a visible app left (it hides), expands, and drags it back right (#676)
+    // Then it returns to Visible and stays shown on the next collapse
+    func testDraggingLeftWhileCollapsedThenBackRightAfterExpandRestoresVisible() {
+        let engine = expandedHoldingAlwaysHidden()
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
+
+        move("com.visible", to: 1120)
+        rearrange.endDrag()
+        XCTAssertEqual(table.sections["com.visible"], .hidden)
+        XCTAssertEqual(visibility.requests.last?.bundles, [own])
+        visibility.succeed(visibility.requests.count - 1)
+
+        engine.expand()
+        XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.hidden", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+
+        move("com.visible", to: 1450)
+        rearrange.endDrag()
+        XCTAssertEqual(table.sections["com.visible"], .visible)
+        XCTAssertEqual(collapse(engine), [own, "com.visible"])
     }
 
     // Given the always-hidden section held while expanded, so a collapse reads nothing
@@ -2949,16 +3017,80 @@ final class PinnedSectionsTests: XCTestCase {
     // Then the full read is not taken for a drag: it stays pinned Hidden (ziniao, 27.2)
     func testALaunchReadWithoutTheAlwaysHiddenBoundaryDoesNotTurnIntoADrag() {
         var observed: [String: MenuBarSection] = [:]
+        var leftOfArrow: Set<String> = []
         var table: [String: MenuBarSection] = [:]
         _ = PinnedSectionResolver.resolve(read: ["app": .hidden], launchedSinceRead: ["app"],
-                                          knowsAlwaysHidden: false, observed: &observed, table: &table)
+                                          knowsAlwaysHidden: false, observed: &observed,
+                                          observedLeftOfArrow: &leftOfArrow, table: &table)
         XCTAssertNil(observed["app"], "left of the arrow, but hidden or always hidden is unknown")
+        XCTAssertEqual(leftOfArrow, ["app"], "the side left of the arrow is still remembered")
         table["app"] = .hidden // Settings › Icons
         let resolved = PinnedSectionResolver.resolve(read: ["app": .alwaysHidden], launchedSinceRead: [],
-                                                     observed: &observed, table: &table)
+                                                     observed: &observed, observedLeftOfArrow: &leftOfArrow,
+                                                     table: &table)
         XCTAssertEqual(resolved["app"], .hidden)
         XCTAssertEqual(table["app"], .hidden)
         XCTAssertEqual(observed["app"], .alwaysHidden, "the full read records where the icon really is")
+        XCTAssertTrue(leftOfArrow.isEmpty, "the full read resolved the exact section")
+    }
+
+    // Given an app read left of the arrow without the always-hidden boundary
+    // When it is later dragged right of the arrow, still without the boundary (#676)
+    // Then crossing back right of the arrow counts as a move and restores Visible,
+    // while a full read finding Always Hidden does not count as a move
+    func testAReadWithoutTheAlwaysHiddenBoundaryTracksLeftThenRightDrag() {
+        var observed: [String: MenuBarSection] = ["app": .visible, "locked": .visible]
+        var leftOfArrow: Set<String> = []
+        var table: [String: MenuBarSection] = ["app": .visible, "locked": .visible]
+
+        // Drag both left of the arrow without the always-hidden boundary.
+        _ = PinnedSectionResolver.resolve(read: ["app": .hidden, "locked": .hidden], launchedSinceRead: [],
+                                          ignoringDrags: ["locked"], knowsAlwaysHidden: false,
+                                          observed: &observed, observedLeftOfArrow: &leftOfArrow, table: &table)
+        XCTAssertEqual(table, ["app": .hidden, "locked": .visible])
+        XCTAssertTrue(observed.isEmpty)
+        XCTAssertEqual(leftOfArrow, ["app", "locked"])
+
+        // Drag both back right of the arrow without the always-hidden boundary.
+        _ = PinnedSectionResolver.resolve(read: ["app": .visible, "locked": .visible], launchedSinceRead: [],
+                                          ignoringDrags: ["locked"], knowsAlwaysHidden: false,
+                                          observed: &observed, observedLeftOfArrow: &leftOfArrow, table: &table)
+        XCTAssertEqual(table, ["app": .visible, "locked": .visible])
+        XCTAssertEqual(observed, ["app": .visible, "locked": .visible])
+        XCTAssertTrue(leftOfArrow.isEmpty)
+
+        // Drag left again, then take a full read finding it in Always Hidden: still stays Hidden.
+        _ = PinnedSectionResolver.resolve(read: ["app": .hidden], launchedSinceRead: [],
+                                          knowsAlwaysHidden: false, observed: &observed,
+                                          observedLeftOfArrow: &leftOfArrow, table: &table)
+        XCTAssertEqual(table["app"], .hidden)
+        XCTAssertEqual(leftOfArrow, ["app"])
+        _ = PinnedSectionResolver.resolve(read: ["app": .alwaysHidden], launchedSinceRead: [],
+                                          knowsAlwaysHidden: true, observed: &observed,
+                                          observedLeftOfArrow: &leftOfArrow, table: &table)
+        XCTAssertEqual(table["app"], .hidden, "unknown left side refining to always hidden is not a drag")
+        XCTAssertEqual(observed["app"], .alwaysHidden)
+        XCTAssertTrue(leftOfArrow.isEmpty)
+    }
+
+    // Given an app that launched left of the arrow and was pinned Hidden in Settings
+    // When the user drags it right of the arrow before any full read
+    // Then it becomes Visible
+    func testALaunchReadLeftOfArrowStillCountsADragBackRight() {
+        var observed: [String: MenuBarSection] = [:]
+        var leftOfArrow: Set<String> = []
+        var table: [String: MenuBarSection] = [:]
+        _ = PinnedSectionResolver.resolve(read: ["app": .hidden], launchedSinceRead: ["app"],
+                                          knowsAlwaysHidden: false, observed: &observed,
+                                          observedLeftOfArrow: &leftOfArrow, table: &table)
+        table["app"] = .hidden
+        let resolved = PinnedSectionResolver.resolve(read: ["app": .visible], launchedSinceRead: [],
+                                                     knowsAlwaysHidden: false, observed: &observed,
+                                                     observedLeftOfArrow: &leftOfArrow, table: &table)
+        XCTAssertEqual(resolved["app"], .visible)
+        XCTAssertEqual(table["app"], .visible)
+        XCTAssertEqual(observed["app"], .visible)
+        XCTAssertTrue(leftOfArrow.isEmpty)
     }
 
     // A read without the always-hidden boundary keeps an observed section left
@@ -2966,15 +3098,19 @@ final class PinnedSectionsTests: XCTestCase {
     func testAReadWithoutTheAlwaysHiddenBoundaryOnlySeesTheArrowSide() {
         var observed: [String: MenuBarSection] = ["always": .alwaysHidden, "hidden": .hidden,
                                                   "dragged": .visible, "draggedPinnedAlways": .visible, "right": .visible]
+        var leftOfArrow: Set<String> = []
         var table: [String: MenuBarSection] = ["always": .hidden, "hidden": .alwaysHidden,
                                                "dragged": .visible, "draggedPinnedAlways": .alwaysHidden, "right": .hidden]
         let resolved = PinnedSectionResolver.resolve(
             read: ["always": .hidden, "hidden": .hidden, "dragged": .hidden, "draggedPinnedAlways": .hidden, "right": .visible],
-            launchedSinceRead: [], knowsAlwaysHidden: false, observed: &observed, table: &table)
+            launchedSinceRead: [], knowsAlwaysHidden: false, observed: &observed,
+            observedLeftOfArrow: &leftOfArrow, table: &table)
         XCTAssertEqual(resolved, ["always": .hidden, "hidden": .alwaysHidden, "dragged": .hidden,
                                   "draggedPinnedAlways": .alwaysHidden, "right": .hidden])
         XCTAssertEqual(observed, ["always": .alwaysHidden, "hidden": .hidden, "right": .visible],
                        "a move left of the arrow leaves the section unknown until a full read")
+        XCTAssertEqual(leftOfArrow, ["dragged", "draggedPinnedAlways"],
+                       "the side left of the arrow is remembered for apps that moved left")
     }
 
     func testResolverKeepsTheSectionOfAnAppIgnoringDrags() {
@@ -3396,6 +3532,31 @@ final class AccessibilityInventoryRetryTests: XCTestCase {
             return []
         })
         XCTAssertEqual(calls, 4)
+    }
+}
+
+// MARK: - The owner of an item MenuBarAgent draws
+
+// Real Accessibility elements: making one and asking it for its process needs no
+// permission and no running app. They answer no attribute, so an owner picked by
+// the child's role (AXButton in the active bar, AXApplication in others) finds nothing here.
+final class MenuBarAgentItemsTests: XCTestCase {
+    private let agent = AXUIElementCreateApplication(99_990)
+    private let app = AXUIElementCreateApplication(99_991)
+
+    // Given an item with a child from the app's process
+    // When its owner is picked
+    // Then it is the app, whatever the child says it is
+    func testAChildFromAnotherProcessNamesTheOwner() {
+        XCTAssertEqual(MenuBarAgentItems.owner(of: agent, children: [app]), 99_991)
+        XCTAssertEqual(MenuBarAgentItems.owner(of: agent, children: [agent, app]), 99_991,
+                       "a view of MenuBarAgent before it does not hide it")
+    }
+
+    // macOS's own extras: MenuBarAgent draws the item and the view in it.
+    func testAnItemWithOnlyMenuBarAgentsOwnChildrenHasNoOwner() {
+        XCTAssertNil(MenuBarAgentItems.owner(of: agent, children: [agent]))
+        XCTAssertNil(MenuBarAgentItems.owner(of: agent, children: []))
     }
 }
 
@@ -4860,6 +5021,7 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
     private var table: InMemorySectionMemory!
     private var time: ManualTime!
     private var launchReads: [(layout: MenuBarLayout, inventory: [MenuBarInventoryItem])] = []
+    private var newlyHidden: [String] = []
 
     override func setUp() {
         super.setUp()
@@ -4871,20 +5033,24 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         table = InMemorySectionMemory()
         time = ManualTime()
         launchReads = []
+        newlyHidden = []
     }
 
     // Pinned sections with an always-hidden app: collapsed once, then expanded, so
     // the restriction stays held and a collapse never reads the bar again.
-    private func heldEngine() -> NativeVisibilityEngine {
+    // `newAppSection`: the Settings default for new icons (Show It by default).
+    private func heldEngine(newAppSection: MenuBarSection = PinnedSectionResolver.newAppSection) -> NativeVisibilityEngine {
         table.sections = ["com.always": .alwaysHidden]
         let items = self.items!
         let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility, clock: FakeClock(),
                                             ownBundleIdentifier: own,
                                             itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
                                             displays: { [mainDisplay] }, isLTR: { true },
-                                            sectionMemory: observed, pinnedSections: table, pinsSections: { true })
+                                            sectionMemory: observed, pinnedSections: table, pinsSections: { true },
+                                            newAppSection: { newAppSection })
         engine.scheduleLaunchRead = { [unowned self] in time.after($0, $1) }
         engine.onLaunchRead = { [unowned self] layout, inventory in launchReads.append((layout, inventory)) }
+        engine.onNewAppHidden = { [unowned self] in newlyHidden.append($0) }
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         engine.collapse { _ in }
         visibility.succeed(visibility.requests.count - 1)
@@ -4906,18 +5072,19 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         visibility.succeed(visibility.requests.count - 1)
         XCTAssertEqual(visibility.requests.last?.bundles, [own, "com.hidden", "com.new", "com.visible"], "allowed at once")
 
-        time.advance(to: 1)
-        XCTAssertEqual(inventory.pidReads, [4242], "first read, one second after the start")
+        time.advance(to: 2)
+        XCTAssertEqual(inventory.pidReads, [4242], "first read, two seconds after the start")
         XCTAssertNil(table.sections["com.new"], "nothing listed yet")
 
         // macOS puts a new icon far left; it must not count as the user's choice.
         inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
-        time.advance(to: 3)
-        XCTAssertEqual(inventory.pidReads, [4242, 4242], "retried three seconds after the start")
+        time.advance(to: 4)
+        XCTAssertEqual(inventory.pidReads, [4242, 4242], "retried two seconds later")
         XCTAssertEqual(table.sections["com.new"], .visible)
         XCTAssertEqual(launchReads.count, 1)
         XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .visible])
         XCTAssertEqual(launchReads.first?.inventory.map(\.bundleIdentifier), ["com.new"])
+        XCTAssertTrue(newlyHidden.isEmpty, "Show It hides nothing")
         wait(for: [posted], timeout: 0)
 
         time.advance(to: 30)
@@ -4926,17 +5093,77 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
     }
 
     // Given a launched app that never lists an item
-    // When every read (up to 450 s after the start) comes back empty
+    // When every read (every 2 s for a minute, then every 6 s, up to 450 s after the start) comes back empty
     // Then it stops there
     func testTheReadsAreBounded() {
         let engine = heldEngine()
         engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
         visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 60)
+        let early = Int(NativeVisibilityEngine.launchReadFastPeriod / NativeVisibilityEngine.launchReadInterval)
+        XCTAssertEqual(inventory.pidReads.count, early, "every two seconds in the first minute")
+        time.advance(to: NativeVisibilityEngine.launchReadLimit)
+        let late = Int((NativeVisibilityEngine.launchReadLimit - NativeVisibilityEngine.launchReadFastPeriod)
+            / NativeVisibilityEngine.launchReadLateInterval)
+        XCTAssertEqual(inventory.pidReads.count, early + late, "then every six seconds")
         time.advance(to: 900)
-        XCTAssertEqual(inventory.pidReads.count, NativeVisibilityEngine.launchReadWaits.count)
-        XCTAssertEqual(NativeVisibilityEngine.launchReadWaits.reduce(0, +), 450)
+        XCTAssertEqual(inventory.pidReads.count, early + late, "none after 450 s")
+        XCTAssertEqual(NativeVisibilityEngine.launchReadLimit, 450)
         XCTAssertTrue(launchReads.isEmpty)
         XCTAssertNil(table.sections["com.new"])
+    }
+
+    // Given a collapsed bar that holds a restriction and Hide It as the default for new icons
+    // When an app that has no pinned section starts and a read finds its icon
+    // Then it is pinned Hidden, reported as a new hidden icon, and the restriction no longer allows it
+    func testHideItHidesALaunchedAppOnceItsIconIsFound() {
+        let engine = heldEngine(newAppSection: .hidden)
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+
+        engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertTrue(visibility.requests.last?.bundles.contains("com.new") ?? false,
+                      "shown until its icon is found, so an app without one is never in the way")
+
+        inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
+        time.advance(to: 2)
+        XCTAssertEqual(table.sections["com.new"], .hidden)
+        XCTAssertEqual(newlyHidden, ["com.new"])
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.new"), false, "hidden at once")
+
+        // A relaunch is no new icon: the table knows it now.
+        engine.applicationTerminated("com.new")
+        engine.applicationLaunched("com.new", pid: 4343, bundleURL: appURL)
+        time.advance(to: 30)
+        XCTAssertEqual(newlyHidden, ["com.new"])
+    }
+
+    // Given several apps that start together
+    // When they are waited for
+    // Then each tick reads them all at once, and each one leaves the read once found
+    func testAppsThatStartTogetherAreReadTogether() {
+        let engine = heldEngine(newAppSection: .hidden)
+        engine.applicationLaunched("com.a", pid: 11, bundleURL: URL(fileURLWithPath: "/Applications/A.app"))
+        engine.applicationLaunched("com.b", pid: 12, bundleURL: URL(fileURLWithPath: "/Applications/B.app"))
+        settleSwaps()
+        inventory.itemsByPID[11] = [item("com.a", x: 1100)]
+        time.advance(to: 2)
+        XCTAssertEqual(inventory.pidBatches, [[11, 12]], "one read for both")
+        XCTAssertEqual(newlyHidden, ["com.a"])
+        settleSwaps()
+        time.advance(to: 4)
+        XCTAssertEqual(inventory.pidBatches, [[11, 12], [12]], "the one found is not read again")
+    }
+
+    // Lands every swap, also the ones a landing swap asks for.
+    private func settleSwaps() {
+        var landed = -1
+        while visibility.requests.count - 1 > landed {
+            landed = visibility.requests.count - 1
+            visibility.succeed(landed)
+        }
     }
 
     // Given an app that puts its icon up 80 s after it started (it signs in first)
@@ -5021,7 +5248,7 @@ final class LaunchedAppDiscoveryTests: XCTestCase {
         engine.applicationLaunched("com.new", pid: 4242, bundleURL: appURL)
         visibility.succeed(visibility.requests.count - 1)
         inventory.itemsByPID[4242] = [item("com.new", x: 1100)]
-        time.advance(to: 1)
+        time.advance(to: 2)
         XCTAssertEqual(inventory.pidReads, [4242])
         XCTAssertEqual(launchReads.first?.layout.sections, ["com.new": .visible], "recorded, still shown")
         XCTAssertTrue(visibility.requests.last?.bundles.contains("com.new") ?? false, "the swap that follows keeps it allowed")
@@ -5223,7 +5450,8 @@ final class ClockClickReplayTests: XCTestCase {
         func verdict(modifiers: Bool = false, inBar: Bool = true, near: Bool = true, at x: CGFloat = 1850, y: CGFloat = 12,
                      frames: [CGRect]? = nil, panelOpen: Bool = false) -> (clock: CGRect?, note: ClockClickNote?) {
             return ClockMouseDown.evaluate(modifiersBlock: modifiers, inMenuBar: inBar, nearClockStrip: near,
-                                           location: CGPoint(x: x, y: y), clockFrames: { frames ?? [clockFrame] },
+                                           location: CGPoint(x: x, y: y), landedOnAppWindow: { false },
+                                           clockFrames: { frames ?? [clockFrame] },
                                            panelIsOpen: { panelOpen }, isLTR: true)
         }
         XCTAssertEqual(verdict().clock, clockFrame)
@@ -5246,6 +5474,45 @@ final class ClockClickReplayTests: XCTestCase {
         XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: true))
         XCTAssertTrue(SystemMenuBarClock.isWithinClockReach(x: 100, screenMinX: 0, screenMaxX: 2000, isLTR: false), "mirrored: the clock is on the left")
         XCTAssertFalse(SystemMenuBarClock.isWithinClockReach(x: 1900, screenMinX: 0, screenMaxX: 2000, isLTR: false))
+    }
+
+    // Issue #677: macOS 27.2.1 keeps the 30 pt gap in `visibleFrame` in full screen, so
+    // a click in the strip still reads as in the menu bar. The window that took it tells.
+    func testFullScreenClickOnAppWindowIsNotAClockClick() {
+        let clock = CGRect(x: 1400, y: 0, width: 112, height: 30)
+
+        func verdict(windowLayer: Int?) -> (clock: CGRect?, note: ClockClickNote?, readClocks: Bool) {
+            var readClocks = false
+            let result = ClockMouseDown.evaluate(
+                modifiersBlock: false,
+                inMenuBar: true, nearClockStrip: true,
+                location: CGPoint(x: 1450, y: 12),
+                landedOnAppWindow: { SystemMenuBarClock.landedOnAppWindow(7, layerOf: { _ in windowLayer }) },
+                clockFrames: { readClocks = true; return [clock] },
+                panelIsOpen: { false },
+                isLTR: true)
+            return (result.clock, result.note, readClocks)
+        }
+
+        // Bar hidden: the app's window at layer 0 took the click.
+        let hidden = verdict(windowLayer: 0)
+        XCTAssertNil(hidden.clock)
+        XCTAssertNil(hidden.note, "not a click just outside the strip")
+        XCTAssertFalse(hidden.readClocks)
+
+        // Bar slid down, or a window the list does not know: still the clock's.
+        XCTAssertEqual(verdict(windowLayer: 24).clock, clock)
+        XCTAssertEqual(verdict(windowLayer: nil).clock, clock)
+        XCTAssertFalse(SystemMenuBarClock.landedOnAppWindow(0, layerOf: { _ in 0 }))
+        XCTAssertFalse(SystemMenuBarClock.landedOnAppWindow(-1, layerOf: { _ in 0 }))
+    }
+
+    // Just below the strip every click lands on an app's window; the note stays.
+    func testClickBelowTheStripStillLeavesANote() {
+        let result = ClockMouseDown.evaluate(modifiersBlock: false, inMenuBar: false, nearClockStrip: true,
+                                             location: CGPoint(x: 1450, y: 40), landedOnAppWindow: { true },
+                                             clockFrames: { [] }, panelIsOpen: { false }, isLTR: true)
+        XCTAssertEqual(result.note, .outsideMenuBar)
     }
 
     func testEveryNoteHasItsOwnLineAndRepeatsAreThrottled() {

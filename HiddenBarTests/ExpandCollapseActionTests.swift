@@ -223,6 +223,45 @@ final class FullBarDeactivationTests: XCTestCase {
         XCTAssertFalse(waits(CGPoint(x: 1300, y: 1190), []))
         XCTAssertFalse(waits(CGPoint(x: 1300, y: 1190), [selfHiding(mainFrame)], barHeight: 0))
     }
+
+    // MARK: whether the bar over a status item is on screen
+
+    // A status item in the bar of `frame`, 24 points high.
+    private func item(in frame: CGRect, x: CGFloat = 1500) -> CGRect {
+        CGRect(x: frame.minX + x, y: frame.maxY - 24, width: 30, height: 24)
+    }
+
+    private func shown(_ item: CGRect, pointer: CGPoint, _ screens: [Screen], barHeight: CGFloat = 24) -> Bool {
+        FullBarActivation.isBarShown(over: item, pointer: pointer, screens: screens, barHeight: barHeight)
+    }
+
+    func testABarThatStaysOnScreenIsShownWhereverThePointerIs() {
+        let screens = [barReserved(mainFrame)]
+        XCTAssertTrue(shown(item(in: mainFrame), pointer: CGPoint(x: 300, y: 1190), screens))
+        XCTAssertTrue(shown(item(in: mainFrame), pointer: CGPoint(x: 300, y: 200), screens))
+    }
+
+    func testABarThatHidesItselfIsShownOnlyWhileThePointerIsInIt() {
+        let screens = [selfHiding(mainFrame)]
+        XCTAssertTrue(shown(item(in: mainFrame), pointer: CGPoint(x: 300, y: 1190), screens))
+        XCTAssertTrue(shown(item(in: mainFrame), pointer: CGPoint(x: 300, y: 1200), screens), "the very top row")
+        XCTAssertFalse(shown(item(in: mainFrame), pointer: CGPoint(x: 300, y: 1100), screens))
+    }
+
+    func testAPointerInAnotherScreensBarDoesNotShowThisOne() {
+        let screens = [selfHiding(mainFrame), selfHiding(sideFrame)]
+        let pointer = CGPoint(x: 3000, y: sideFrame.maxY - 5)
+        XCTAssertTrue(shown(item(in: sideFrame), pointer: pointer, screens))
+        XCTAssertFalse(shown(item(in: mainFrame), pointer: pointer, screens))
+    }
+
+    func testAnItemOutsideEveryBarIsNotShown() {
+        let screens = [barReserved(mainFrame)]
+        let pointer = CGPoint(x: 300, y: 1190)
+        XCTAssertFalse(shown(item(in: mainFrame).offsetBy(dx: 0, dy: -300), pointer: pointer, screens), "below the bar")
+        XCTAssertFalse(shown(item(in: mainFrame).offsetBy(dx: -5000, dy: 0), pointer: pointer, screens), "off screen")
+        XCTAssertFalse(shown(item(in: mainFrame), pointer: pointer, []))
+    }
 }
 
 final class DoublePressDetectorTests: XCTestCase {

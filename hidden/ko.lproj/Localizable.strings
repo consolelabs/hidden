@@ -333,3 +333,4 @@
 "Settings restored: %d" = "복원한 설정: %d개";
 "macOS blocks hiding on this version" = "이 macOS 버전에서는 숨기기가 차단됩니다";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "이 macOS 버전은 Hidden Bar가 메뉴 막대 아이콘을 숨기지 못하게 막으므로 모든 아이콘이 계속 표시됩니다. 설정은 그대로 유지됩니다.";
+"New icons hidden: %d" = "숨긴 새 아이콘: %d개";

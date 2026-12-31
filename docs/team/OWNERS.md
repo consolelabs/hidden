@@ -19,6 +19,8 @@
 | `scripts/check-no-tenant-leak.sh` | Deprecated wrapper for `scripts/check-no-private-data.sh`: prints a warning, then runs it | @tieubao | |
 | `scripts/check-owners.sh` | Fail when a script, hook, or workflow has no owner row | @tieubao | |
 | `scripts/check.sh` | Local pre-push check: owners, secret scan, private-data leak, doc gate, and PR shape | @tieubao | |
+| `scripts/ci-summary.sh` | Say if a change touches the app, and judge a run of `ci.yml` | @tieubao | |
+| `scripts/test-ci-summary.sh` | Self-test of ci-summary.sh | @tieubao | |
 | `scripts/doc-gate.sh` | Doc freshness gate of a PR: runs `repokit doc-check --changed` over the diff when a trusted repokit is on PATH, else skips | @tieubao | |
 | `scripts/doctor.sh` | Check local git, bash, gh, git hooks path, and hook exec bits; `--fix` enables hooks | @tieubao | |
 | `scripts/negative-control.sh` | Negative control runner: test, break, require red, restore, require green | @tieubao | |
@@ -33,6 +35,7 @@
 
 | Path | What it does | Owner | Sponsor |
 |---|---|---|---|
+| `scripts/app-memory` | Print footprint and CPU of a built app copy | @tieubao | |
 | `scripts/asc-release.py` | App Store Connect metadata and submission helper | @tieubao | |
 | `scripts/hb-cmd` | Local CLI helper for interacting with Hidden Bar during testing | @tieubao | |
 | `scripts/install-local.sh` | Build and install a local Hidden Bar copy for manual verification | @tieubao | |
@@ -41,6 +44,7 @@
 | `scripts/release-helper.swift` | Swift helper used during Direct release packaging and appcast generation | @tieubao | |
 | `scripts/release-mas.sh` | Build and package Mac App Store archive | @tieubao | |
 | `scripts/release.sh` | Build, sign, notarize, and archive Direct release | @tieubao | |
+| `scripts/size-budget` | Fail a build over its size budget | @tieubao | |
 | `scripts/test-asc-release.py` | Unit tests for `scripts/asc-release.py` | @tieubao | |
 | `scripts/test-install-local.sh` | Tests for `scripts/install-local.sh` | @tieubao | |
 | `scripts/test-pr-proof-check.sh` | Tests for `scripts/pr-proof-check.sh` | @tieubao | |
@@ -82,7 +86,9 @@
 
 | Path | What it does | Owner | Sponsor |
 |---|---|---|---|
-| `.github/workflows/ci.yml` | Build and test both Xcode schemes (Direct and App Store) on GitHub-hosted runners | @tieubao | |
+| `.github/workflows/ci.yml` | Build and test both Xcode schemes (Direct and App Store) on GitHub-hosted runners, when the app changed. "Build and test both schemes" always reports | @tieubao | |
 | `.github/workflows/pr-proof.yml` | Run `scripts/pr-proof-check.sh` on pull requests targeting `develop` | @tieubao | |
 | `.github/workflows/repokit-docs.yml` | Reconcile roadmap rows with issue state and run doc precheck on schedule or dispatch | @tieubao | |
-| `.github/workflows/repokit.yml` | Run base-branch `pr-checks` (plus compat `pr-shape`), doc gate, owners, secret, and private-data scans on `pull_request_target` | @tieubao | |
+| `.github/workflows/site-deploy.yml` | Upload the website to Cloudflare Pages and check it, started by hand from `develop` | @tieubao | |
+| `.github/workflows/site-test.yml` | Test the website for a pull request that changes it | @tieubao | |
+| `.github/workflows/repokit.yml` | Judge each pull request on `pull_request_target` with the settings of the base branch: shape, doc gate, owners, secrets, and private data | @tieubao | |
