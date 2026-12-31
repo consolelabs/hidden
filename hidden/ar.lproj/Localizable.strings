@@ -84,6 +84,7 @@
 "Could not update the login item" = "تعذّر تحديث عنصر تسجيل الدخول";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "تحقق من إعدادات النظام > عام > عناصر تسجيل الدخول وتأكد من السماح لـ Hidden Bar.";
 "Hide icons again" = "إخفاء الأيقونات مجددًا";
+"Hide icons when you click elsewhere" = "إخفاء الأيقونات عند النقر في مكان آخر";
 "Never" = "أبدًا";
 "After %d seconds" = "بعد %d ثانية";
 "After 1 minute" = "بعد دقيقة واحدة";

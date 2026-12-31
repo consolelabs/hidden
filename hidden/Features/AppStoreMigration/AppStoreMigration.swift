@@ -56,6 +56,7 @@ enum AppStoreSettingsImport {
         UserDefaults.Key.stealthExpandIconEnabled: .number,
         UserDefaults.Key.arrowStyle: .string,
         UserDefaults.Key.hoverToExpand: .number,
+        UserDefaults.Key.hideOnClickElsewhere: .number,
         UserDefaults.Key.revealOnScrollEnabled: .number,
         UserDefaults.Key.revealOnEmptyClickEnabled: .number,
         UserDefaults.Key.revealOnShakeEnabled: .number,

@@ -83,6 +83,7 @@
 "Could not update the login item" = "Не вдалося оновити елемент входу";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Перевірте Системні налаштування > Загальні > Елементи входу й переконайтеся, що Hidden Bar дозволено.";
 "Hide icons again" = "Знову приховувати піктограми";
+"Hide icons when you click elsewhere" = "Ховати піктограми, коли ви клацаєте деінде";
 "Never" = "Ніколи";
 "After %d seconds" = "Через %d с";
 "After 1 minute" = "Через 1 хвилину";

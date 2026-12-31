@@ -159,6 +159,18 @@ enum Preferences {
         seconds(forKey: UserDefaults.Key.collapseWhenPointerLeavesDelay, default: 0)
     }
 
+    // A click off the menu bar, or on empty space in it, hides the icons however
+    // they were shown.
+    static var hideOnClickElsewhere: Bool {
+        get {
+            AppDefaults.store.bool(forKey: UserDefaults.Key.hideOnClickElsewhere)
+        }
+        set {
+            AppDefaults.store.set(newValue, forKey: UserDefaults.Key.hideOnClickElsewhere)
+            NotificationCenter.default.post(Notification(name: .prefsChanged))
+        }
+    }
+
     // A stored number of seconds from 0 to 5; anything else reads as the default.
     private static func seconds(forKey key: String, default fallback: TimeInterval) -> TimeInterval {
         guard let value = AppDefaults.store.object(forKey: key) as? NSNumber else { return fallback }

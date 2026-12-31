@@ -82,6 +82,7 @@
 "Could not update the login item" = "ログイン項目を更新できませんでした";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "システム設定 > 一般 > ログイン項目 を開き、Hidden Bar が許可されていることを確認してください。";
 "Hide icons again" = "もう一度非表示にする";
+"Hide icons when you click elsewhere" = "ほかの場所をクリックしたらアイコンを隠す";
 "Never" = "しない";
 "After %d seconds" = "%d 秒後";
 "After 1 minute" = "1 分後";

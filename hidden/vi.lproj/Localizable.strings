@@ -83,6 +83,7 @@ Các bước xem biểu tượng luôn ẩn:
 "Could not update the login item" = "Không thể cập nhật mục đăng nhập";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Hãy kiểm tra Cài đặt Hệ thống > Cài đặt chung > Mục đăng nhập và đảm bảo Hidden Bar được cho phép.";
 "Hide icons again" = "Ẩn lại biểu tượng";
+"Hide icons when you click elsewhere" = "Ẩn biểu tượng khi bạn nhấp vào chỗ khác";
 "Never" = "Không bao giờ";
 "After %d seconds" = "Sau %d giây";
 "After 1 minute" = "Sau 1 phút";

@@ -110,6 +110,7 @@
 "Could not update the login item" = "로그인 항목을 바꾸지 못했습니다";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "시스템 설정 > 일반 > 로그인 항목에서 Hidden Bar가 허용되어 있는지 확인하세요.";
 "Hide icons again" = "아이콘 다시 숨기기";
+"Hide icons when you click elsewhere" = "다른 곳을 클릭하면 아이콘 가리기";
 "Never" = "안 함";
 "After %d seconds" = "%d초 후";
 "After 1 minute" = "1분 후";

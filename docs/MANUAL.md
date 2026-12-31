@@ -83,6 +83,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | General | Open Hidden Bar at login: login item via System Settings (macOS 13+ `SMAppService`) | `isAutoStart` |
 | General | Show this window when Hidden Bar opens (on by default): when you open the app, not when macOS opens it at login | `isShowPreferences` |
 | General | Hide icons again: Never, or after 5 s to 1 min | `isAutoHide`, `numberOfSecondForAutoHide` |
+| General | Hide icons when you click elsewhere (off by default) | `hideOnClickElsewhere` |
 | General | Always-hidden section: a second zone revealed by Option-clicking the arrow | `alwaysHiddenSectionEnabled` |
 | General | Keyboard shortcut: system-wide expand/collapse (F-keys display as F18, not Fn18) | `globalKey` |
 | General (macOS 27, direct) | Find a hidden icon: shortcut that opens a search under the arrow; unset means only the menu of the arrow opens it | `findHiddenIconShortcut` |
@@ -139,6 +140,10 @@ Settings > General > "Also show hidden icons when you" groups every way to show 
 - **Shake the pointer at the top of the screen** (`revealOnShakeEnabled`): three quick side-to-side reversals within 0.6 seconds, each at least 12 points wide, inside the menu bar. Window drags do not count; there is no menu bar to shake in a full-screen app until it slides down.
 
 Clicking anywhere off the menu bar hides the icons that a gesture revealed (the same auto-collapse path waits while Settings or a popup is open); they also hide after the "Hide icons again" delay. A gesture does nothing while the bar is already expanded or Hidden Bar's own menu is open. Thresholds live in `RevealTuning` (`RevealGestures.swift`). Debug builds count each gesture (`revealTriggerCounts` in the `dump-state` output) and accept `reveal-sim scroll|scroll-up|click|shake`.
+
+## Hide icons when you click elsewhere
+
+A click on the desktop or in another window hides the icons, however they were shown. So does a click on empty space in the menu bar, where Hidden Bar can tell it from an icon. That needs the Accessibility permission: the App Store build cannot do it, and on macOS 26 and earlier it works only if you have allowed it. It is also off while "Rest the pointer on the menu bar" is on, because the icons would come straight back. A click hides nothing while a menu or popover of an icon is open, in presentation mode, or after a microphone or camera turning on showed the icons.
 
 ## Find a hidden icon
 

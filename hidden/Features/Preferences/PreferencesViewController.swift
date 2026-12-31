@@ -74,11 +74,15 @@ class PreferencesViewController: SettingsPaneController {
                                      write: { Preferences.isShowPreference = $0 })
         let hover = boundSwitch(UserDefaults.Key.hoverToExpand, read: { Preferences.hoverToExpand },
                                 write: { Preferences.hoverToExpand = $0 })
+        let clickElsewhere = boundSwitch(UserDefaults.Key.hideOnClickElsewhere, read: { Preferences.hideOnClickElsewhere },
+                                         write: { Preferences.hideOnClickElsewhere = $0 })
         // One group for everything you set once; the preview above names it.
         var everydayRows = [
             SettingsForm.row("Open Hidden Bar at login".localized, control: login),
             SettingsForm.row("Show this window when Hidden Bar opens".localized, control: showWindow),
             SettingsForm.row("Hide icons again".localized, control: autoHidePopup),
+            SettingsForm.row("Hide icons when you click elsewhere".localized,
+                             caption: "Waits while a menu from an icon is open.".localized, control: clickElsewhere),
             SettingsForm.row("Always-hidden section".localized,
                              caption: "A second group, left of the hidden icons, that stays hidden when you click the arrow.".localized,
                              control: alwaysHiddenControls),

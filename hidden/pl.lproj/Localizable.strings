@@ -83,6 +83,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Could not update the login item" = "Nie udało się zaktualizować elementu otwieranego podczas logowania";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Sprawdź Ustawienia systemowe > Ogólne > Rzeczy otwierane podczas logowania i upewnij się, że Hidden Bar jest dozwolony.";
 "Hide icons again" = "Ukryj ikony ponownie";
+"Hide icons when you click elsewhere" = "Ukryj ikony po kliknięciu gdzie indziej";
 "Never" = "Nigdy";
 "After %d seconds" = "Po %d s";
 "After 1 minute" = "Po 1 minucie";

@@ -52,6 +52,13 @@ struct RevealHost {
     /// A click off the menu bar: collapse through the auto-collapse path, which
     /// waits while Preferences or a popup is open.
     var hideOffMenuBar: () -> Void
+    /// The setting "Hide icons when you click elsewhere".
+    var hidesOnClickElsewhere: () -> Bool = { false }
+    /// A popup is open or was clicked (the window number), or the app itself showed
+    /// the icons: such a click hides nothing.
+    var holdsBar: (Int) -> Bool = { _ in false }
+    /// Resting the pointer on the bar shows the icons, so after a click on the bar they would come straight back.
+    var showsOnHover: () -> Bool = { false }
 }
 
 /// Shows the hidden icons for a scroll, a click on empty menu bar space or a
@@ -76,7 +83,7 @@ final class RevealController {
     private var shakeDetector = ShakeDetector()
 
     /// Set while the icons shown by a gesture are still out; a click off the
-    /// menu bar hides them only then, so the arrow's own behaviour is untouched.
+    /// menu bar hides them only then, unless `hidesOnClickElsewhere` is on.
     private(set) var revealedByGesture = false
     /// How often each gesture fired, so Debug builds can tune the thresholds.
     private(set) var triggerCounts: [RevealTrigger: Int] = [:]
@@ -108,7 +115,8 @@ final class RevealController {
     // MARK: monitors
 
     /// Installs or removes each monitor to match the prefs. The mouse-down
-    /// monitor also lives while a gesture's icons are out, to hide them again.
+    /// monitor also lives while a gesture's icons are out, to hide them again,
+    /// and while `hidesOnClickElsewhere` is on.
     func sync() {
         update(&scrollMonitor, wanted: isEnabled(.scroll), mask: .scrollWheel) { [weak self] event in
             self?.ingestScroll(deltaY: Self.contentDeltaY(of: event), time: event.timestamp,
@@ -117,8 +125,10 @@ final class RevealController {
         update(&moveMonitor, wanted: isEnabled(.shake), mask: .mouseMoved) { [weak self] event in
             self?.ingestMouseMoved(at: NSEvent.mouseLocation, time: event.timestamp)
         }
-        update(&mouseDownMonitor, wanted: isEnabled(.click) || revealedByGesture, mask: .leftMouseDown) { [weak self] event in
-            self?.ingestMouseDown(at: NSEvent.mouseLocation, windowNumber: event.windowNumber)
+        update(&mouseDownMonitor, wanted: isEnabled(.click) || revealedByGesture || host.hidesOnClickElsewhere(),
+               mask: .leftMouseDown) { [weak self] event in
+            self?.ingestMouseDown(at: NSEvent.mouseLocation, windowNumber: event.windowNumber, clickCount: event.clickCount,
+                                  withCommand: event.modifierFlags.contains(.command))
         }
         if !isEnabled(.scroll) { scrollDetector.reset() }
         if !isEnabled(.shake) { shakeDetector.reset() }
@@ -176,10 +186,27 @@ final class RevealController {
         return (owner, layer)
     }
 
-    func ingestMouseDown(at point: CGPoint, windowNumber: Int = 0) {
+    func ingestMouseDown(at point: CGPoint, windowNumber: Int = 0, clickCount: Int = 1, withCommand: Bool = false) {
         let inBand = MenuBarBand.contains(point, in: screens())
+        // Read at the press: the click itself may close the popup that holds the bar.
+        let hidesElsewhere = !host.isCollapsed() && host.hidesOnClickElsewhere() && !isSuspended()
+            && !host.isOwnMenuOpen() && !host.holdsBar(windowNumber)
+        // A window at the level of the menu bar's items: a popover pulled loose from the bar, which
+        // `holdsBar` misses, or on macOS 26 an icon, which Accessibility calls empty space while its app is slow.
+        if hidesElsewhere, let id = CGWindowID(exactly: windowNumber), id != kCGNullWindowID,
+           let target = windowInfo(id), target.layer >= NSWindow.Level.statusBar.rawValue { return }
         if inBand {
-            guard isEnabled(.click), !isSuspended(), !MenuBarBand.isInNotch(point, in: screens()) else { return }
+            guard !isSuspended(), !MenuBarBand.isInNotch(point, in: screens()) else { return }
+            // The second press of a double click must not undo the first; ⌘ starts a drag of an icon.
+            if host.hidesOnClickElsewhere(), clickCount > 1 || withCommand { return }
+            if hidesElsewhere {
+                guard !host.showsOnHover() else { return }
+                resolveTarget(at: point) { [weak self] target in
+                    if target == .emptySpace { self?.host.hideOffMenuBar() }
+                }
+                return
+            }
+            guard isEnabled(.click) else { return }
             resolveTarget(at: point) { [weak self] target in
                 self?.revealIfAllowed(.click, target: target)
             }
@@ -189,7 +216,7 @@ final class RevealController {
             gestureRevealEnded()
             return
         }
-        if RevealPolicy.allowsOffBarHide(clickIsInMenuBar: false, revealedByGesture: revealedByGesture,
+        if RevealPolicy.allowsOffBarHide(clickIsInMenuBar: false, revealedByGesture: revealedByGesture || hidesElsewhere,
                                          barIsCollapsed: false, ownMenuIsOpen: host.isOwnMenuOpen()) {
             // On macOS 27 the Live Activity panel shares MenuBarAgent's persistent
             // full-screen overlay. Its bounds include outside clicks too, so only

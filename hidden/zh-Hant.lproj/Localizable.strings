@@ -98,6 +98,7 @@
 "Could not update the login item" = "無法更新登入項目";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "請檢查「系統設定」>「一般」>「登入項目」，確認已允許 Hidden Bar。";
 "Hide icons again" = "再次隱藏圖示";
+"Hide icons when you click elsewhere" = "按一下其他位置時隱藏圖示";
 "Never" = "永不";
 "After %d seconds" = "%d 秒後";
 "After 1 minute" = "1 分鐘後";

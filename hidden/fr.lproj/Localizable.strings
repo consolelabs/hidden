@@ -84,6 +84,7 @@ Utilisez la fonction de section toujours cachée pour garder vos icônes bien ra
 "Could not update the login item" = "Impossible de mettre à jour l’élément de connexion";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Vérifiez Réglages Système > Général > Éléments de connexion et assurez-vous que Hidden Bar est autorisée.";
 "Hide icons again" = "Masquer à nouveau les icônes";
+"Hide icons when you click elsewhere" = "Masquer les icônes lorsque vous cliquez ailleurs";
 "Never" = "Jamais";
 "After %d seconds" = "Après %d secondes";
 "After 1 minute" = "Après 1 minute";

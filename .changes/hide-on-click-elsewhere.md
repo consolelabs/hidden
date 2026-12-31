@@ -1,0 +1,1 @@
+- app: "Hide icons when you click elsewhere" in Settings > General, off by default: a click on the desktop, in another window or on empty menu bar space hides the icons again, and waits while a menu from an icon is open.

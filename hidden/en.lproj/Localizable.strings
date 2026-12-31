@@ -110,6 +110,7 @@ Steps to view always hidden icons:
 "Could not update the login item" = "Could not update the login item";
 "Check System Settings > General > Login Items and make sure Hidden Bar is allowed." = "Check System Settings > General > Login Items and make sure Hidden Bar is allowed.";
 "Hide icons again" = "Hide icons again";
+"Hide icons when you click elsewhere" = "Hide icons when you click elsewhere";
 "Never" = "Never";
 "After %d seconds" = "After %d seconds";
 "After 1 minute" = "After 1 minute";

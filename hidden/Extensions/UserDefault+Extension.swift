@@ -25,6 +25,7 @@ extension UserDefaults {
         static let hoverToExpandDelay = "hoverToExpandDelay"
         static let collapseWhenPointerLeaves = "collapseWhenPointerLeaves"
         static let collapseWhenPointerLeavesDelay = "collapseWhenPointerLeavesDelay"
+        static let hideOnClickElsewhere = "hideOnClickElsewhere"
         static let revealOnScrollEnabled = "revealOnScrollEnabled"
         static let revealOnEmptyClickEnabled = "revealOnEmptyClickEnabled"
         static let revealOnShakeEnabled = "revealOnShakeEnabled"

@@ -27,6 +27,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.stealthExpandIconEnabled,         // Fade the arrow while collapsed
         UserDefaults.Key.hoverToExpand,                    // Expand the bar when the pointer rests...
         UserDefaults.Key.collapseWhenPointerLeaves,        // Hide when the pointer leaves the menu bar
+        UserDefaults.Key.hideOnClickElsewhere,             // Hide icons when you click elsewhere
         UserDefaults.Key.revealOnScrollEnabled,            // Scroll down on the menu bar
         UserDefaults.Key.revealOnEmptyClickEnabled,        // Click empty space in the menu bar, direct only
         UserDefaults.Key.revealOnShakeEnabled,             // Shake the pointer at the top of the screen
@@ -188,6 +189,26 @@ final class SettingsWindowTests: XCTestCase {
 
             Preferences.hoverToExpand = false
             XCTAssertFalse(popup.isEnabled, "the wait means nothing with hover to expand off")
+        }
+    }
+
+    // Given the "Hide icons when you click elsewhere" switch, in each build
+    // When nothing is stored, and when it is clicked
+    // Then it is off, the click turns the pref on, and it stands right under "Hide icons again"
+    func test_hideOnClickElsewhereSwitch_inEveryBuild() throws {
+        var appStore = fullContext()
+        appStore.build = .appStore
+        for context in [fullContext(), appStore] {
+            AppDefaults.store.removeObject(forKey: UserDefaults.Key.hideOnClickElsewhere)
+            let views = allViews(PreferencesWindowController(context: context))
+            let toggle = try XCTUnwrap(control(UserDefaults.Key.hideOnClickElsewhere, in: views) as? NSSwitch)
+            XCTAssertEqual(toggle.state, .off)
+            click(toggle)
+            XCTAssertTrue(Preferences.hideOnClickElsewhere)
+            let texts = views.compactMap { ($0 as? NSTextField)?.stringValue }
+            let titles = ["Hide icons again", "Hide icons when you click elsewhere", "Always-hidden section"].map { texts.firstIndex(of: $0) }
+            XCTAssertFalse(titles.contains(nil))
+            XCTAssertEqual(titles.compactMap { $0 }.sorted(), titles.compactMap { $0 })
         }
     }
 

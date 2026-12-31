@@ -260,6 +260,16 @@ final class AutoCollapsePopupGuardTests: XCTestCase {
     }
 
     // Before macOS 27 every item is a status window in the band.
+    func testClickedPanelUnderTheBarIsKnownWithoutItsOwner() {
+        let popupGuard = makeGuard(), panel = CGRect(x: 900, y: 26, width: 300, height: 200)
+        list.windows = [window(documentApp, layer: 0, panel, number: 1)]
+        popupGuard.reset()
+        list.windows += [window(documentApp, layer: 3, panel, number: 2),
+                         window(documentApp, layer: 0, CGRect(x: 100, y: 200, width: 300, height: 200), number: 3),
+                         window(documentApp, layer: 0, CGRect(x: 0, y: 24, width: 1500, height: 800), number: 4)]
+        XCTAssertEqual((0...4).filter(popupGuard.isPanelUnderBar), [2], "not one from before, nor lower down, nor wide")
+    }
+
     func testStatusItemWindowNamesItsOwner() {
         let popupGuard = makeGuard()
         owners = []

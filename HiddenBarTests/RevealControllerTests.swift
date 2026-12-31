@@ -35,6 +35,7 @@ final class RevealControllerTests: XCTestCase {
         var enabled: Set<RevealTrigger> = []
         var shown = 0, hidden = 0, hiddenOffBar = 0
         var presenting = false
+        var hidesElsewhere = false, holdsBar = false, showsOnHover = false
         var canHitTest = true
         var hitTarget = HitTarget.emptySpace
         var hitTests = 0
@@ -53,7 +54,10 @@ final class RevealControllerTests: XCTestCase {
                 isOwnMenuOpen: { [unowned self] in self.ownMenuOpen },
                 show: { [unowned self] in self.shown += 1; self.collapsed = false },
                 hide: { [unowned self] in self.hidden += 1; self.collapsed = true },
-                hideOffMenuBar: { [unowned self] in self.hiddenOffBar += 1; self.collapsed = true }),
+                hideOffMenuBar: { [unowned self] in self.hiddenOffBar += 1; self.collapsed = true },
+                hidesOnClickElsewhere: { [unowned self] in self.hidesElsewhere },
+                holdsBar: { [unowned self] _ in self.holdsBar },
+                showsOnHover: { [unowned self] in self.showsOnHover }),
             isEnabled: { [unowned self] in self.enabled.contains($0) },
             isSuspended: { [unowned self] in self.presenting },
             screens: { [unowned self] in self.screens },
@@ -356,6 +360,75 @@ final class RevealControllerTests: XCTestCase {
         controller.ingestMouseDown(at: world.offBarPoint, windowNumber: 5779)
         XCTAssertEqual(world.hiddenOffBar, 0)
         XCTAssertTrue(world.windowReads.isEmpty)
+    }
+
+    // MARK: hide icons when you click elsewhere
+
+    // Given icons the user opened with the arrow, and the setting on
+    // When clicking off the bar, also on a second display, or on empty space in it
+    // Then they hide, and the monitor lives with the setting
+    func test_clickElsewhere_hidesArrowExpansion() {
+        world.hidesElsewhere = true
+        world.screens.append(ScreenBand(frame: CGRect(x: 1440, y: 0, width: 1000, height: 800),
+                                        visibleFrame: CGRect(x: 1440, y: 0, width: 1000, height: 776)))
+        controller.sync()
+        XCTAssertEqual(world.monitoring.liveMasks, [.leftMouseDown])
+        let points = [world.offBarPoint, CGPoint(x: 1600, y: 300), world.barPoint, CGPoint(x: 1600, y: 790)]
+        for (index, point) in points.enumerated() {
+            world.collapsed = false
+            controller.ingestMouseDown(at: point)
+            XCTAssertEqual(world.hiddenOffBar, index + 1, "\(point)")
+        }
+        world.collapsed = false
+        world.windows[8] = ("com.example.app", 3)
+        controller.ingestMouseDown(at: world.offBarPoint, windowNumber: 8)
+        XCTAssertEqual(world.hiddenOffBar, points.count + 1, "a floating window is another window")
+        world.hidesElsewhere = false
+        controller.sync()
+        XCTAssertTrue(world.monitoring.liveMasks.isEmpty)
+    }
+
+    // Given the setting on
+    // When the click means something else, or something holds the bar
+    // Then nothing hides
+    func test_clickElsewhere_leavesTheBarAlone() {
+        let bar = CGPoint(x: 300, y: 890), off = CGPoint(x: 300, y: 400), notch = CGPoint(x: 700, y: 890)
+        let cases: [(String, [CGPoint], (World) -> Void)] = [
+            ("a shown icon", [bar], { $0.hitTarget = .statusItem }), ("a menu title", [bar], { $0.hitTarget = .menuTitle }),
+            ("not known, as with «", [bar], { $0.hitTarget = .unknown }), ("no Accessibility", [bar], { $0.canHitTest = false }),
+            ("the notch", [notch], { _ in }), ("rest the pointer is on", [bar], { $0.showsOnHover = true }),
+            ("a popup or the camera", [bar, off], { $0.holdsBar = true }), ("own menu", [bar, off], { $0.ownMenuOpen = true }),
+            ("presenting", [bar, off], { $0.presenting = true }),
+            ("a slow icon on macOS 26", [bar], { $0.windows[7] = ("com.apple.controlcenter", 25) }),
+            ("a popover pulled loose", [off], { $0.windows[7] = ("com.example.app", 25) }),
+            ("Live Activity", [off], { $0.windows[7] = ("com.apple.MenuBarAgent", 26) }),
+        ]
+        for (name, points, change) in cases {
+            for point in points {
+                let w = World()
+                w.hidesElsewhere = true
+                w.collapsed = false
+                change(w)
+                w.controller.ingestMouseDown(at: point, windowNumber: 7)
+                XCTAssertEqual(w.hiddenOffBar, 0, name)
+            }
+        }
+    }
+
+    // Given the setting on, and a click on empty space that shows the icons on too
+    // When pressing with ⌘, once, and twice quickly
+    // Then ⌘ does nothing, one click does one thing, and the second press does not undo the first
+    func test_clickElsewhere_withTheClickThatShows() {
+        world.hidesElsewhere = true
+        world.enabled = [.click]
+        controller.ingestMouseDown(at: world.barPoint)
+        XCTAssertEqual([world.shown, world.hiddenOffBar], [1, 0])
+        controller.ingestMouseDown(at: world.barPoint, clickCount: 2)
+        controller.ingestMouseDown(at: world.barPoint, withCommand: true)
+        XCTAssertEqual([world.shown, world.hiddenOffBar], [1, 0])
+        controller.ingestMouseDown(at: world.barPoint)
+        controller.ingestMouseDown(at: world.barPoint, clickCount: 2)
+        XCTAssertEqual([world.shown, world.hiddenOffBar], [1, 1])
     }
 
     // Given icons revealed by a gesture that the auto-hide timer already collapsed
