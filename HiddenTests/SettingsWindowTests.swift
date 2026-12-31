@@ -1061,7 +1061,7 @@ final class SettingsWindowTests: XCTestCase {
             let end = Date().addingTimeInterval(seconds)
             while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
         }
-        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController), card = general.statusCard
         window.miniaturize(nil)
         wait(5) { window.isMiniaturized && !window.isVisible }
         XCTAssertTrue(window.isMiniaturized)
@@ -1070,6 +1070,15 @@ final class SettingsWindowTests: XCTestCase {
         let inTheDock = looks
         wait(3) { false }
         XCTAssertEqual(looks, inTheDock, "no look while the window is in the Dock")
+        XCTAssertNil(general.statusTimer)
+
+        // AppKit may let the view appear anew, which starts the looks too. The notifications alone must do it.
+        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
+            NotificationCenter.default.post(name: name, object: window)
+            XCTAssertNotNil(general.statusTimer, name.rawValue)
+            wait(5) { general.statusTimer == nil }
+            XCTAssertNil(general.statusTimer, "still in the Dock")
+        }
 
         window.deminiaturize(nil)
         wait(5) { window.isVisible && !window.isMiniaturized }

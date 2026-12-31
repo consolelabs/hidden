@@ -132,7 +132,7 @@ class PreferencesViewController: SettingsPaneController {
 
     // With the separator engine nothing tells the app that an icon came to the hidden side, so the
     // card looks again while it is on screen.
-    private var statusTimer: Timer?
+    private(set) var statusTimer: Timer?
 
     @objc private func watchHiddenSide() {
         guard !context.usesNativeEngine, statusTimer == nil else { return }
