@@ -124,6 +124,10 @@ class PreferencesViewController: SettingsPaneController {
         refreshAll()
         // The first hidden app changes the card while the window is open.
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        // With pinned sections off there is no table to change: the catalog tells of each read that found an app elsewhere.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshStatus), name: .menuBarCatalogChanged, object: nil)
+        #endif
         // The view does not appear anew when its window comes back from the Dock or the app is shown again.
         for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(watchHiddenSide), name: name, object: nil)
@@ -339,7 +343,7 @@ class PreferencesViewController: SettingsPaneController {
         watchHiddenSide()
     }
 
-    private func refreshStatus() {
+    @objc private func refreshStatus() {
         let status = context.status
         let folder = RunningFolder.displayName(of: Bundle.main.bundleURL)
         preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)

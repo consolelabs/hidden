@@ -1018,6 +1018,35 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(card.status, .nothingHidden)
     }
 
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    // Given Settings open with pinned sections off, an old table from when they were on, and no app hidden
+    // When a read finds the app on the hidden side, then on the visible side again
+    // Then the card changes at once
+    func test_nothingHidden_cardFollowsTheReadsWithoutPinnedSections() throws {
+        let suite = "SettingsWindowTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Preferences.pinnedSectionsEnabled = false
+        UserDefaultsPinnedSections().sections = ["com.test.a": .visible]
+        let memory = UserDefaultsSectionMemory(), catalog = MenuBarItemCatalog(defaults: defaults)
+        func read(_ section: MenuBarSection) {
+            memory.sections = ["com.test.a": section]
+            catalog.record(layout: MenuBarLayout(sections: memory.sections), inventory: [])
+        }
+        read(.visible)
+        var context = fullContext(nil)
+        context.accessibilityIsMissing = { false }
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        XCTAssertEqual(card.status, .nothingHidden)
+        read(.hidden)
+        XCTAssertEqual(card.status, .working)
+        read(.visible)
+        XCTAssertEqual(card.status, .nothingHidden)
+    }
+    #endif
+
     // Given General on screen with the separator engine, where macOS tells the app nothing about other icons
     // When an icon comes to the hidden side
     // Then the card changes by itself within a few seconds
