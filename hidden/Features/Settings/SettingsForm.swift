@@ -314,8 +314,9 @@ enum SettingsForm {
         return label
     }
 
-    /// Label (and optional caption) on the left, the control on the right.
-    static func row(_ title: String, caption captionText: String? = nil, control: NSView?) -> NSView {
+    /// Label (and optional caption) on the left, the control on the right. `spoken` is the title for VoiceOver
+    /// where another row of the pane has the same one.
+    static func row(_ title: String, spoken: String? = nil, caption captionText: String? = nil, control: NSView?) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
         let titleLabel = NSTextField(wrappingLabelWithString: title)
@@ -343,6 +344,7 @@ enum SettingsForm {
             control.setContentCompressionResistancePriority(.required, for: .horizontal)
             control.setContentHuggingPriority(.required, for: .horizontal)
             row.addSubview(control)
+            name(control, spoken ?? title)
             constraints += [
                 control.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -SettingsMetrics.rowInset),
                 control.centerYAnchor.constraint(equalTo: row.centerYAnchor),
@@ -354,6 +356,21 @@ enum SettingsForm {
         }
         NSLayoutConstraint.activate(constraints)
         return row
+    }
+
+    /// VoiceOver reads a control without the text beside it: it gets the row's title, before its own words if it has any.
+    private static func name(_ view: NSView, _ title: String) {
+        if let recorder = view as? ShortcutRecorderRow {
+            recorder.title = title
+        } else if let stack = view as? NSStackView {
+            stack.arrangedSubviews.forEach { name($0, title) }
+        } else if !title.isEmpty, view is NSButton || view is NSSwitch {
+            view.setAccessibilityLabel(spokenLabel(title, own: view.accessibilityLabel()))
+        }
+    }
+
+    static func spokenLabel(_ title: String, own: String?) -> String {
+        own.map { $0.isEmpty ? title : "\(title): \($0)" } ?? title
     }
 
     /// A borderless button that looks like a link and opens `url`.

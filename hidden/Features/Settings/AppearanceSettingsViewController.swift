@@ -51,7 +51,12 @@ final class AppearanceSettingsViewController: SettingsPaneController {
 /// A button drawn as a small menu bar with the collapsed and expanded arrow.
 final class ArrowStyleTile: NSButton {
     let style: ArrowStyle
-    var isSelected = false { didSet { needsDisplay = true } }
+    var isSelected = false {
+        didSet {
+            needsDisplay = true
+            cell?.setAccessibilityValue(isSelected ? 1 : 0)
+        }
+    }
 
     init(style: ArrowStyle) {
         self.style = style
@@ -62,6 +67,9 @@ final class ArrowStyleTile: NSButton {
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(equalToConstant: 68).isActive = true
         setAccessibilityLabel(style.localizedName)
+        // One of four to choose from: VoiceOver says which one is on. The cell is what it reads, not the button.
+        cell?.setAccessibilityRole(.radioButton)
+        cell?.setAccessibilityValue(0)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
