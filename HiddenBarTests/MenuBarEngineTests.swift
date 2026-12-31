@@ -1679,6 +1679,41 @@ final class NativeVisibilityEngineTests: XCTestCase {
         }
     }
 
+    // Seen by the monitor, the app's own press must not count as another click (#674).
+    func testTheReplayedPressIsNotAClockClick() throws {
+        let point = CGPoint(x: 870, y: 12)
+        for event in try XCTUnwrap(SystemMenuBarClock.clickEvents(at: point)) {
+            XCTAssertTrue(SystemMenuBarClock.isOwnPress(event))
+            event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+            XCTAssertFalse(SystemMenuBarClock.isOwnPress(event), "a click of the user")
+        }
+        for own in [true, false] {
+            let verdict = ClockMouseDown.evaluate(
+                isOwnPress: own, modifiersBlock: false, inMenuBar: true, nearClockStrip: true, location: point,
+                landedOnAppWindow: { false }, clockFrames: { [CGRect(x: 800, y: 0, width: 140, height: 30)] },
+                panelIsOpen: { false }, isLTR: true)
+            XCTAssertEqual(verdict.clock == nil, own)
+            XCTAssertNil(verdict.note)
+        }
+    }
+
+    // The restriction is on its way back after a lookup that failed: a press now
+    // would meet it, and the monitor that comes with it (#674).
+    func testTheNextPressWaitsForTheRestrictionToComeBack() {
+        let engine = makeClockEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        clock.click()
+        clock.presses[0].completion()
+        clock.presses[0].finished(.noClock)
+        time.advance(to: 0.3)
+        XCTAssertEqual(clock.presses.count, 1, "the restriction is still on its way")
+        let restored = visibility.succeed(visibility.requests.count - 1)
+        time.advance(to: 0.5)
+        XCTAssertEqual(clock.presses.count, 2)
+        XCTAssertTrue(restored.isInvalidated, "lifted for the press")
+    }
+
     // The replay clicks where the pointer already is, so it does not jump to the
     // clock's centre.
     func testClockReplayClicksAtThePointerInsideTheClock() {
@@ -1921,9 +1956,12 @@ final class NativeVisibilityEngineTests: XCTestCase {
         clock.click()
         XCTAssertEqual(clock.presses[0].mode, .restoreAfterPress)
         clock.presses[0].finished(.noPanel)
+        XCTAssertEqual(clock.presses.count, 1, "the panel may still be on its way")
+        time.advance(to: 3.2)
         XCTAssertEqual(clock.presses.count, 2, "a press that opened nothing is retried")
         XCTAssertEqual(clock.presses[1].mode, .restoreWhenPanelShows)
         clock.presses[1].finished(.noPanel)
+        time.advance(to: 6.4)
         XCTAssertEqual(clock.presses.count, 2, "only once")
         XCTAssertEqual(collapses, 1, "nothing opened, so the bar goes back")
         visibility.succeed(1)
@@ -3814,23 +3852,106 @@ final class NotificationCenterSessionTests: XCTestCase {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
         presses[0].finished(.noPanel)
+        time.advance(to: 3.2)
         XCTAssertEqual(presses.count, 2)
         XCTAssertEqual(presses[1].mode, .restoreWhenPanelShows)
         presses[1].finished(.noPanel)
+        time.advance(to: 6.4)
         XCTAssertEqual(log, ["expand", "press", "press", "collapse"])
         XCTAssertFalse(session.isActive)
+    }
+
+    // The clock is a toggle: a second press while the panel is still on its way
+    // closes it again (#674).
+    func testSlowPanelIsNotPressedShut() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        time.advance(to: 0.33)
+        presses[0].finished(.noPanel)
+        time.advance(to: 0.9)
+        panelOpen = true
+        time.advance(to: 5)
+        XCTAssertEqual(log, ["expand", "press"], "pressed once, and the bar stays while the panel is open")
+        XCTAssertTrue(session.isActive)
+        panelOpen = false
+        time.advance(to: 5.2)
+        XCTAssertEqual(log, ["expand", "press", "collapse"])
+    }
+
+    // No press went out because Accessibility did not answer in time: the click
+    // is not lost, and the bar does not flash for nothing (#674).
+    func testClockThatCouldNotBeLookedUpIsTriedAgain() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        time.advance(to: 0.53)
+        presses[0].finished(.noClock)
+        time.advance(to: 0.7)
+        XCTAssertEqual(presses.map(\.mode), [.restoreAfterPress, .restoreAfterPress])
+        panelOpen = true
+        presses.last?.finished(.panelShown)
+        time.advance(to: 3)
+        XCTAssertEqual(log, ["expand", "press", "press"])
+    }
+
+    func testClockThatIsNotThereIsGivenUpAfterTwoMoreTries() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        for step in 1...5 {
+            presses.last?.finished(.noClock)
+            time.advance(to: Double(step))
+        }
+        XCTAssertEqual(log, ["expand", "press", "press", "press", "collapse"])
+        XCTAssertFalse(session.isActive)
+    }
+
+    func testUserWhoChangesTheBarGetsNoLatePress() {
+        for outcome in [ClockPressOutcome.noPanel, .noClock] {
+            setUp()
+            let session = makeSession()
+            session.clockClicked(at: .zero, barCollapsed: true)
+            presses[0].finished(outcome)
+            session.userChangedBar()
+            time.advance(to: 10)
+            XCTAssertEqual(log, ["expand", "press"], "\(outcome): the bar stays as the user left it")
+            XCTAssertFalse(session.isActive)
+        }
+    }
+
+    func testANewClickReplacesTheOneStillWaiting() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        presses[0].finished(.noPanel)
+        time.advance(to: 1)
+        session.clockClicked(at: .zero, barCollapsed: false)
+        panelOpen = true
+        presses[1].finished(.panelShown)
+        time.advance(to: 10)
+        XCTAssertEqual(log, ["expand", "press", "press"], "the first click presses no more")
+    }
+
+    func testTheLatePressMayWaitForAnActivationToo() {
+        let session = makeSession()
+        session.clockClicked(at: .zero, barCollapsed: true)
+        presses[0].finished(.noPanel)
+        busy = true
+        time.advance(to: 3.5)
+        XCTAssertEqual(log, ["expand", "press"])
+        busy = false
+        time.advance(to: 3.7)
+        XCTAssertEqual(log, ["expand", "press", "press"])
     }
 
     func testRetryThatOpensThePanelWaitsForItToClose() {
         let session = makeSession()
         session.clockClicked(at: .zero, barCollapsed: true)
         presses[0].finished(.noPanel)
+        time.advance(to: 3.2)
         panelOpen = true
         presses[1].finished(.panelShown)
-        time.advance(to: 2)
+        time.advance(to: 5)
         XCTAssertEqual(log, ["expand", "press", "press"])
         panelOpen = false
-        time.advance(to: 3)
+        time.advance(to: 6)
         XCTAssertEqual(log.last, "collapse")
     }
 
@@ -4183,6 +4304,24 @@ final class PresentationModeEngineTests: XCTestCase {
         XCTAssertEqual(engine.currentHold?.bundles, [])
         XCTAssertEqual(engine.currentPhase(), .presenting)
         XCTAssertEqual(phases, [.presenting])
+    }
+
+    // Given a clock click still waiting for a slow panel, or for the clock
+    // When presentation mode starts
+    // Then no late press lifts the strict list or opens Notification Center
+    func testStartDropsAClockPressThatIsStillDue() {
+        for outcome in [ClockPressOutcome.noPanel, .noClock] {
+            setUp()
+            let engine = makeEngine()
+            collapsed(engine)
+            clock.click()
+            clock.presses[0].finished(outcome)
+            engine.startPresentation()
+            let strictHold = visibility.succeed(visibility.requests.count - 1)
+            time.advance(to: 10)
+            XCTAssertEqual(clock.presses.count, 1, "\(outcome)")
+            XCTAssertFalse(strictHold.isInvalidated)
+        }
     }
 
     // Given the strict list held

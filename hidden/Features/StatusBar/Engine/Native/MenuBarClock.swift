@@ -43,6 +43,13 @@ final class NotificationCenterSession {
         var cap: TimeInterval = 600
         // How long a replay may wait for an activation in flight to land.
         var busyTimeout: TimeInterval = 1
+        // How much longer the panel may take after a press that showed none. The
+        // clock is a toggle: pressed again while the panel is still on its way,
+        // it closes it (#674). Up to 1.8 s was seen on a busy 27.2.1.
+        var slowPanelWait: TimeInterval = 3
+        // How often a click is tried again when the clock could not be looked up:
+        // Accessibility answers late while the menu bar is busy, and no press went out.
+        var lookupRetries = 2
     }
 
     private enum Phase {
@@ -61,6 +68,7 @@ final class NotificationCenterSession {
     private var phase = Phase.idle
     private var session = 0
     private var startedAt: TimeInterval = 0
+    private var lookupRetriesLeft = 0
     // Hidden Bar expanded the bar for this click, and the user has not toggled it since.
     private(set) var expandedBar = false
 
@@ -91,6 +99,7 @@ final class NotificationCenterSession {
         session += 1
         phase = .pressing
         startedAt = now()
+        lookupRetriesLeft = timing.lookupRetries
         #if DEBUG
         ClockFlashTimeline.reset()
         ClockFlashTimeline.mark(barCollapsed ? "clockClickedCollapsed" : "clockClickedExpanded")
@@ -103,6 +112,15 @@ final class NotificationCenterSession {
 
     // The user expanded or collapsed the bar: it stays as they left it.
     func userChangedBar() {
+        expandedBar = false
+        dropDuePress()
+    }
+
+    // A press can still be due seconds after the click. An open panel stays watched.
+    func dropDuePress() {
+        guard phase == .pressing else { return }
+        session += 1
+        phase = .idle
         expandedBar = false
     }
 
@@ -124,13 +142,36 @@ final class NotificationCenterSession {
         case .panelShown:
             phase = .open
             poll(session)
-        case .noPanel where mode == .restoreAfterPress:
-            NSLog("NativeVisibility: the clock press opened nothing; pressing once more")
-            replay(at: location, mode: .restoreWhenPanelShows, session: session)
-        case .noPanel, .noClock:
+        case .noPanel:
+            awaitSlowPanel(at: location, mode: mode, session: session, until: now() + timing.slowPanelWait)
+        case .noClock where lookupRetriesLeft > 0:
+            lookupRetriesLeft -= 1
+            NSLog("NativeVisibility: the clock was not found; looking once more")
+            startedAt = now()
+            after(timing.pollInterval) { [weak self] in
+                self?.replay(at: location, mode: mode, session: session)
+            }
+        case .noClock:
             // Nothing opened: put back what the click changed.
-            end(collapsing: true, "noPanel")
+            end(collapsing: true, "noClock")
         }
+    }
+
+    private func awaitSlowPanel(at location: CGPoint, mode: ClockPressMode, session: Int, until deadline: TimeInterval) {
+        guard session == self.session, phase == .pressing else { return }
+        if panelIsOpen() {
+            phase = .open
+            return poll(session)
+        }
+        guard now() >= deadline else {
+            return after(timing.pollInterval) { [weak self] in
+                self?.awaitSlowPanel(at: location, mode: mode, session: session, until: deadline)
+            }
+        }
+        guard mode == .restoreAfterPress else { return end(collapsing: true, "noPanel") }
+        NSLog("NativeVisibility: the clock press opened nothing; pressing once more")
+        startedAt = now()
+        replay(at: location, mode: .restoreWhenPanelShows, session: session)
     }
 
     private func poll(_ session: Int) {
@@ -235,10 +276,14 @@ enum ClockMouseDown {
     // How far from the clock still counts as a near miss worth a note.
     static let nearMissDistance: CGFloat = 40
 
-    static func evaluate(modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
+    static func evaluate(isOwnPress: Bool = false,
+                         modifiersBlock: Bool, inMenuBar: Bool, nearClockStrip: Bool, location: CGPoint,
                          landedOnAppWindow: () -> Bool,
                          clockFrames: () -> [CGRect], panelIsOpen: () -> Bool,
                          isLTR: Bool = Constant.isUsingLTRLanguage) -> (clock: CGRect?, note: ClockClickNote?) {
+        // The replayed press can still be on its way when the restriction, and with
+        // it this monitor, is back: taken for a click, it would start over (#674).
+        guard !isOwnPress else { return (nil, nil) }
         // ⌘-drag rearranges the bar and ⌃-click is a right click: not the clock's.
         guard !modifiersBlock else { return (nil, nil) }
         guard inMenuBar else { return (nil, nearClockStrip ? .outsideMenuBar : nil) }
@@ -500,6 +545,10 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         return [down, up]
     }
 
+    static func isOwnPress(_ event: CGEvent) -> Bool {
+        return event.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid())
+    }
+
     private func updateMonitor() {
         if onClick != nil, monitor == nil {
             monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
@@ -520,6 +569,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         switch event.type {
         case .leftMouseDown:
             let verdict = ClockMouseDown.evaluate(
+                isOwnPress: event.cgEvent.map(Self.isOwnPress) ?? false,
                 modifiersBlock: !event.modifierFlags.isDisjoint(with: [.command, .control]),
                 inMenuBar: Self.isInMenuBar(location), nearClockStrip: Self.isNearClockStrip(location),
                 location: location,

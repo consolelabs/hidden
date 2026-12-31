@@ -1129,11 +1129,11 @@ final class NativeVisibilityEngine: MenuBarEngine {
     // is in flight (the one an expand starts, say): lifting would cancel it.
     private func pressClock(at location: CGPoint, mode: ClockPressMode,
                             finished: @escaping (ClockPressOutcome) -> Void) -> Bool {
-        guard assertion != nil else {
+        guard assertion != nil || inFlightHold != nil else {
             clock.press(at: location, mode: mode, restore: {}, finished: finished)
             return true
         }
-        guard generation == assertionGeneration, state != .calibrating else { return false }
+        guard assertion != nil, generation == assertionGeneration, state != .calibrating else { return false }
         NSLog("NativeVisibility: lifting the restriction for a click on the clock")
         #if DEBUG
         ClockFlashTimeline.mark(mode == .restoreAfterPress ? "liftRequested" : "retryLiftRequested")
@@ -1643,6 +1643,8 @@ final class NativeVisibilityEngine: MenuBarEngine {
         case .paused:
             liftForCapture()
         case .presenting, .couldNotHide:
+            // A late clock press would lift the strict list on a shared screen.
+            notificationCenter.dropDuePress()
             // On, or on again after a pause: the bar goes back to hidden.
             if state == .collapsed {
                 reconcileHold(superseding: true)
