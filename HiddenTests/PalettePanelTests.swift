@@ -11,6 +11,14 @@ import AppKit
 
 #if HIDDENBAR_NATIVE_VISIBILITY
 
+/// Stands in for the main bundle, so `.localized` gives the strings of one language.
+private final class OneLanguageBundle: Bundle, @unchecked Sendable {
+    static var table: [String: String] = [:]
+    override func localizedString(forKey key: String, value: String?, table tableName: String?) -> String {
+        Self.table[key] ?? key
+    }
+}
+
 /// Contract: the palette draws each board state with the board's copy, opens an
 /// app on Return, moves it on Command-Return and Option-Return, closes on Escape
 /// or when it stops being key, and shows the cannot-open state when the icon
@@ -128,6 +136,45 @@ final class PalettePanelTests: XCTestCase {
     func test_keyHints() {
         palette.show()
         for hint in ["Open its menu", "Keep shown", "Always hide", "Close"] { XCTAssertTrue(texts.contains(hint), hint) }
+    }
+
+    // Given each language of the app, with the two move hints and without them
+    // When the list lays out
+    // Then every key hint shows in full inside the panel, on two lines and on one, three hints first where three fit
+    func test_keyHints_fitInEveryLanguage() throws {
+        let locales = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
+        XCTAssertEqual(locales.count, 16)
+        let plain: AnyClass = try XCTUnwrap(object_getClass(Bundle.main))
+        object_setClass(Bundle.main, OneLanguageBundle.self)
+        defer {
+            object_setClass(Bundle.main, plain)
+            OneLanguageBundle.table = [:]
+        }
+        let app = PaletteCandidate(bundleIdentifier: "com.paste", name: "Paste", section: .hidden, isRunning: true)
+        for locale in locales {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: locale))
+            OneLanguageBundle.table = try XCTUnwrap(NSDictionary(contentsOfFile: path) as? [String: String])
+            for pinsSections in [true, false] {
+                let view = PaletteContentView()
+                view.apply(PaletteViewState(query: "", content: .results([.row(PaletteMatch(candidate: app, kind: nil, highlighted: []))]),
+                                            selectedIndex: 0, pinsSections: pinsSections), icon: { _ in nil })
+                view.layoutSubtreeIfNeeded()
+                func labels(_ view: NSView) -> [NSTextField] { view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? labels($0) } }
+                let wanted = (pinsSections ? ["Open its menu", "Keep shown", "Always hide", "Close"] : ["Open its menu", "Close"]).map(\.localized)
+                let hints = labels(view).filter { $0.font == .systemFont(ofSize: 11) && wanted.contains($0.stringValue) }
+                XCTAssertEqual(hints.map(\.stringValue), wanted, locale)
+                for hint in hints {
+                    XCTAssertGreaterThanOrEqual(hint.frame.width, hint.intrinsicContentSize.width - 0.5, "\(locale): \(hint.stringValue) is cut")
+                    let frame = hint.convert(hint.bounds, to: view)
+                    XCTAssertTrue(frame.minX >= 14 && frame.maxX <= PaletteContentView.width - 14 + 0.5, "\(locale): \(hint.stringValue) at \(frame)")
+                }
+                let lines = hints.map { $0.convert($0.bounds, to: view).midY.rounded() }
+                XCTAssertEqual(Set(lines).count, pinsSections ? 2 : 1, locale)
+                if pinsSections, let first = ["en": 3, "de": 2][locale] {
+                    XCTAssertEqual(lines.filter { $0 == lines.first }.count, first, "\(locale): hints on the first line")
+                }
+            }
+        }
     }
 
     // Given the pinned-sections beta is off (a move would write a table nothing reads)

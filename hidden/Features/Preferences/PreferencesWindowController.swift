@@ -64,8 +64,10 @@ struct SettingsContext {
     }
 
     /// Whether Icons has apps to choose from: its list is empty until the bar collapsed once.
+    /// The row for the macOS items is no app.
     var offersIconsList: Bool {
-        visibleTabs.contains(.menuBarApps) && Preferences.pinnedSectionsEnabled && !UserDefaultsPinnedSections().sections.isEmpty
+        visibleTabs.contains(.menuBarApps) && Preferences.pinnedSectionsEnabled
+            && UserDefaultsPinnedSections().sections.keys.contains { $0 != MenuBarLayoutResolver.systemExtrasBundle }
     }
 }
 

@@ -1,0 +1,2 @@
+- app: the search for a hidden icon shows its key hints in full in every language.
+- app: with Pinned sections off on macOS 27, the card in Settings > General changes as soon as you hide an icon.

@@ -44,6 +44,7 @@ final class SettingsWindowTests: XCTestCase {
         UserDefaults.Key.globalKey,                                               // global shortcut
         UserDefaults.Key.findHiddenIconShortcut,                                  // Find a hidden icon shortcut, direct on macOS 27
         UserDefaultsPinnedSections.key,                                           // Icons section popups (beta)
+        UserDefaultsSectionMemory.key,                                            // Where each app was last read, for the status card
         UserDefaults.Key.newAppDefaultSection,                                    // Icons: when an app adds a new icon
         UserDefaults.Key.presentationShortcut,                                    // Presentation mode shortcut, macOS 27 direct only
         UserDefaults.Key.presentationSensitiveApps,                               // Presentation mode sensitive apps, macOS 27 direct only
@@ -982,6 +983,11 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertNil(try card().1.buttonTitle, "the list is empty until the bar has collapsed once")
         XCTAssertEqual(try card().1.caption, PreviewBoundary.arrow.dragHint)
 
+        pinned.sections = [MenuBarLayoutResolver.systemExtrasBundle: .hidden]
+        XCTAssertNil(try card().1.buttonTitle, "the row for the macOS items is no app to choose")
+        pinned.sections = [MenuBarLayoutResolver.systemExtrasBundle: .hidden, "com.test.a": .visible]
+        XCTAssertEqual(try card().1.buttonTitle, "Choose Icons…".localized, "one app beside that row is enough")
+
         pinned.sections = ["com.test.a": .visible]
         let (controller, filled) = try card()
         XCTAssertEqual(filled.buttonTitle, "Choose Icons…".localized)
@@ -1015,6 +1021,35 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(card.status, .nothingHidden)
     }
 
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    // Given Settings open with pinned sections off, an old table from when they were on, and no app hidden
+    // When a read finds the app on the hidden side, then on the visible side again
+    // Then the card changes at once
+    func test_nothingHidden_cardFollowsTheReadsWithoutPinnedSections() throws {
+        let suite = "SettingsWindowTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Preferences.pinnedSectionsEnabled = false
+        UserDefaultsPinnedSections().sections = ["com.test.a": .visible]
+        let memory = UserDefaultsSectionMemory(), catalog = MenuBarItemCatalog(defaults: defaults)
+        func read(_ section: MenuBarSection) {
+            memory.sections = ["com.test.a": section]
+            catalog.record(layout: MenuBarLayout(sections: memory.sections), inventory: [])
+        }
+        read(.visible)
+        var context = fullContext(nil)
+        context.accessibilityIsMissing = { false }
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let card = try XCTUnwrap(controller.currentPane as? PreferencesViewController).statusCard
+        XCTAssertEqual(card.status, .nothingHidden)
+        read(.hidden)
+        XCTAssertEqual(card.status, .working)
+        read(.visible)
+        XCTAssertEqual(card.status, .nothingHidden)
+    }
+    #endif
+
     // Given General on screen with the separator engine, where macOS tells the app nothing about other icons
     // When an icon comes to the hidden side
     // Then the card changes by itself within a few seconds
@@ -1037,6 +1072,23 @@ final class SettingsWindowTests: XCTestCase {
         let end = Date().addingTimeInterval(6)
         while card.status != .working, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
         XCTAssertEqual(card.status, .working)
+    }
+
+    // Given Settings built but closed, with the separator engine
+    // When another window comes back from the Dock, or the app is shown again
+    // Then no timer starts
+    func test_nothingHidden_aClosedWindowStartsNoTimer() throws {
+        var context = fullContext(nil)
+        context.osMajorVersion = 26
+        let controller = PreferencesWindowController(context: context)
+        windows.append(controller)
+        let general = try XCTUnwrap(controller.currentPane as? PreferencesViewController)
+        XCTAssertNotNil(general.view)
+        XCTAssertEqual(controller.window?.isVisible, false)
+        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
+            NotificationCenter.default.post(name: name, object: nil)
+            XCTAssertNil(general.statusTimer, name.rawValue)
+        }
     }
 
     // Given General with the separator engine, sent to the Dock until the look every 2 seconds has stopped
@@ -1072,17 +1124,24 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(looks, inTheDock, "no look while the window is in the Dock")
         XCTAssertNil(general.statusTimer)
 
-        // AppKit may let the view appear anew, which starts the looks too. The notifications alone must do it.
-        for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
-            NotificationCenter.default.post(name: name, object: window)
-            XCTAssertNotNil(general.statusTimer, name.rawValue)
-            wait(5) { general.statusTimer == nil }
-            XCTAssertNil(general.statusTimer, "still in the Dock")
+        // Another window comes back, or the app is shown again, while this one stays in the Dock.
+        let names = [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification]
+        for name in names {
+            NotificationCenter.default.post(name: name, object: nil)
+            XCTAssertNil(general.statusTimer, "\(name.rawValue): still in the Dock")
         }
 
         window.deminiaturize(nil)
         wait(5) { window.isVisible && !window.isMiniaturized }
         wait(1) { false }
+        XCTAssertNotNil(general.statusTimer, "back from the Dock")
+        // AppKit may let the view appear anew, which starts the looks too. The notifications alone must do it.
+        for name in names {
+            general.statusTimer?.invalidate()
+            general.statusTimer = nil
+            NotificationCenter.default.post(name: name, object: window)
+            XCTAssertNotNil(general.statusTimer, name.rawValue)
+        }
         XCTAssertEqual(card.status, .nothingHidden)
         isEmpty = false
         wait(6) { card.status == .working }

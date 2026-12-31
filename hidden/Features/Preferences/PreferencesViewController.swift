@@ -124,6 +124,10 @@ class PreferencesViewController: SettingsPaneController {
         refreshAll()
         // The first hidden app changes the card while the window is open.
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        // With pinned sections off there is no table to change: the catalog tells of each read that found an app elsewhere.
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshStatus), name: .menuBarCatalogChanged, object: nil)
+        #endif
         // The view does not appear anew when its window comes back from the Dock or the app is shown again.
         for name in [NSWindow.didDeminiaturizeNotification, NSApplication.didUnhideNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(watchHiddenSide), name: name, object: nil)
@@ -132,10 +136,10 @@ class PreferencesViewController: SettingsPaneController {
 
     // With the separator engine nothing tells the app that an icon came to the hidden side, so the
     // card looks again while it is on screen.
-    private(set) var statusTimer: Timer?
+    var statusTimer: Timer?
 
     @objc private func watchHiddenSide() {
-        guard !context.usesNativeEngine, statusTimer == nil else { return }
+        guard !context.usesNativeEngine, statusTimer == nil, view.window?.isVisible == true else { return }
         statusTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
             guard let self, self.view.window?.isVisible == true else {
                 timer.invalidate()
@@ -331,10 +335,15 @@ class PreferencesViewController: SettingsPaneController {
         super.viewWillAppear()
         ArrowPlacementWatch.shared.check()
         refreshAll()
+    }
+
+    // The window counts as visible only now.
+    override func viewDidAppear() {
+        super.viewDidAppear()
         watchHiddenSide()
     }
 
-    private func refreshStatus() {
+    @objc private func refreshStatus() {
         let status = context.status
         let folder = RunningFolder.displayName(of: Bundle.main.bundleURL)
         preview.boundary = PreviewBoundary.forEngine(native: context.usesNativeEngine)
