@@ -613,7 +613,7 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(try popup("com.test.a").selectedTag(), MenuBarSection.hidden.rawValue)
         XCTAssertEqual(try popup("com.test.b").selectedTag(), MenuBarSection.alwaysHidden.rawValue)
         let mark = try XCTUnwrap(control(MenuBarAppsSettingsViewController.markIdentifier(for: "com.test.a"), in: Self.subviews(of: pane.view)))
-        XCTAssertEqual(mark.accessibilityLabel(), "macOS hides this app: com.test.a")
+        XCTAssertEqual(mark.accessibilityLabel(), "com.test.a: macOS hides this app")
         XCTAssertFalse(mark.refusesFirstResponder, "the keyboard reaches the mark")
 
         store.reasons = [:]
