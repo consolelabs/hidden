@@ -22,6 +22,7 @@ struct PaletteViewState: Equatable {
 /// The buttons an edge state offers.
 enum PaletteEdgeAction {
     case openAccessibilitySettings
+    case openSettings
     case openMenuBarApps
 }
 
@@ -182,7 +183,7 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
         case .nothingHidden:
             views.append(emptyState(title: "Nothing is hidden right now".localized,
                                     detail: "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings.".localized,
-                                    button: ("Open Menu Bar Apps".localized, false, .openMenuBarApps)))
+                                    button: ("Open Icons".localized, false, .openMenuBarApps)))
         case .accessibilityOff:
             views.append(emptyState(title: "Hidden Bar needs Accessibility access".localized,
                                     detail: "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.".localized,
@@ -194,7 +195,8 @@ final class PaletteContentView: NSView, NSTextFieldDelegate {
         case .engineUnavailable:
             views.append(emptyState(title: "Hidden Bar is not hiding icons right now".localized,
                                     detail: "Every icon is already in the menu bar, so there is nothing to find. Open Settings to see why.".localized,
-                                    badge: "exclamationmark.triangle.fill"))
+                                    badge: "exclamationmark.triangle.fill",
+                                    button: ("Open Settings".localized, true, .openSettings)))
         case .cannotOpen(let appName):
             views.append(emptyState(title: String(format: "%@ can't be opened from here".localized, appName),
                                     detail: "Its icon does not answer Accessibility. Click the arrow to show everything, then click its icon.".localized,

@@ -6,7 +6,7 @@ Everything Hidden Bar can do, including the parts with no UI.
 
 - **Left-click the arrow** (`<` / `>`): expand or collapse the hidden section.
 - **Right-click the arrow** or **left-click the separator** (`|`): context menu
-  (Preferences, Toggle Auto Collapse, Quit).
+  (Settings…, Hide Icons Again Automatically, Quit).
 - **⌘-drag** icons in the menu bar to move them across the separator: icons to
   the separator's left are hidden when collapsed.
 - **Option-click the arrow**: show/hide the separators and the always-hidden
@@ -98,7 +98,7 @@ Tabs in a centered control at the top (Cmd+1 to Cmd+5). A status card at the top
 | Appearance | Arrow style tiles | `arrowStyle` |
 | Appearance | Fade the arrow when icons are hidden | `stealthExpandIconEnabled` |
 | Advanced | Show this window when Hidden Bar opens | `isShowPreferences` |
-| Advanced | Make room for icons while they are shown: the app turns "regular" while expanded, so the frontmost app's menus give way | `useFullStatusBarOnExpandEnabled` |
+| Advanced | Make room for icons while they are shown: the app turns "regular" while expanded, shows in the Dock and becomes the active app, so the frontmost app's menus give way | `useFullStatusBarOnExpandEnabled` |
 | Advanced | Right-click on the arrow: Show menu (default) or Show always-hidden icons, which moves the menu to Option-right-click | `rightClickAction` (`showMenu`, `showAlwaysHidden`) |
 | Advanced (notch Macs) | Reach icons behind the camera notch | `notchOverflowEnabled` |
 | Advanced (macOS 27, direct) | Pause hiding while macOS shows Now Playing, Focus and similar items: macOS 27 hides these items whenever an app hides icons, so while one shows, Hidden Bar hides nothing | `pauseHidingForUnkeepableItems` |
@@ -213,6 +213,7 @@ This change affects every menu bar app on your Mac and requires logging out and 
 | A new or just-updated app's icon shows up already hidden | macOS 26 and earlier, or the App Store build: expected, see "Why new icons start hidden" below; ⌘-drag it to the right of the separator once. macOS 27 direct build: new and relaunched apps start visible (Pinned sections, beta) |
 | An app jumps into the hidden section by itself (BitBar, SwiftBar) | macOS 27 direct build: in Settings > Icons, tick "Ignore drags" on that app; it then keeps the section you picked |
 | An app set to Visible (iStat Menus, or an app run from `~/Applications` or Downloads) still disappears when the bar collapses (macOS 27 direct build) | macOS hides apps that run from outside `/Applications`, whatever Hidden Bar allows. Move the app into `/Applications` and relaunch it. iStat Menus keeps its menu bar part in Application Support, so for it only Settings > Advanced > "Pause hiding while macOS shows Now Playing, Focus and similar items" helps, and then nothing hides while iStat runs. See [macOS 27 known limits](macos27-known-limits.md) |
+| The keyboard shortcut for Notification Center does nothing while icons are hidden (macOS 27 direct build); users report the same for Control Center (Fn-C) | macOS 27 blocks it while icons are hidden, and Hidden Bar never sees the key press. Click the clock or the Control Center icon instead, or expand the bar first and then press the shortcut. See [macOS 27 known limits](macos27-known-limits.md) |
 | Date disappears from the clock when collapsed (macOS 26 and earlier) | The collapsed bar takes the space macOS measures; set System Settings > Control Center > Clock > Show date to Always. macOS 27 with the direct build is not affected |
 
 ### Why new icons start hidden

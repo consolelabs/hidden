@@ -57,6 +57,8 @@ struct PaletteHost {
     var open: (String, @escaping (PaletteOpenResult) -> Void) -> Void
     var move: (MenuBarSection, String) -> Void
     var openAccessibilitySettings: () -> Void
+    /// Settings at General, where the status card says why nothing is hidden.
+    var openSettings: () -> Void
     var openMenuBarApps: () -> Void
 }
 
@@ -187,6 +189,7 @@ final class PaletteController {
         close()
         switch action {
         case .openAccessibilitySettings: host.openAccessibilitySettings()
+        case .openSettings: host.openSettings()
         case .openMenuBarApps: host.openMenuBarApps()
         }
     }

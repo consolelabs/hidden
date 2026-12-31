@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Preferencje...";
 "Toggle Auto Collapse" = "Przełącz automatyczne zwijanie";
-"Enable Auto Collapse" = "Włącz automatyczne zwijanie";
-"Disable Auto Collapse" = "Wyłącz automatyczne zwijanie";
+"Hide Icons Again Automatically" = "Automatycznie ukrywaj ikony ponownie";
 "Quit" = "Zakończ";
 "Set Shortcut" = "Ustaw skrót";
 "Show Notch Items" = "Pokaż elementy wycięcia";
@@ -112,7 +110,7 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Each preview shows the arrow with icons hidden, then shown." = "Każdy podgląd pokazuje strzałkę z ukrytymi, a potem z widocznymi ikonami.";
 "Show this window when Hidden Bar opens" = "Pokazuj to okno po uruchomieniu Hidden Bar";
 "Make room for icons while they are shown" = "Zrób miejsce na ikony, gdy są widoczne";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Ukrywa menu używanej aplikacji, gdy ukryte ikony są widoczne, aby zmieściło się ich więcej.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Ukrywa menu używanej aplikacji, gdy ukryte ikony są widoczne, aby zmieściło się ich więcej. Hidden Bar pojawia się wtedy w Docku i staje się aktywną aplikacją.";
 "Reach icons behind the camera notch" = "Dostęp do ikon za wycięciem kamery";
 "Right-click the arrow to list icons the notch covers." = "Kliknij strzałkę prawym przyciskiem, aby wyświetlić listę ikon zasłoniętych przez wycięcie.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Wstrzymaj ukrywanie, gdy macOS pokazuje „Odtwarzane”, Tryb skupienia i podobne elementy";
@@ -133,7 +131,8 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Updates come from the Mac App Store." = "Aktualizacje pochodzą z Mac App Store.";
 "Help and feedback" = "Pomoc i opinie";
 "Report a problem" = "Zgłoś problem";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "Na GitHubie. Podaj wersję macOS i używaną wersję Hidden Bar.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Otwiera formularz na GitHubie z już wpisanymi wersjami. Widzisz wszystko, zanim go wyślesz.";
+"What macOS 27 does not allow" = "Na co nie pozwala macOS 27";
 "Email" = "E-mail";
 "Source code" = "Kod źródłowy";
 "Free and open source, MIT license." = "Darmowy i otwartoźródłowy, licencja MIT.";
@@ -171,7 +170,8 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "Visible" = "Widoczne";
 "Show Everything" = "Pokaż wszystko";
 "Your menu bar is full" = "Twój pasek menu jest pełny";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS przeniósł strzałkę Hidden Bar do przycisku «. Kliknij «, aby ją znaleźć, lub użyj skrótu Hidden Bar. Aby strzałka pozostała na widoku, przenieś część ikon na lewo od strzałki.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS przeniósł strzałkę Hidden Bar do przycisku «. Kliknij «, aby ją znaleźć, lub naciśnij %@. Aby strzałka pozostała na widoku, przenieś część ikon na lewo od strzałki.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS przeniósł strzałkę Hidden Bar do przycisku «. Kliknij «, aby ją znaleźć. Aby strzałka pozostała na widoku, przenieś część ikon na lewo od strzałki.";
 "Some icons are in the « button" = "Niektóre ikony są w przycisku «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Niektóre ikony nie mieszczą się na pasku menu, więc macOS przeniósł je do własnego przycisku «. Kliknij «, aby je zobaczyć. Aby zrobić miejsce, przenieś rzadko używane ikony do sekcji „Zawsze ukryte”.";
 "Also used by %@" = "Używane także przez %@";
@@ -219,7 +219,8 @@ Jak wyświetlić ikony „Zawsze ukryte”:
 "No hidden icon matches \"%@\"" = "Brak ukrytej ikony pasującej do \"%@\"";
 "Nothing is hidden right now" = "Nic nie jest teraz ukryte";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Przytrzymaj ⌘ i przeciągnij ikonę na lewo od strzałki albo wybierz sekcje w Ustawieniach.";
-"Open Menu Bar Apps" = "Otwórz aplikacje z paska menu";
+"Open Icons" = "Otwórz Ikony";
+"Open Settings" = "Otwórz Ustawienia";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Odczytuje, które aplikacje są na pasku menu, i otwiera ich menu. Nigdy nie odczytuje tego, co jest na ekranie.";
 "%@ can't be opened from here" = "Nie można stąd otworzyć: %@";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS ukrywa Tryb skupienia, Siri i „Odtwarzane”, gdy Hidden Bar ukrywa ikony. Kliknij strzałkę, aby pokazać wszystko.";

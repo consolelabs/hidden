@@ -27,6 +27,14 @@ final class SystemOverflowTests: XCTestCase {
 
     private static let closed = "menu-bar-overflow-indicator"
 
+    // Given a shortcut, then none
+    // When the note for a full menu bar is made
+    // Then it names the shortcut only when there is one
+    func test_arrowNote_namesTheShortcutOnlyWhenSet() {
+        XCTAssertTrue(SystemOverflowNotice.makeArrowAlert(shortcut: "⌘⇧K").informativeText.contains("Click « to reach it, or press ⌘⇧K. To keep"))
+        XCTAssertTrue(SystemOverflowNotice.makeArrowAlert(shortcut: nil).informativeText.contains("Click « to reach it. To keep"))
+    }
+
     // Main display, plus a portrait display to its right whose top sits above the main one.
     private let main = CGRect(x: 0, y: 0, width: 1600, height: 900)
     private let portrait = CGRect(x: 1600, y: -342, width: 900, height: 1600)

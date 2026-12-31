@@ -879,8 +879,8 @@ class StatusBarController: MenuBarItemProvider {
     
     // Built fresh on every call (see showContextMenu(from:)), so every field
     // below reflects state as of THIS presentation - no separate "patch the
-    // title after the fact" step is needed for the auto-collapse item.
-    private func getContextMenu() -> NSMenu {
+    // check mark after the fact" step is needed for the auto-hide item.
+    func getContextMenu() -> NSMenu {
         let menu = NSMenu()
 
         // Notch overflow menu item (only where icons can hide behind a notch, and only when enabled)
@@ -897,7 +897,7 @@ class StatusBarController: MenuBarItemProvider {
         }
         #endif
 
-        let prefItem = NSMenuItem(title: "Preferences...".localized, action: #selector(openPreferenceViewControllerIfNeeded), keyEquivalent: "P")
+        let prefItem = NSMenuItem(title: "Settings…".localized, action: #selector(openPreferenceViewControllerIfNeeded), keyEquivalent: ",")
         prefItem.target = self
         menu.addItem(prefItem)
 
@@ -907,8 +907,8 @@ class StatusBarController: MenuBarItemProvider {
             menu.addItem(showEverythingItem)
         }
 
-        let toggleAutoHideTitle = Preferences.isAutoHide ? "Disable Auto Collapse" : "Enable Auto Collapse"
-        let toggleAutoHideItem = NSMenuItem(title: toggleAutoHideTitle.localized, action: #selector(toggleAutoHide), keyEquivalent: "t")
+        let toggleAutoHideItem = NSMenuItem(title: "Hide Icons Again Automatically".localized, action: #selector(toggleAutoHide), keyEquivalent: "t")
+        toggleAutoHideItem.state = Preferences.isAutoHide ? .on : .off
         toggleAutoHideItem.target = self
         menu.addItem(toggleAutoHideItem)
 
@@ -1058,6 +1058,10 @@ extension StatusBarController {
             open: { bundle, done in session.open(bundle: bundle, completion: done) },
             move: { section, bundle in PinnedSectionEdits.set(section, for: bundle, in: UserDefaultsPinnedSections()) },
             openAccessibilitySettings: { AccessibilityPermission.openSystemSettings() },
+            openSettings: {
+                Util.showPrefWindow()
+                PreferencesWindowController.shared.select(.general)
+            },
             openMenuBarApps: {
                 Util.showPrefWindow()
                 PreferencesWindowController.shared.select(.menuBarApps)

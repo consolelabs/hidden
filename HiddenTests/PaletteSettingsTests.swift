@@ -186,7 +186,7 @@ final class PaletteSettingsTests: XCTestCase {
                     "Hidden", "Always hidden", "%@ is shown in the menu bar now.", "%@ is not running.",
                     "Only hidden icons are listed. Shown icons are already one click away.", "No hidden icon matches \"%@\"",
                     "Nothing is hidden right now", "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings.",
-                    "Open Menu Bar Apps", "Hidden Bar needs Accessibility access",
+                    "Open Icons", "Open Settings", "Hidden Bar needs Accessibility access",
                     "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen.",
                     "Open System Settings", "%@ can't be opened from here",
                     "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything.",

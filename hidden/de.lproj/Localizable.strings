@@ -6,10 +6,8 @@
   Copyright © 2020 Console Labs. All rights reserved.
 */
 
-"Preferences..." = "Voreinstellungen…";
 "Toggle Auto Collapse" = "Automatisch einklappen";
-"Enable Auto Collapse" = "Automatisch einklappen einschalten";
-"Disable Auto Collapse" = "Automatisch einklappen ausschalten";
+"Hide Icons Again Automatically" = "Symbole automatisch wieder ausblenden";
 "Quit" = "Beenden";
 "Set Shortcut" = "Shortcut einstellen";
 "Show Notch Items" = "Symbole hinter der Notch einblenden";
@@ -112,7 +110,7 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Each preview shows the arrow with icons hidden, then shown." = "Jede Vorschau zeigt den Pfeil bei ausgeblendeten und dann bei angezeigten Symbolen.";
 "Show this window when Hidden Bar opens" = "Dieses Fenster beim Öffnen von Hidden Bar anzeigen";
 "Make room for icons while they are shown" = "Platz für Symbole schaffen, solange sie angezeigt werden";
-"Hides the menus of the app you are using while hidden icons are shown, so more icons fit." = "Blendet die Menüs der aktiven App aus, solange ausgeblendete Symbole angezeigt werden, damit mehr Symbole Platz haben.";
+"Hides the menus of the app you are using while hidden icons are shown, so more icons fit. Hidden Bar then shows in the Dock and becomes the active app." = "Blendet die Menüs der aktiven App aus, solange ausgeblendete Symbole angezeigt werden, damit mehr Symbole Platz haben. Hidden Bar erscheint dann im Dock und wird zur aktiven App.";
 "Reach icons behind the camera notch" = "Symbole hinter der Kamera-Notch erreichen";
 "Right-click the arrow to list icons the notch covers." = "Klicke mit der rechten Maustaste auf den Pfeil, um die von der Notch verdeckten Symbole aufzulisten.";
 "Pause hiding while macOS shows Now Playing, Focus and similar items" = "Ausblenden pausieren, solange macOS „Aktuelle Wiedergabe“, „Fokus“ und ähnliche Objekte anzeigt";
@@ -133,7 +131,8 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Updates come from the Mac App Store." = "Updates kommen aus dem Mac App Store.";
 "Help and feedback" = "Hilfe und Feedback";
 "Report a problem" = "Problem melden";
-"On GitHub. Please say your macOS version and which Hidden Bar you use." = "Auf GitHub. Gib bitte deine macOS-Version und die verwendete Hidden-Bar-Version an.";
+"Opens a form on GitHub with your versions filled in. You see everything before you submit it." = "Öffnet ein Formular auf GitHub, in dem deine Versionen schon eingetragen sind. Du siehst alles, bevor du es abschickst.";
+"What macOS 27 does not allow" = "Was macOS 27 nicht zulässt";
 "Email" = "E-Mail";
 "Source code" = "Quellcode";
 "Free and open source, MIT license." = "Kostenlos und Open Source, MIT-Lizenz.";
@@ -171,7 +170,8 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "Visible" = "Sichtbar";
 "Show Everything" = "Alles anzeigen";
 "Your menu bar is full" = "Deine Menüleiste ist voll";
-"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or use the Hidden Bar hotkey. To keep the arrow in view, move some icons to the left of the arrow." = "macOS hat den Pfeil von Hidden Bar in die Taste « verschoben. Klicke auf «, um ihn zu erreichen, oder verwende den Hidden-Bar-Shortcut. Damit der Pfeil sichtbar bleibt, verschiebe einige Symbole links vom Pfeil.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it, or press %@. To keep the arrow in view, move some icons to the left of the arrow." = "macOS hat den Pfeil von Hidden Bar in die Taste « verschoben. Klicke auf «, um ihn zu erreichen, oder drücke %@. Damit der Pfeil sichtbar bleibt, verschiebe einige Symbole links vom Pfeil.";
+"macOS moved the Hidden Bar arrow into the « button. Click « to reach it. To keep the arrow in view, move some icons to the left of the arrow." = "macOS hat den Pfeil von Hidden Bar in die Taste « verschoben. Klicke auf «, um ihn zu erreichen. Damit der Pfeil sichtbar bleibt, verschiebe einige Symbole links vom Pfeil.";
 "Some icons are in the « button" = "Einige Symbole befinden sich in der Taste «";
 "Some icons do not fit in the menu bar, so macOS moved them into its own « button. Click « to see them. To make room, move icons you rarely use to the always-hidden section." = "Einige Symbole passen nicht in die Menüleiste, daher hat macOS sie in eine eigene Taste « verschoben. Klicke auf «, um sie zu sehen. Um Platz zu schaffen, verschiebe selten genutzte Symbole in die permanent ausgeblendete Sektion.";
 "Also used by %@" = "Auch verwendet von %@";
@@ -219,7 +219,8 @@ Zum Anzeigen der permanent ausgeblendeten Symbole:
 "No hidden icon matches \"%@\"" = "Kein ausgeblendetes Symbol passt zu \"%@\"";
 "Nothing is hidden right now" = "Gerade ist nichts ausgeblendet";
 "Hold ⌘ and drag an icon left of the arrow, or pick sections in Settings." = "Halte ⌘ gedrückt und ziehe ein Symbol links vom Pfeil, oder wähle Sektionen in den Einstellungen.";
-"Open Menu Bar Apps" = "Menüleisten-Apps öffnen";
+"Open Icons" = "„Symbole“ öffnen";
+"Open Settings" = "Einstellungen öffnen";
 "It reads which apps are in the menu bar and opens their menus. It never reads what is on your screen." = "Es liest, welche Apps in der Menüleiste sind, und öffnet deren Menüs. Es liest nie, was auf deinem Bildschirm zu sehen ist.";
 "%@ can't be opened from here" = "%@ kann von hier aus nicht geöffnet werden";
 "macOS hides Focus, Siri and Now Playing whenever Hidden Bar hides icons. Click the arrow to show everything." = "macOS blendet „Fokus“, Siri und „Aktuelle Wiedergabe“ immer aus, wenn Hidden Bar Symbole ausblendet. Klicke auf den Pfeil, um alles anzuzeigen.";
