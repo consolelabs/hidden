@@ -29,6 +29,23 @@ Verdict: RED, as expected
 
 Broke: sed -i '' 's/, !parts\[..<app\].contains("Library") else/ else/' hidden/Features/Settings/SettingsModel.swift (changed: hidden/Features/Settings/SettingsModel.swift). Restored with git checkout; the tree is clean and the test is green again (exit 0).
 
+## Downloaded and moved apps
+
+Two tests were pushed before their repair. CI run 52943350182, direct build:
+
+Command: scripts/test.sh --scheme direct
+Exit: 1
+Output:
+Hidden Bar                   72.0     84.3    156.3    1072       2  TESTS FAILED (direct-test.log)
+Test case 'SettingsModelTests.test_hiddenByMacOS_showsNoGatekeeperFolderInFinder()' failed
+SettingsWindowTests.swift:608: XCTAssertNil failed (test_menuBarApps_movedAppLosesItsMarkWhenTheWindowIsKeyAgain)
+Verdict: RED, as expected
+
+- An app opened from its download runs from a hidden Gatekeeper folder. Its note keeps the advice to move the app and has no Finder button.
+- The Icons list is read again when the Settings window becomes key, so the mark of an app that was moved and opened again goes without a change of the tab.
+
+Both came after the live check below and were not seen live.
+
 ## Live check (macOS 27.3 in a VM, Debug build of this branch)
 
 Two apps ran from outside `/Applications`, both stored as Visible: Stats 3.1.6 from `~/Downloads`, and a small helper made for this test from `~/Library/Application Support`. One run of each step.

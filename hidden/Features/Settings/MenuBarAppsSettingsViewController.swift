@@ -151,6 +151,7 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         addFullWidth(content)
         onRefresh { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .pinnedSectionsChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowBecameKey(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
         #if HIDDENBAR_NATIVE_VISIBILITY
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAll), name: .arrivalsChanged, object: nil)
         #endif
@@ -200,6 +201,11 @@ final class MenuBarAppsSettingsViewController: SettingsPaneController {
         guard let space, let listCard else { return }
         let rest = view.frame.height - listCard.height
         listCard.height = max(Self.maxListHeight, min(floor(space - rest), listCard.fullHeight))
+    }
+
+    // Back in the window, for example after moving an app the note asked to move.
+    @objc private func windowBecameKey(_ notification: Notification) {
+        if let window = view.window, notification.object as? NSWindow === window { rebuild() }
     }
 
     private func rebuild() {
@@ -445,7 +451,7 @@ final class HiddenByMacOSNote: NSViewController {
         let button = NSButton(title: "Show in Finder".localized, target: self, action: #selector(showClicked))
         button.controlSize = .small
         button.identifier = Self.showIdentifier
-        let stack = NSStackView(views: [text, button])
+        let stack = NSStackView(views: reason.canShowInFinder ? [text, button] : [text])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.translatesAutoresizingMaskIntoConstraints = false

@@ -619,6 +619,11 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertTrue(views.contains { ($0 as? NSTextField)?.stringValue == reason.note })
         click(try XCTUnwrap(control(HiddenByMacOSNote.showIdentifier.rawValue, in: views)))
         XCTAssertEqual(shown, 1)
+
+        let downloaded = HiddenByMacOS.movable(URL(fileURLWithPath: "/private/var/folders/ab/T/AppTranslocation/1/d/Tool.app"))
+        let plain = Self.subviews(of: HiddenByMacOSNote(reason: downloaded) {}.view)
+        XCTAssertNil(control(HiddenByMacOSNote.showIdentifier.rawValue, in: plain))
+        XCTAssertTrue(plain.contains { ($0 as? NSTextField)?.stringValue == downloaded.note })
     }
 
     // Given each tab
