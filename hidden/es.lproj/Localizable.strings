@@ -333,3 +333,8 @@ Pasos para ver los iconos siempre ocultos:
 "Settings restored: %d" = "Ajustes restaurados: %d";
 "macOS blocks hiding on this version" = "macOS impide ocultar iconos en esta versión";
 "This version of macOS blocks Hidden Bar from hiding menu bar icons, so every icon stays visible. Your settings are kept." = "Esta versión de macOS impide que Hidden Bar oculte iconos de la barra de menús, así que todos los iconos siguen visibles. Tus ajustes se conservan.";
+"New icons hidden: %d" = "Iconos nuevos ocultos: %d";
+"macOS hides this app because it is not in the Applications folder (/Applications). Move it there and open it again to choose its section." = "macOS oculta esta app porque no está en la carpeta Aplicaciones (/Applications). Trasládala allí y vuelve a abrirla para elegir su sección.";
+"macOS hides this app because it runs from outside /Applications. To keep it visible, turn on “Pause hiding” in Advanced." = "macOS oculta esta app porque se ejecuta desde fuera de /Applications. Para que siga visible, activa «Pausar la ocultación» en Avanzado.";
+"macOS hides this app" = "macOS oculta esta app";
+"Show in Finder" = "Mostrar en el Finder";
