@@ -96,6 +96,39 @@ notch, or six with a fixture app. A run counts only if nobody touched the Mac.
 On both systems the row stays about half a second beside a menu it opened: the
 press only returns then.
 
+## Copies of the item windows on macOS 26
+
+macOS 26 can leave a copy of every item window behind, not drawn. On the MacBook
+Air above, the copies of the clock, Wi-Fi and Control Center lay exactly on the
+real windows. The scan took the copy, so the row listed three icons that were in
+plain sight. A drawn window within 3 points now wins. The copies of parked items
+stay at the parked place; an item that still reports that place is now late, not
+settled.
+
+| Same bar, 4 copies on top of drawn windows | Row |
+| --- | --- |
+| Before | The items left out, plus clock, Wi-Fi and Control Center |
+| After, 6 opens of 6 | Exactly the 3 items macOS left out |
+
+"After" is the scan itself (`NotchOverflowController`, `SystemOverflowScan`)
+built into a command line tool that pressed the arrow of the running app.
+The built app then listed the same 3 items in 5 opens of 5, at a moment when the
+bar had no such copies.
+
+```text
+Command: scripts/test.sh --unit-only --scheme direct, then --scheme appstore
+Exit: 0
+Output:
+Hidden Bar                   18.0     14.9     32.9     734       0  ok
+Hidden Bar App Store          9.2     10.2     19.4     742       0  ok
+Verdict: PASS
+```
+
+`NotchOverflowMenuBuilderTests` needs the app as host, so here it ran in a bundle
+of its own against the same source: 21 passed. With the drawn window no longer
+preferred (negative control), `test_copyOfADrawnWindowDoesNotMakeItsItemLeftOut`
+failed: RED, as expected.
+
 ## Pictures
 
 They are in the pull request.

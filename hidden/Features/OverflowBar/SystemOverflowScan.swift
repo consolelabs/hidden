@@ -200,24 +200,38 @@ struct SystemOverflowSettler<Element> {
 
 /// Every item has a window of its own there, drawn or not.
 enum ItemWindows {
+    /// How far apart the centres of an item and its window may be.
+    static let tolerance: CGFloat = 3
+
     /// Whether `window` is the one `item` sits in. macOS pads the window, so the
     /// two share a centre and not a size (macOS 26.6: at most one point apart).
     static func isHost(_ window: CGRect, of item: CGRect) -> Bool {
-        window.contains(CGPoint(x: item.midX, y: item.midY)) && abs(window.midX - item.midX) <= 3
+        window.contains(CGPoint(x: item.midX, y: item.midY)) && abs(window.midX - item.midX) <= tolerance
+    }
+
+    /// Whether the two are one item's window and the copy macOS 26 made of it.
+    private static func isCopy(_ a: CGRect, _ b: CGRect) -> Bool {
+        a.size == b.size && abs(a.midX - b.midX) <= tolerance
     }
 
     /// After an expand the windows rest first, and for a moment some apps still
     /// report the place their item was parked at: an item without a window, and a
     /// left-out window without an item. One alone is an app that never answers.
-    static func isMissingItems(_ items: [CGRect], leftOut: [CGRect], others: [CGRect]) -> Bool {
-        var leftOut = leftOut, others = others
+    ///
+    /// The copy of a window can stay behind at the old place (macOS 26.6), and
+    /// then the late item does sit in one: a parked window as big as the left-out one.
+    static func isMissingItems(_ items: [CGRect], leftOut: [CGRect], drawn: [CGRect], parked: [CGRect] = []) -> Bool {
+        var leftOut = leftOut.filter { window in !drawn.contains { isCopy($0, window) } }
+        var drawn = drawn, parked = parked
         var hasStrayItem = false
+        var lateSizes: [CGSize] = []
         for item in items {
-            if let host = others.firstIndex(where: { isHost($0, of: item) }) { others.remove(at: host) }
+            if let host = drawn.firstIndex(where: { isHost($0, of: item) }) { drawn.remove(at: host) }
             else if let host = leftOut.firstIndex(where: { isHost($0, of: item) }) { leftOut.remove(at: host) }
+            else if let host = parked.firstIndex(where: { isHost($0, of: item) }) { lateSizes.append(parked.remove(at: host).size) }
             else { hasStrayItem = true }
         }
-        return hasStrayItem && !leftOut.isEmpty
+        return leftOut.contains { hasStrayItem || lateSizes.contains($0.size) }
     }
 }
 

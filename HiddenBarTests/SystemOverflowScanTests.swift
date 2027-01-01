@@ -196,7 +196,7 @@ final class StatusWindowSettlerTests: XCTestCase {
     private let parked = CGRect(x: -2111, y: 4, width: 24, height: 24)
 
     private func isMissing(_ items: [CGRect]) -> Bool {
-        ItemWindows.isMissingItems(items, leftOut: leftOut, others: drawn)
+        ItemWindows.isMissingItems(items, leftOut: leftOut, drawn: drawn)
     }
 
     private func settler(windows: @escaping () -> Int, items: @escaping () -> [CGRect],
@@ -212,6 +212,21 @@ final class StatusWindowSettlerTests: XCTestCase {
     func test_itemAwayFromItsWindowIsMissing() {
         XCTAssertFalse(isMissing([first, second, clock]))
         XCTAssertTrue(isMissing([first, parked, clock]))
+    }
+
+    // Given the copies macOS 26 made of each window, left where the items were parked
+    // When an item still reports that place
+    // Then it is missing, until it reports its own window; the copy of a drawn window is
+    // nobody's, and an item that stays parked is not waited for
+    func test_copyAtTheOldPlaceDoesNotStandInForTheLateItem() {
+        let copies = [CGRect(x: -2118, y: 0, width: 38, height: 33), CGRect(x: -3000, y: 0, width: 38, height: 33)]
+        let drawnCopy = drawn[0].offsetBy(dx: 1, dy: 0)
+        func isMissing(_ items: [CGRect]) -> Bool {
+            ItemWindows.isMissingItems(items, leftOut: leftOut + [drawnCopy], drawn: drawn, parked: copies)
+        }
+        XCTAssertTrue(isMissing([first, parked, clock]))
+        XCTAssertFalse(isMissing([first, second, clock]))
+        XCTAssertFalse(isMissing([first, second, clock, CGRect(x: -2993, y: 4, width: 24, height: 24)]))
     }
 
     // Given a window no app reports an item for, or an item that has no window

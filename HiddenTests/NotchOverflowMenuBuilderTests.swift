@@ -56,6 +56,23 @@ final class NotchOverflowMenuBuilderTests: XCTestCase {
         XCTAssertEqual(expanded.map { $0.item.appName }, ["Notch"])
     }
 
+    // Given the copy macOS 26 made of every window, not drawn, at the same place or a point away
+    // When listing what does not fit
+    // Then a drawn item is not listed, whichever window comes first, and a left-out one is
+    func test_copyOfADrawnWindowDoesNotMakeItsItemLeftOut() {
+        let displays = [CGRect(x: 0, y: 0, width: 1512, height: 982)]
+        let items = [makeExtra(appName: "Notch", x: 700), makeExtra(appName: "Wi-Fi", x: 1100), makeExtra(appName: "Battery", x: 1200)]
+        let windows = [window(x: 700, onScreen: false), window(x: 1100, onScreen: false), window(x: 1100, onScreen: true),
+                       window(x: 1200, onScreen: false), window(x: 1201, onScreen: true)]
+        for windows in [windows, windows.reversed()] {
+            let listed = MenuBarExtraClassifier.panelCandidates(items, boundary: nil, windows: windows,
+                                                                displays: displays, separatorCollapsed: false)
+            XCTAssertEqual(listed.map { $0.item.appName }, ["Notch"])
+            XCTAssertEqual(MenuBarExtraClassifier.classify(items, boundary: 848, windows: windows, displays: displays)
+                .hidden.map(\.appName), ["Notch"])
+        }
+    }
+
     // Given an item macOS left out whose app still reports where it was parked
     // When asking whether the row would be short
     // Then it is, until the app reports the place its window has

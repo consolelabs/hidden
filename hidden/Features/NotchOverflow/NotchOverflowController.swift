@@ -204,9 +204,7 @@ enum MenuBarExtraClassifier {
       let centre = CGPoint(x: item.position.x + item.size.width / 2,
                            y: item.position.y + item.size.height / 2)
       guard display.contains(centre) else { return false }
-      let host = windows.filter { $0.frame.contains(centre) }
-        .min { abs($0.frame.midX - centre.x) < abs($1.frame.midX - centre.x) }
-      return host?.isOnScreen == true
+      return host(at: centre, in: windows)?.isOnScreen == true
     }
     guard hasVisibleHost else { return [] }
     return classified.filter { entry in
@@ -274,11 +272,7 @@ extension MenuBarExtraClassifier {
   ///     without a notch.
   static func state(of extra: MenuBarExtraInfo, windows: [StatusWindow], activeDisplay: CGRect?, boundary: CGFloat?) -> MenuBarExtraState {
     let centre = CGPoint(x: extra.position.x + extra.size.width / 2, y: extra.position.y + extra.size.height / 2)
-    // A parked separator is thousands of points wide and can lie across
-    // another display's bar, so several windows may contain the point.
-    let host = windows.filter { $0.frame.contains(centre) }
-      .min { abs($0.frame.midX - centre.x) < abs($1.frame.midX - centre.x) }
-    guard let host else {
+    guard let host = host(at: centre, in: windows) else {
       if let activeDisplay, !activeDisplay.contains(centre) { return .parked }
       guard let boundary else { return .visible }
       return extra.position.x < boundary ? .behindNotch : .visible
@@ -288,15 +282,27 @@ extension MenuBarExtraClassifier {
     return activeDisplay.contains(CGPoint(x: host.frame.midX, y: host.frame.midY)) ? .behindNotch : .parked
   }
 
+  /// The window an item with this centre sits in. A parked separator is thousands
+  /// of points wide and can lie across another display's bar, so several windows
+  /// may contain the point: the nearest counts. macOS 26 also builds a copy of each
+  /// window for another menu bar and can leave it there, not drawn, on top of the
+  /// real one (measured on 26.6: 0 to 1 point apart). The drawn one wins then.
+  private static func host(at centre: CGPoint, in windows: [StatusWindow]) -> StatusWindow? {
+    let hosts = windows.filter { $0.frame.contains(centre) }
+    func distance(_ window: StatusWindow) -> CGFloat { abs(window.frame.midX - centre.x) }
+    return hosts.first { $0.isOnScreen && distance($0) <= ItemWindows.tolerance }
+      ?? hosts.min { distance($0) < distance($1) }
+  }
+
   /// Whether an item macOS left out is still missing from `extras`.
   static func isMissingItems(_ extras: [MenuBarExtraInfo], windows: [StatusWindow], displays: [CGRect]) -> Bool {
     let renderable = extras.filter { $0.size.width > 0 && $0.size.height > 0 }
     guard let display = activeDisplay(of: renderable, displays: displays) else { return false }
-    let isLeftOut = { (window: StatusWindow) in
-      !window.isOnScreen && display.contains(CGPoint(x: window.frame.midX, y: window.frame.midY))
-    }
-    return ItemWindows.isMissingItems(renderable.map(\.frame), leftOut: windows.filter(isLeftOut).map(\.frame),
-                                      others: windows.filter { !isLeftOut($0) }.map(\.frame))
+    let hidden = windows.filter { !$0.isOnScreen }.map(\.frame)
+    let isOnDisplay = { (frame: CGRect) in display.contains(CGPoint(x: frame.midX, y: frame.midY)) }
+    return ItemWindows.isMissingItems(renderable.map(\.frame), leftOut: hidden.filter(isOnDisplay),
+                                      drawn: windows.filter(\.isOnScreen).map(\.frame),
+                                      parked: hidden.filter { !isOnDisplay($0) })
   }
 
   /// The display whose menu bar the extras are on: the one under the rightmost
